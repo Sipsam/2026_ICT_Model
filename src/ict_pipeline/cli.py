@@ -84,12 +84,12 @@ def main(
             help="Show the installed version and exit.",
         ),
     ] = False,
-    workspace: Annotated[str | None, typer.Option(help="External Workspace for doctor.")] = None,
-    config: Annotated[Path | None, typer.Option(help="Core YAML settings for doctor.")] = None,
+    workspace: Annotated[str | None, typer.Option(help="External Workspace for doctor and V2 data commands.")] = None,
+    config: Annotated[Path | None, typer.Option(help="Core YAML settings for doctor and V2 data commands.")] = None,
 ) -> None:
     """Register options shared by the top-level command."""
-    if (workspace is not None or config is not None) and ctx.invoked_subcommand != "doctor":
-        typer.echo("Top-level --workspace and --config currently apply to doctor.", err=True)
+    if (workspace is not None or config is not None) and ctx.invoked_subcommand not in {"doctor", "data"}:
+        typer.echo("Top-level --workspace and --config apply to doctor and V2 data audit and prepare.", err=True)
         raise typer.Exit(code=2)
     ctx.obj = (workspace, config)
 

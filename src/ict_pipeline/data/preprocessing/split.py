@@ -1,7 +1,6 @@
 """Draft and publish immutable dataset split revisions."""
 
 import math
-import random
 from collections import Counter
 from collections.abc import Callable
 from dataclasses import asdict, dataclass
@@ -9,11 +8,12 @@ from pathlib import Path
 from typing import Literal
 
 from ...pipeline.store import digest_json
+from ..grouping import Components, allocate_groups
 from ..model import Progress
 from .common import write_csv, write_json
 from .console import fresh_output
 from .convert import convert_detection
-from .leakage import Components, file_sha, is_candidate, source_hashes, source_rows
+from .leakage import file_sha, is_candidate, source_hashes, source_rows
 from .policy import NAMES, label_policy
 from .revision import SEAL, seal_dataset
 from .validate import validate_detection
@@ -43,62 +43,6 @@ class SplitConfig:
             or self.val_fraction <= 0 or self.test_fraction < 0 or self.val_fraction + self.test_fraction >= 1
         ):
             raise ValueError("Use supported split options, positive Validation, non-negative Test, and a positive Train fraction.")
-
-
-def _allocate(
-    sizes: list[int], profiles: list[Counter[int]], fractions: list[float], seed: int,
-) -> list[int]:
-    """Try seeded greedy assignments, ranking coverage ahead of the distribution objective."""
-    total = sum(sizes)
-    counts: Counter[int] = sum(profiles, Counter())
-    support = Counter(label for profile in profiles for label in profile)
-    targets = [fraction * total for fraction in fractions]
-    active = len(fractions)
-    rng = random.Random(seed)
-    best = None
-    chosen: list[int] = []
-
-    def distribution_cost(delta: float, target: float) -> float:
-        return delta * delta / max(1.0, target)
-
-    for _ in range(8):
-        order = list(range(len(sizes)))
-        rng.shuffle(order)
-        order.sort(key=lambda i: (min(support[label] for label in profiles[i]), -sizes[i]))
-        assigned_sizes = [0] * active
-        assigned_labels: list[Counter[int]] = [Counter() for _ in fractions]
-        assigned = [-1] * len(sizes)
-        for position, group in enumerate(order):
-            size, profile = sizes[group], profiles[group]
-
-            def rank(split: int) -> tuple[float, float]:
-                gain = sum(1 / support[label] for label in profile if not assigned_labels[split][label])
-                before = assigned_sizes[split] - targets[split]
-                delta = distribution_cost(before + size, targets[split]) - distribution_cost(before, targets[split])
-                for label, amount in profile.items():
-                    target = counts[label] * fractions[split]
-                    before = assigned_labels[split][label] - target
-                    delta += distribution_cost(before + amount, target) - distribution_cost(before, target)
-                return -gain, delta
-
-            empty_splits = [split for split in range(active) if assigned_sizes[split] == 0]
-            eligible = empty_splits if len(order) - position <= len(empty_splits) else range(active)
-            split = min(eligible, key=rank)
-            assigned_sizes[split] += size
-            assigned_labels[split].update(profile)
-            assigned[group] = split
-        missing = sum(not counter[label] for counter in assigned_labels for label in counts if label < len(NAMES))
-        empty = assigned_sizes.count(0)
-        imbalance = sum(
-            distribution_cost(size - target, target) for size, target in zip(assigned_sizes, targets, strict=True)
-        ) + sum(
-            distribution_cost(counter[label] - counts[label] * fractions[split], counts[label] * fractions[split])
-            for split, counter in enumerate(assigned_labels) for label in counts
-        )
-        score = (empty, missing, imbalance)
-        if best is None or score < best:
-            best, chosen = score, assigned
-    return chosen
 
 
 def grouping_methods(config: SplitConfig) -> list[str]:
@@ -138,7 +82,7 @@ def plan_split(report: dict, config: SplitConfig) -> dict:
         fractions.append(config.test_fraction)
     selected = SPLITS[:len(fractions)] if config.strategy == "group-aware" else SPLITS[:2]
     allocation = (
-        _allocate([len(group) for group in groups], profiles, fractions, config.seed)
+        allocate_groups([len(group) for group in groups], profiles, fractions, config.seed, priority_labels=len(NAMES))
         if config.strategy == "group-aware" else []
     )
     assignment = {}

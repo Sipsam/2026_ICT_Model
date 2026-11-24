@@ -8,12 +8,12 @@ from collections import Counter, defaultdict
 from collections.abc import Callable, Iterable, Iterator
 from dataclasses import asdict, dataclass, field
 from datetime import datetime
-from io import BytesIO
 from pathlib import Path
 from typing import Any
 
 from ...classification.sensors import SampleIssue, aligned_sequence, parse_timestamp, reading, xlsx_readings
 from ...pipeline.store import digest_json, fingerprint_path
+from ..grouping import Components as Components, image_pairs as match_images, image_signature
 from ..model import Progress
 from .common import CsvRow, read_csv, safe_component
 from .common import raw_file_sha256 as file_sha
@@ -78,34 +78,6 @@ class Observation:
                    (tuple(sensor[0]), tuple(sensor[1])) if sensor is not None else None)
 
 
-class Components:
-    """Track transitive evidence across the entire cohort."""
-
-    def __init__(self, count: int) -> None:
-        self.parent = list(range(count))
-        self.size = [1] * count
-
-    def root(self, item: int) -> int:
-        while self.parent[item] != item:
-            self.parent[item] = self.parent[self.parent[item]]
-            item = self.parent[item]
-        return item
-
-    def join(self, left: int, right: int) -> None:
-        left, right = self.root(left), self.root(right)
-        if left != right:
-            if self.size[left] < self.size[right]:
-                left, right = right, left
-            self.parent[right] = left
-            self.size[left] += self.size[right]
-
-    def groups(self, members: Iterable[int]) -> list[list[int]]:
-        groups: dict[int, list[int]] = defaultdict(list)
-        for member in members:
-            groups[self.root(member)].append(member)
-        return list(groups.values())
-
-
 def is_candidate(row: CsvRow) -> bool:
     return row.get("decision") == row.get("use_for_detection") == "candidate"
 
@@ -158,21 +130,6 @@ def inspect_sample(
     item = observe(root, row, config)
     cache.save(index, item.checkpoint())
     return item
-
-
-def image_signature(raw: bytes) -> tuple[int, bytes]:
-    from PIL import Image
-
-    with Image.open(BytesIO(raw)) as image:
-        reduced = image.convert("RGB")
-        thumb = reduced.resize((16, 16), Image.Resampling.LANCZOS).tobytes()
-        pixels = reduced.convert("L").resize((9, 8), Image.Resampling.LANCZOS).tobytes()
-    signature = 0
-    for y in range(8):
-        for x in range(8):
-            offset = 9 * y + x
-            signature = (signature << 1) | (pixels[offset] > pixels[offset + 1])
-    return signature, thumb
 
 
 def metadata_groups(item: Observation, document: dict, image: dict, sensor: dict) -> datetime | None:
@@ -292,33 +249,8 @@ def observe(root: Path, row: CsvRow, config: AnalysisConfig) -> Observation:
 def image_pairs(
     items: list[Observation], config: AnalysisConfig, progress: Progress | None = None,
 ) -> Iterator[tuple[int, int, dict]]:
-    # With d + 1 disjoint blocks, any hashes within distance d share at least one block.
-    block_count = config.image_hamming + 1
-    blocks = [(64 * index // block_count, 64 * (index + 1) // block_count) for index in range(block_count)]
-    buckets: dict[tuple[int, int], list[int]] = defaultdict(list)
-    if progress:
-        progress(0, len(items))
-    for index, item in enumerate(items):
-        if item.image is None:
-            if progress:
-                progress(index + 1, len(items))
-            continue
-        hashes, thumb = item.image
-        possible: set[int] = set()
-        for start, stop in blocks:
-            bucket = buckets[start, (hashes >> start) & ((1 << (stop - start)) - 1)]
-            possible.update(bucket)
-            bucket.append(index)
-        for other in sorted(possible):
-            other_hash, other_thumb = items[other].image
-            distance = (hashes ^ other_hash).bit_count()
-            if distance > config.image_hamming or item.hashes["image_path"] == items[other].hashes["image_path"]:
-                continue
-            mae = sum(abs(a - b) for a, b in zip(thumb, other_thumb)) / len(thumb)
-            if mae <= config.image_mae:
-                yield other, index, {"hamming_distance": distance, "thumbnail_mae": round(mae, 6)}
-        if progress:
-            progress(index + 1, len(items))
+    evidence = [(item.hashes["image_path"], item.image) if item.image is not None else None for item in items]
+    return match_images(evidence, config.image_hamming, config.image_mae, progress)
 
 
 def sensor_pairs(

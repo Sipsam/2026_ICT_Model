@@ -38,6 +38,7 @@ Thumbs.db
 /data/extracted/
 /data/interim/
 /data/processed/
+/data/prepared/
 
 # Protected research archive and generated run/report trees (including batch caches)
 /outputs/*

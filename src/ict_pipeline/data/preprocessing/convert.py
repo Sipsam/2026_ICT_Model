@@ -6,7 +6,7 @@ import shutil
 from collections import Counter
 from pathlib import Path
 from typing import Literal
-from ..model import Progress
+from ..model import Progress, xywh_to_xyxy
 from .common import detection_candidates, require_separate_output, safe_component
 from .policy import CLASS_MAP, NAMES, NORMAL_IDS, SPLIT_MAP
 
@@ -50,11 +50,11 @@ def check_annotation(data: dict, sample_id: str) -> tuple[int, int, list[tuple[i
         bbox = ann.get("bbox")
         if not isinstance(bbox, list) or len(bbox) != 4:
             raise ValueError(f"{sample_id}: malformed bbox {bbox}")
-        x, y, w, h = map(float, bbox)
-        if not (0 <= x < width and 0 <= y < height and w > 0 and h > 0 and x + w <= width + 0.01 and y + h <= height + 0.01):
-            raise ValueError(f"{sample_id}: invalid bbox {bbox}")
         # Allow only sub-pixel floating-point overflow covered by the source audit tolerance.
-        x2, y2 = min(width, x + w), min(height, y + h)
+        try:
+            x, y, x2, y2 = xywh_to_xyxy(tuple(map(float, bbox)), (width, height))
+        except ValueError:
+            raise ValueError(f"{sample_id}: invalid bbox {bbox}") from None
         boxes.append((cid, [x, y, x2 - x, y2 - y]))
     return int(width), int(height), boxes
 

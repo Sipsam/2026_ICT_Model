@@ -1,0 +1,343 @@
+"""Synthetic image-only revision and CLI acceptance checks."""
+
+import json
+
+import pytest
+from PIL import Image
+from typer.testing import CliRunner
+
+from ict_pipeline.cli import app
+from ict_pipeline.data import image_dataset
+from ict_pipeline.data.image_contracts import DatasetPolicy
+from ict_pipeline.data.image_dataset import audit_images, prepare_images, read_image_revision
+from ict_pipeline.data.model import DataError
+from ict_pipeline.data.preprocessing.common import raw_file_sha256
+from ict_pipeline.workspace import Workspace, digest_json, fingerprint_path
+
+
+def policy(*, roles=None, releases=None):
+    return {
+        "schema_version": 1, "label_policy_version": "fixture-v1", "seed": 27,
+        "sources": [
+            {"source_id": source, "source_version": "fixture", "origin": "Synthetic drawings",
+             "usage": "Local fixture only", "role": role}
+            for source, role in (releases or [("aihub-71900", "internal")])
+        ],
+        "internal_fractions": roles if roles is not None else {"train": 1},
+        "classes": ["short", "cold_solder", "misalignment", "missing_component", "tombstone"],
+        "near_hamming": 0, "near_mae": 0,
+        "sample_reviews": {},
+    }
+
+
+def sample(
+    root, stem, color, categories=(23,), *, source="aihub-71900", split="train", state="defect",
+    box=(2, 3, 8, 6), board=None, session=None, label=True, missing_groups=False,
+):
+    release = root / "data" / "raw" / source / "fixture"
+    image = release / f"{split}_images_soldering_{state}_cold_solder" / f"{stem}.PNG"
+    annotation = release / f"{split}_annotations_soldering_{state}_cold_solder" / f"{stem}.json"
+    image.parent.mkdir(parents=True, exist_ok=True)
+    Image.new("RGB", (32, 24), color).save(image)
+    meta = {"id": 1, "file_name": image.name, "width": 32, "height": 24, "inspection_view": "top"}
+    if not missing_groups:
+        meta.update(board_id=board or f"board-{stem}", session_id=session or f"session-{stem}", product_id="product-x")
+    if label:
+        annotation.parent.mkdir(parents=True, exist_ok=True)
+        annotation.write_text(json.dumps({
+            "images": [meta], "annotations": [
+                {"image_id": 1, "category_id": category, "bbox": box} for category in categories
+            ],
+            "sensor_data": [{"image_id": -72, "sensor_sequence": [{"defect_detected": 0}]}],
+        }), encoding="utf-8")
+    sample_id = digest_json([source, "fixture", image.relative_to(release).as_posix()])
+    return sample_id, image, annotation
+
+
+def review(config, item, **decision):
+    sample_id, image, annotation = item
+    if annotation.exists():
+        document = json.loads(annotation.read_text())
+        evidence = digest_json({key: document[key] for key in ("images", "annotations")})
+    else:
+        evidence = None
+    config["sample_reviews"][sample_id] = {
+        "image_sha256": raw_file_sha256(image),
+        "annotation_evidence_sha256": evidence,
+        "reason": "Synthetic review evidence", **decision,
+    }
+
+
+def audit(workspace, config):
+    return audit_images(workspace, DatasetPolicy.model_validate_json(json.dumps(config)))
+
+
+def test_image_only_cli_label_contract_and_revision(tmp_path):
+    workspace = Workspace(tmp_path)
+    config = policy()
+    normal = sample(tmp_path, "normal", "black", (7,), state="normal")
+    review(config, normal, targets={"classes": dict.fromkeys(reversed(config["classes"]), "absent"),
+                                   "other_defect": False}, bbox_scope="complete")
+    incomplete = sample(tmp_path, "incomplete", "white", (7,), state="normal")
+    single = sample(tmp_path, "single", "red", box=(30, 20, 2.008, 4.008))
+    multi = sample(tmp_path, "multiple", "blue", (7, 23, 25))
+    other = sample(tmp_path, "other", "green", (17,), box=None)
+    unlabeled = sample(tmp_path, "unlabeled", "orange", label=False)
+    held = sample(tmp_path, "held", "brown")
+    review(config, held, status="held")
+    source = tmp_path / "data" / "raw"
+    before = fingerprint_path(source)
+    settings = tmp_path / "settings.yaml"
+    settings.write_text(f"workspace: {json.dumps(str(tmp_path))}\nresources:\n  device: cpu\n", encoding="utf-8")
+    path = tmp_path / "policy.json"
+    path.write_text(json.dumps(config), encoding="utf-8")
+    command = ["--config", str(settings), "data"]
+    runner = CliRunner()
+    result = runner.invoke(app, [*command, "audit", "--policy", str(path)])
+    assert result.exit_code == 0, result.output
+    report = json.loads(result.stdout)
+    assert not result.stderr
+    assert report["target_counts"] == {"normal": 1, "defective": 3, "unknown": 3}
+    assert report["issue_counts"]["missing_annotation"] == 1
+    assert report["issue_counts"]["normal_requires_image_level_review"] == 1
+    assert report["eligible_records"] == 4
+    assert any(item["review_reason"] for item in report["issues"] if item["sample_id"] == held[0])
+
+    command.extend(["prepare", "--policy", str(path)])
+    result = runner.invoke(app, [*command, "--dry-run"])
+    assert result.exit_code == 0, result.output
+    preview = json.loads(result.stdout)
+    assert preview["dry_run"]
+    assert not (tmp_path / "data" / "prepared").exists()
+    result = runner.invoke(app, command)
+    assert result.exit_code == 0, result.output
+    assert not result.stderr
+    metadata = json.loads(result.stdout)
+    assert metadata["revision_id"] == preview["revision_id"]
+    revision, records = read_image_revision(workspace, metadata["revision_id"])
+    assert revision == metadata
+    records = {row.sample_id: row for row in records}
+    assert revision["settings"]["classes"] == config["classes"]
+    assert list(records[normal[0]].targets.classes) == config["classes"]
+    assert records[normal[0]].any_defect is False
+    assert records[normal[0]].boxes == ()
+    assert records[normal[0]].bbox_scope == "complete"
+    assert records[single[0]].view == "top"
+    assert records[single[0]].boxes[0].xyxy == (30, 20, 32, 24)
+    assert records[single[0]].bbox_scope == "partial"
+    assert records[single[0]].targets.classes["short"] == "unknown"
+    assert {cls for cls, state in records[multi[0]].targets.classes.items() if state == "present"} == {"short", "cold_solder"}
+    assert records[other[0]].targets.other_defect is True
+    assert records[other[0]].any_defect is True and not records[other[0]].boxes
+    for item in (incomplete, unlabeled, held):
+        assert records[item[0]].any_defect is None and records[item[0]].role is None
+    destination = tmp_path / "data" / "prepared" / revision["revision_id"]
+    assert raw_file_sha256(destination / "manifest.jsonl") == revision["manifest_sha256"]
+    assert raw_file_sha256(destination / "audit.json") == revision["artifacts"]["audit.json"]
+    published = fingerprint_path(destination)
+    again = runner.invoke(app, command)
+    assert again.exit_code == 0 and json.loads(again.stdout) == metadata
+    assert fingerprint_path(destination) == published
+    assert fingerprint_path(source) == before
+    assert {path.name for path in destination.iterdir()} == {"manifest.jsonl", "audit.json", "revision.json"}
+    with (destination / "manifest.jsonl").open("ab") as stream:
+        stream.write(b"\n")
+    with pytest.raises(DataError, match="fingerprint"):
+        read_image_revision(workspace, metadata["revision_id"])
+
+
+def test_invalid_data_and_unverified_groups(tmp_path):
+    config = policy()
+    valid = sample(tmp_path, "valid", "black")
+    corrupt = sample(tmp_path, "corrupt", "red")
+    corrupt[1].write_bytes(b"broken JPEG")
+    wrong_bbox = sample(tmp_path, "bbox", "blue", box=(2, 3, 50, 6))
+    unknown_category = sample(tmp_path, "category", "pink", (999,))
+    wrong_size = sample(tmp_path, "size", "green")
+    wrong_size[2].write_text(wrong_size[2].read_text().replace('"width": 32', '"width": 99'), encoding="utf-8")
+    missing = sample(tmp_path, "missing", "white")
+    missing[1].unlink()
+    malformed = sample(tmp_path, "malformed", "yellow")
+    malformed[2].write_text("{", encoding="utf-8")
+    unverified = sample(tmp_path, "unverified", "orange", missing_groups=True)
+    invalid_group = sample(tmp_path, "invalid_group", "cyan")
+    invalid_group[2].write_text(invalid_group[2].read_text().replace('"board-invalid_group"', 'false'), encoding="utf-8")
+    mismatch = sample(tmp_path, "mismatch", "silver")
+    mismatch[2].write_text(mismatch[2].read_text().replace("mismatch.PNG", "other.PNG"), encoding="utf-8")
+
+    workspace = Workspace(tmp_path)
+    inspected = audit(workspace, config)
+    assert not inspected.report["publication_blockers"]
+    reasons = inspected.report["issue_counts"]
+    for issue in ("image_decode_error", "invalid_bbox", "unmapped_category", "image_size_mismatch", "missing_image",
+                  "invalid_json", "unverified_group_membership", "invalid_group_metadata", "image_label_mismatch"):
+        assert issue in reasons
+    assert inspected.report["exclusion_count"] == 7
+    roles = {row.sample_id: row.role for row in inspected.records}
+    assert roles[valid[0]] == "train"
+    assert roles[unverified[0]] is None
+    for item in (wrong_bbox, wrong_size, unknown_category, malformed, mismatch):
+        row = next(record for record in inspected.records if record.sample_id == item[0])
+        assert row.review_status == "excluded" and row.any_defect is None and row.boxes == ()
+    prepare_images(workspace, inspected)
+    # Adding another extension for the same stem is ambiguous, even with identical content.
+    valid[1].with_suffix(".jpg").write_bytes(valid[1].read_bytes())
+    inspected = audit(workspace, config)
+    assert "ambiguous_image_label_mapping" in inspected.report["publication_blockers"]
+
+
+def test_transitive_groups_all_roles_and_cross_source_exact_duplicate(tmp_path):
+    roles = dict.fromkeys(("train", "selection", "calibration", "policy", "internal_test"), 0.2)
+    releases = [("aihub-71900", "internal"), ("development", "external_development"), ("external", "external_test")]
+    config = policy(roles=roles, releases=releases)
+    left = sample(tmp_path, "left", "red", board="board-shared", session="session-a")
+    bridge = sample(tmp_path, "bridge", "blue", board="board-shared", session="session-b", split="validation")
+    right = sample(tmp_path, "right", "cyan", board="board-other", session="session-b")
+    exact = sample(tmp_path, "exact", "red", split="validation")
+    for index in range(4):
+        sample(tmp_path, f"independent-{index}", (10 + index * 13, 40, 50))
+    sample(tmp_path, "external-dev", "silver", source="development")
+    external = sample(tmp_path, "external-test", "yellow", source="external")
+    workspace = Workspace(tmp_path)
+    inspected = audit(workspace, config)
+    assert not inspected.report["publication_blockers"]
+    rows = {row.sample_id: row for row in inspected.records}
+    connected = [rows[item[0]] for item in (left, bridge, right, exact)]
+    assert len({row.component for row in connected}) == len({row.role for row in connected}) == 1
+    assert connected[0].duplicate_group == connected[3].duplicate_group is not None
+    assert connected[0].provider_split != connected[3].provider_split
+    assert {row.role for row in rows.values()} == {*roles, "external_development", "external_test"}
+    for row in rows.values():
+        if row.role in ("selection", "calibration", "policy"):
+            assert row.split == "internal_validation"
+    assert audit(workspace, config).records == inspected.records
+    external[1].write_bytes(left[1].read_bytes())
+    conflict = audit(workspace, config)
+    assert "conflicting_source_roles_in_component" in conflict.report["publication_blockers"]
+    assert len(conflict.report["duplicates"]["exact"][0]["samples"]) == 3
+    with pytest.raises(DataError, match="unresolved"):
+        prepare_images(workspace, conflict)
+    assert not (tmp_path / "data" / "prepared").exists()
+
+
+def test_near_duplicate_pending_confirmed_and_distinct(tmp_path):
+    config = policy(releases=[("aihub-71900", "internal"), ("external", "external_test")])
+    config["near_mae"] = 2
+    first = sample(tmp_path, "first", (70, 80, 90))
+    second = sample(tmp_path, "second", (71, 81, 91), source="external")
+    workspace = Workspace(tmp_path)
+    inspected = audit(workspace, config)
+    assert inspected.report["duplicates"]["near"][0]["decision"] == "pending"
+    assert "unresolved_cross_role_leakage" in inspected.report["publication_blockers"]
+    config["duplicate_reviews"] = [{
+        "images": [raw_file_sha256(first[1]), raw_file_sha256(second[1])],
+        "decision": "distinct", "reason": "Fixture represents different boards.",
+    }]
+    inspected = audit(workspace, config)
+    assert not inspected.report["publication_blockers"]
+    assert inspected.report["duplicates"]["near"][0]["decision"] == "distinct"
+    config["duplicate_reviews"][0]["decision"] = "same"
+    inspected = audit(workspace, config)
+    assert "conflicting_source_roles_in_component" in inspected.report["publication_blockers"]
+    assert len({row.component for row in inspected.records}) == 1
+    assert len({row.duplicate_group for row in inspected.records}) == 1
+
+
+def test_input_recheck_and_failed_publication(tmp_path, monkeypatch):
+    item = sample(tmp_path, "one", "blue")
+    workspace = Workspace(tmp_path)
+    config = policy()
+    inspected = audit(workspace, config)
+    before = fingerprint_path(item[1].parents[1])
+    original_write = image_dataset.atomic_write_json
+
+    def fail_revision(target, payload):
+        if target.name == "revision.json":
+            raise OSError("synthetic interrupted publication")
+        original_write(target, payload)
+
+    monkeypatch.setattr(image_dataset, "atomic_write_json", fail_revision)
+    with pytest.raises(OSError, match="interrupted"):
+        prepare_images(workspace, inspected)
+    prepared = tmp_path / "data" / "prepared"
+    assert not list(prepared.iterdir())
+    assert fingerprint_path(item[1].parents[1]) == before
+    monkeypatch.setattr(image_dataset, "atomic_write_json", original_write)
+    item[2].write_bytes(item[2].read_bytes() + b" ")
+    with pytest.raises(DataError, match="changed"):
+        prepare_images(workspace, inspected)
+    assert not list(prepared.iterdir())
+    result = prepare_images(workspace, audit(workspace, config))
+    assert read_image_revision(workspace, result["revision_id"])[0] == result
+
+
+def test_normal_only_and_unlabeled_only_cohorts(tmp_path):
+    config = policy()
+    item = sample(tmp_path, "normal", "blue", (7,), state="normal")
+    workspace = Workspace(tmp_path)
+    unlabeled = audit(workspace, config)
+    assert unlabeled.report["eligible_records"] == 0
+    assert unlabeled.report["target_counts"] == {"unknown": 1}
+    first = prepare_images(workspace, unlabeled)
+    review(config, item, targets={"classes": dict.fromkeys(config["classes"], "absent"), "other_defect": False},
+           bbox_scope="complete")
+    normal = audit(workspace, config)
+    assert normal.report["eligible_records"] == 1
+    assert normal.report["target_counts"] == {"normal": 1}
+    second = prepare_images(workspace, normal)
+    assert first["revision_id"] != second["revision_id"]
+    # Sensor values and sensor file presence cannot invalidate the image review.
+    document = json.loads(item[2].read_text())
+    document["sensor_data"] = {"invalid_timestamp": [], "image_id": "changed"}
+    item[2].write_text(json.dumps(document), encoding="utf-8")
+    sensor_dir = item[1].parents[1] / "train_sensors_soldering_normal_cold_solder"
+    sensor_dir.mkdir()
+    (sensor_dir / "unreadable.xlsx").write_bytes(b"invalid spreadsheet")
+    sensor_changed = audit(workspace, config)
+    assert not sensor_changed.report["publication_blockers"]
+    assert sensor_changed.records[0].targets == normal.records[0].targets
+    assert sensor_changed.records[0].role == normal.records[0].role == "train"
+    assert sensor_changed.records[0].annotation_sha256 != normal.records[0].annotation_sha256
+    document["images"][0]["width"] = 99
+    item[2].write_text(json.dumps(document), encoding="utf-8")
+    stale = audit(workspace, config)
+    assert "stale_sample_review" in stale.report["publication_blockers"]
+
+
+def test_partial_negative_targets_remain_known(tmp_path):
+    config = policy()
+    item = sample(tmp_path, "partial", "silver", (7,), state="normal")
+    classes = dict.fromkeys(config["classes"], "unknown")
+    classes["short"] = "absent"
+    review(config, item, targets={"classes": classes, "other_defect": None})
+    inspected = audit(Workspace(tmp_path), config)
+    record = inspected.records[0]
+    assert record.any_defect is None and record.role == "train"
+    assert record.targets.classes["short"] == "absent"
+    assert record.targets.classes["cold_solder"] == "unknown"
+
+
+def test_cli_errors_and_cpu_dependency_boundary(tmp_path, monkeypatch):
+    from builtins import __import__ as real_import
+
+    def image_import(name, *args, **kwargs):
+        if name.split(".")[0] in {"torch", "torchvision", "ultralytics", "openpyxl"}:
+            pytest.fail(f"Unexpected model or spreadsheet dependency: {name}")
+        return real_import(name, *args, **kwargs)
+
+    config = policy()
+    sample(tmp_path, "fixture", "blue")
+    path = tmp_path / "policy.json"
+    path.write_text(json.dumps(config), encoding="utf-8")
+    monkeypatch.setenv("ICT_WORKSPACE", str(tmp_path))
+    monkeypatch.setattr("builtins.__import__", image_import)
+    runner = CliRunner()
+    result = runner.invoke(app, ["data", "prepare", "--policy", str(path)])
+    assert result.exit_code == 0, result.output
+    config["sources"][0]["path"] = "data/extracted"
+    path.write_text(json.dumps(config), encoding="utf-8")
+    result = runner.invoke(app, ["data", "prepare", "--policy", str(path)])
+    assert result.exit_code == 1 and "raw release" in result.stderr and not result.stdout
+    path.write_text("{}", encoding="utf-8")
+    result = runner.invoke(app, ["data", "audit", "--policy", str(path)])
+    assert result.exit_code == 2 and "configuration" in result.stderr and not result.stdout

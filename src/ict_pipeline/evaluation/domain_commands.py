@@ -5,9 +5,6 @@ from typing import Annotated, Literal
 
 import typer
 
-from .domain_generalization import prepare_external, prepare_internal, evaluate_domain
-
-
 domain_app = typer.Typer(
     name="domain-benchmark",
     help="Prepare and run the independent Faster R-CNN domain benchmark.",
@@ -22,13 +19,15 @@ def prepare(
     external_output: Annotated[Path, typer.Option(help="External image and COCO annotation root.")] = Path("data/external/domain-generalization"),
 ) -> None:
     try:
+        from .domain_generalization import prepare_external, prepare_internal
+
         internal = prepare_internal(source_dataset, internal_output)
         external = prepare_external(external_output)
         typer.echo(f"Prepared internal: {internal_output}")
         typer.echo(f"Internal images: {internal['selected_image_count']}")
         typer.echo(f"Prepared external directory: {external_output}")
         typer.echo(f"External annotation template: {external['annotation_template']}")
-    except (OSError, RuntimeError, KeyError, ValueError) as exc:
+    except (ImportError, OSError, RuntimeError, KeyError, ValueError) as exc:
         typer.echo(f"Preparation failed. {exc}", err=True)
         raise typer.Exit(code=1) from None
 
@@ -45,6 +44,8 @@ def evaluate(
     nms_iou: Annotated[float, typer.Option(help="TorchVision class-aware NMS IoU.")] = 0.7,
 ) -> None:
     try:
+        from .domain_generalization import evaluate_domain
+
         report = evaluate_domain(
             checkpoint,
             internal_dataset,
@@ -57,6 +58,6 @@ def evaluate(
         )
         typer.echo(str(output_dir / "domain_generalization.json"))
         typer.echo(f"External status: {report['external']['status']}")
-    except (OSError, RuntimeError, KeyError, ValueError) as exc:
+    except (ImportError, OSError, RuntimeError, KeyError, ValueError) as exc:
         typer.echo(f"Benchmark failed. {exc}", err=True)
         raise typer.Exit(code=1) from None

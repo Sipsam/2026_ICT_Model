@@ -4,7 +4,52 @@ Use your AI Hub account to request access to dataset **71900** and wait for appr
 
 Put `AIHUB_API_KEY` in the process environment or copy `.env.example` to the untracked workspace `.env` and fill in the value locally. Keep it out of command arguments, YAML, shell history, dataset paths, Git, and files you share. Environment values override `.env` values. Use the [AI Hub data use policy](https://www.aihub.or.kr/intrcn/guid/usagepolicy.do) and [licensing notes](licenses.md) to check sharing permissions for source data, derived datasets, and published results.
 
-## Reuse existing files
+## V2 image-only revisions
+
+`ict data audit` and `ict data prepare` read image and annotation files in an existing, approved release under `data/raw/<source>/<version>/`. They accept the common top-level `--workspace` and `--config` options. Put the dataset policy in a separate local JSON file and pass it with `--policy`. A source may set `path` to a Workspace-relative subdirectory of its declared release directory. Record the release reference and permitted use in `origin` and `usage`.
+
+The following policy is for a synthetic release with one requested role. Choose the proportions and seed for each approved cohort explicitly. The fractions below are for demonstration.
+
+```json
+{
+  "schema_version": 1,
+  "label_policy_version": "synthetic-v1",
+  "sources": [{
+    "source_id": "aihub-71900",
+    "source_version": "synthetic",
+    "origin": "Local synthetic image fixtures",
+    "usage": "Local implementation verification",
+    "role": "internal"
+  }],
+  "seed": 42,
+  "internal_fractions": {"train": 1.0}
+}
+```
+
+```powershell
+ict --workspace D:/ict-workspace data audit --policy configs/local/synthetic-policy.json
+ict --workspace D:/ict-workspace data prepare --policy configs/local/synthetic-policy.json --dry-run
+ict --workspace D:/ict-workspace data prepare --policy configs/local/synthetic-policy.json
+```
+
+The audit JSON lists source identities, sample IDs, mappings, review evidence hashes, exclusions, exact and near-duplicate evidence, and sample and component distributions by role. A prepare dry run computes the proposed revision ID without creating the destination. Resolve publication blockers before preparing. These commands write JSON to stdout, diagnostics to stderr, and use exit codes `0` for success, `1` for data or publication failures, `2` for invalid configuration, and `130` for interruptions.
+
+### Source mapping and reviews
+
+- The adapter expects immediate image and annotation folders such as `train_images_soldering_defect_cold_solder`, and can resolve equivalent legacy Korean folder names through the existing translator. It pairs JPG, JPEG or PNG with JSON by supplier split, state, category folder and case-insensitive stem. JSON must refer to the matched filename and actual dimensions. Annotations use `category_id`, `image_id` and optional pixel `[x, y, width, height]`. Boxes are converted to clipped pixel `[x1, y1, x2, y2]` with the historical 0.01-pixel edge tolerance. Supplier split is preserved independently of V2 assignment.
+- The initial ordered classes are `cold_solder`, `misalignment`, `short`, `missing_component` and `tombstone` (categories 23, 24, 25, 27 and 30). The historical candidate policy treats categories 1–16 as normal objects and remaining categories 17–32 as other defects. Confirm all mappings against the approved release. A policy can override `classes`, `defect_categories`, `normal_categories` and `other_categories` together. Categories outside those sets are flagged and excluded.
+- A mapped defect supplies a positive under the declared policy. For image-level truth, `present` means confirmed under the source policy or review, `absent` requires explicit evidence, and remaining classes are `unknown`. Other defects use `true`, `false`, or `null`. A positive class or other defect gives `any_defect=true`. All classes absent and explicit `other_defect=false` give `any_defect=false`. Remaining cases give `null`. Empty or normal-object annotations alone preserve Unknown. Source positives and reviewer-verified truth have separate statuses. Structural audit and label review are separate checks.
+- Add `sample_reviews` keyed by the audit's stable `sample_id`. Each decision records `image_sha256`, `annotation_evidence_sha256` (null if missing) and a `reason`. A reviewed correction can set `targets` with an explicit state for every class in `classes` and an `other_defect` value, replace `groups`, or declare `bbox_scope`. Use `status` of `unlabeled`, `held`, or `excluded` to remove official targets and role eligibility. A reviewed normal image has all classes absent, other defect false, and an empty box list. Use `bbox_scope: "complete"` only when the review establishes exhaustive box coverage. Source boxes start as partial, and scope `none` empties the canonical box list. Image reviews bind to the image/label fields without sensor values, while the raw annotation SHA-256 still identifies the original JSON.
+
+### Grouping and publication
+
+- The adapter reads optional `inspection_view`, `product_id`, `board_id` and `session_id` from the single `images` record. A review can supply canonical `product`, `board` and `session` IDs. Board and session IDs must be stable within the declared `group_namespace`, which defaults to the source ID across releases. Use a shared namespace and consistent IDs when releases share physical acquisition groups. Product is retained for distribution and downstream evaluation. Missing board or session evidence leaves a sample unassigned.
+- Internal fractions may request `train`, `selection`, `calibration`, `policy` and `internal_test`. The middle three are separate group-level roles within Internal Validation. Source roles `external_development` and `external_test` fix the assignment of eligible external records. Role assignment requires at least one known target and both grouping fields. A partial class review can meet this condition with a null image-level target. Exact image hashes are checked across all declared sources. Near matches use the legacy image signature and thumbnail distance with configurable `near_hamming` and `near_mae` limits. Record `duplicate_reviews` using the pair's two `images` hashes, a `decision` of `same` or `distinct`, and a `reason`. Confirmed duplicates, common boards and common sessions form transitive components. An unresolved near match that could connect different roles or a component with conflicting source roles blocks publication.
+- A successful publication creates `data/prepared/<revision_id>/manifest.jsonl`, `audit.json` and `revision.json`. The manifest contains versioned records for decodable images, their source-relative references and hashes, labels, box scope, group and duplicate identities, and split/role. Unreadable images and unmatched files remain traceable in the audit. The revision records artifact SHA-256 values, source fingerprints, ordered classes, policy and review decisions, audit summary, allocator, seed and runtime versions. Source bytes are checked again before the staged directory is published. The revision uses references to raw images and permissions follow the source. Keep the raw release and policy local, and use a new revision when any input or policy changes.
+
+The actual 71900 release remains to be verified. Check usage approval, archive and folder names, label joins and category definitions, the scope of negative annotations, box coordinates and image orientation, and the availability and scope of stable board/session IDs. Review duplicate findings and independent per-class group counts before fixing cohort proportions. Final Test access control and evaluation are handled in later steps.
+
+## Reuse existing files in the legacy pipeline
 
 - **Extracted data**. Use `ict setup --non-interactive --dataset-source skip --data-path data/extracted` and `ict run` to read the tree in place. The English layout uses immediate child folders such as `train_images_soldering_defect_cold_solder` and `validation_annotations_soldering_defect_cold_solder`, with a matching stem across JPG, JSON, and XLSX. For an already downloaded legacy archive set, prefer the extractor to produce this layout in a new directory. The legacy path migration script previews renames by default.
 - **Raw archives**. Place approved local ZIPs in `data/raw` and run `ict data status`, `ict data verify`, and then `ict data extract`. Pick a new extraction destination via `ict data --data-path "path/to/new-extraction" extract` if the default already contains other files. For ingestion inside a resumable run, write a profile with `dataset_source: aihub` and `data_path: data/extracted`, then use `ict run --config profile.yaml --run-id smt`. Complete local archives or verified download checkpoints are reusable without a key, network, or transfer approval.

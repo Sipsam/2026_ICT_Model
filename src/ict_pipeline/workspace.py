@@ -119,12 +119,16 @@ def fingerprint_path(path: Path) -> str:
     return digest.hexdigest()
 
 
+def json_artifact_bytes(payload: dict[str, object]) -> bytes:
+    return json.dumps(payload, indent=2, allow_nan=False).encode() + b"\n"
+
+
 def atomic_write_json(target: Path, payload: dict[str, object]) -> None:
     """Atomically replace a validated target. Callers serialize competing writers."""
     with NamedTemporaryFile(dir=target.parent, suffix=".partial", delete=False) as stream:
         temporary = Path(stream.name)
         try:
-            stream.write(json.dumps(payload, indent=2, allow_nan=False).encode() + b"\n")
+            stream.write(json_artifact_bytes(payload))
             stream.flush()
             os.fsync(stream.fileno())
             stream.close()

@@ -11,12 +11,15 @@ import typer
 
 from ..config.settings import Credentials, SetupError, merge_settings, validate_settings
 from ..pipeline.model import PipelineError
+from .image_commands import IMAGE_COMMANDS, image_audit, image_prepare
 from .ingestion import Acquisition, has_dataset, publish_dataset, storage_error, verify_dataset
 from .model import DataError, Progress, Selection, load_selection
 from .providers import AIHubProvider
 from .stages import limited_progress
 
-data_app = typer.Typer(help="Acquire and verify the selected AI Hub SMT dataset.", no_args_is_help=True)
+data_app = typer.Typer(help="Audit and prepare V2 images, or manage legacy AI Hub inputs.", no_args_is_help=True)
+data_app.command("audit")(image_audit)
+data_app.command("prepare")(image_prepare)
 
 
 def dataset_paths(
@@ -97,6 +100,16 @@ def configure(
 ) -> None:
     """Resolve ingestion paths and credentials."""
     from ..config.storage import SetupFiles
+
+    root_options = ctx.find_root().obj
+    if ctx.invoked_subcommand in IMAGE_COMMANDS:
+        if any(option is not None for option in (config, data_path, raw_dir)):
+            typer.echo("Use top-level --config and declare raw release paths in --policy.", err=True)
+            raise typer.Exit(code=2)
+        return
+    if root_options and any(option is not None for option in root_options):
+        typer.echo("Top-level --workspace and --config apply to V2 data audit and prepare.", err=True)
+        raise typer.Exit(code=2)
 
     try:
         root = Path.cwd()

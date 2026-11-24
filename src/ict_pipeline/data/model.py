@@ -3,6 +3,7 @@
 from collections.abc import Callable
 from dataclasses import dataclass
 from importlib.resources import files
+from math import isfinite
 from pathlib import Path
 
 import yaml
@@ -12,6 +13,17 @@ from .naming import DEFECTS
 
 Box = tuple[float, float, float, float]
 ImageSize = tuple[int, int]  # width, height
+
+
+def xywh_to_xyxy(values: Box, size: ImageSize, *, tolerance: float = 0.01) -> Box:
+    x, y, width, height = values
+    w, h = size
+    if not all(map(isfinite, values)) or not (
+        0 <= x < w and 0 <= y < h and width > 0 and height > 0
+        and x + width <= w + tolerance and y + height <= h + tolerance
+    ):
+        raise ValueError("invalid_bbox")
+    return x, y, min(w, x + width), min(h, y + height)
 
 
 class DataError(Exception):

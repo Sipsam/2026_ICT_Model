@@ -1,5 +1,7 @@
 # ICT Pipeline 문서
 
+- [V2 이미지 데이터 감사와 revision 게시](data-access.md#v2-image-only-revisions)
+
 ## 최종 연구와 유지보수
 
 - [최종 연구 보고서와 집계 그림](final-report.md)
