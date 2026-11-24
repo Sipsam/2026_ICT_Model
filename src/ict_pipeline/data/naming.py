@@ -18,20 +18,30 @@ PREFIXES = {
     'VS_센서데이터_': ('validation', 'sensors'),
 }
 PATTERN = re.compile(r'^납땜공정_(정상|불량)_(\d+)\.([^/\\]+)$')
+MAIN_SOLDERING_TYPES = (
+    '미납', '냉납', '밀림', '쇼트', '오삽', '미삽', '역삽', '뒤집힘',
+    '일어섬', '납볼', '납금감,핀홀', '납고드름',
+)
 
 
-def translated(name: str) -> str | None:
+def translated(name: str, *, all_soldering_types: bool = False) -> str | None:
     for prefix, (split, kind) in PREFIXES.items():
         if not name.startswith(prefix):
             continue
         match = PATTERN.fullmatch(name[len(prefix):])
         if match is None:
             return None
-        state_ko, _number, label_ko = match.groups()
-        if label_ko not in DEFECTS:
+        state_ko, number, label_ko = match.groups()
+        category = DEFECTS.get(label_ko)
+        if all_soldering_types and kind != 'sensors':
+            if not any(number == str(index) and label_ko == label
+                       for index, label in enumerate(MAIN_SOLDERING_TYPES, 1)):
+                return None
+            category = category or f'category-{number}'
+        if category is None:
             return None
         state = 'normal' if state_ko == '정상' else 'defect'
-        return f'{split}_{kind}_soldering_{state}_{DEFECTS[label_ko]}'
+        return f'{split}_{kind}_soldering_{state}_{category}'
     return None
 
 

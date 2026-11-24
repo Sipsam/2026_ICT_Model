@@ -9,7 +9,7 @@ from .model import Box, ImageSize
 from .preprocessing.policy import NAMES, TARGET_IDS
 
 SCHEMA_VERSION = 1
-ADAPTER_VERSION = "aihub-71900-image-v1"
+ADAPTER_VERSION = "aihub-71900-image-v2"
 INTERNAL_ROLES = ("train", "selection", "calibration", "policy", "internal_test")
 ROLE_SPLITS = {
     "train": "train", "selection": "internal_validation", "calibration": "internal_validation",

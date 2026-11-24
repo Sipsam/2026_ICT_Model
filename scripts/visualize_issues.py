@@ -10,7 +10,6 @@ import json
 from pathlib import Path
 
 from PIL import Image, ImageDraw
-from tqdm import tqdm
 
 CODE_NAMES = {'CC': 'cold_solder', 'ML': 'misalignment', 'SH': 'short',
               'MS': 'missing_component', 'ST': 'tombstone'}
@@ -24,7 +23,30 @@ LABEL_NAMES = {
 COLORS = ('#ff4141', '#00c8ff', '#ffc400', '#b36bff', '#00cc88')
 
 
+def draw_annotations(image, annotations, lines):
+    """Render source-coordinate boxes with numbered references to a review index."""
+    w, h = image.size
+    panel = Image.new('RGB', (w, h + len(lines) * 20 + 12), '#191919')
+    panel.paste(image.convert('RGB'), (0, 0))
+    draw = ImageDraw.Draw(panel)
+    for i, ann in enumerate(annotations):
+        box = ann.get('bbox', [])
+        if not isinstance(box, list) or len(box) != 4:
+            continue
+        x, y, bw, bh = box
+        color = COLORS[i % len(COLORS)]
+        draw.rectangle((max(0, x), max(0, y), min(w, x + bw), min(h, y + bh)),
+                       outline=color, width=3)
+        draw.text((max(0, x) + 3, max(0, y) + 3), f'#{i + 1} id={ann.get("category_id")}',
+                  fill=color, stroke_width=1, stroke_fill='black')
+    for i, line in enumerate(lines):
+        draw.text((6, h + 6 + i * 20), line[:100], fill='white')
+    return panel
+
+
 def main():
+    from tqdm import tqdm
+
     parser = argparse.ArgumentParser()
     parser.add_argument('--root', type=Path, default=Path('data/extracted'))
     parser.add_argument('--issues', type=Path, default=Path('outputs/data_audit_english/issues.csv'))
@@ -57,30 +79,14 @@ def main():
             annotations = data.get('annotations', [])
             with Image.open(image_path) as im:
                 img = im.convert('RGB')
-            w, h = img.size
             lines = [f'{split}: {stem}',
                      f'Expected: {state}_{name}',
                      f'Issue: {record["issue"]} ({record["detail"]})']
             for i, ann in enumerate(annotations):
                 cid = ann.get('category_id')
                 lines.append(f'Box {i+1}: [{cid}] {LABEL_NAMES.get(cid, "unknown")}')
-            outimg = Image.new('RGB', (w, h + len(lines)*20 + 12), '#191919')
-            outimg.paste(img, (0, 0))
-            draw = ImageDraw.Draw(outimg)
-            for i, ann in enumerate(annotations):
-                box = ann.get('bbox', [])
-                if not isinstance(box, list) or len(box) != 4:
-                    continue
-                x, y, bw, bh = box
-                color = COLORS[i % len(COLORS)]
-                draw.rectangle((max(0,x), max(0,y), min(w,x+bw), min(h,y+bh)),
-                               outline=color, width=3)
-                draw.text((max(0,x)+3, max(0,y)+3), f'#{i+1} id={ann.get("category_id")}',
-                          fill=color, stroke_width=1, stroke_fill='black')
-            for i, line in enumerate(lines):
-                draw.text((6, h+6+i*20), line[:100], fill='white')
             target = args.out / f'{split}_{stem}.png'
-            outimg.save(target)
+            draw_annotations(img, annotations, lines).save(target)
             results.append((stem, split, str(target), 'ok'))
         except Exception as exc:
             results.append((stem, split, '', f'error: {exc}'))

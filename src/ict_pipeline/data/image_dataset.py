@@ -54,7 +54,14 @@ def audit_images(workspace: Workspace, policy: DatasetPolicy) -> DatasetAudit:
             raise DataError("A declared raw release directory does not exist.")
         root = Workspace(path)
         snapshot = inputs[path] = {}
-        pairs = discover(root)
+        discovery = discover(root)
+        for folder, reason in discovery.folder_issues:
+            blockers.add(reason)
+            issues.append({
+                "source_id": source.source_id, "source_version": source.source_version,
+                "folder": folder, "sample_id": None, "reasons": [reason],
+            })
+        pairs = discovery.pairs
         decoded = 0
         for pair in pairs:
             files = {name: root.path(name).read_bytes() for name in (*pair.images, *pair.annotations)}
@@ -101,7 +108,7 @@ def audit_images(workspace: Workspace, policy: DatasetPolicy) -> DatasetAudit:
         "issue_counts": dict(Counter(reason for item in issues for reason in item["reasons"])),
         "samples": [_sample_audit_row(record) for record in records],
         "issues": issues, "exclusion_count": sum(row.review_status == "excluded" for row in records)
-        + sum(item["sample_id"] is None for item in issues),
+        + sum(item["sample_id"] is None and "folder" not in item for item in issues),
         "distribution": distribution, "duplicates": evidence, "publication_blockers": sorted(blockers),
         "eligible_records": sum(row.role is not None for row in records),
     }
@@ -115,7 +122,8 @@ def _target_kind(row: ImageRecord) -> str:
 def _sample_audit_row(row: ImageRecord) -> dict:
     return row.model_dump(mode="json", include={
         "sample_id", "source_id", "source_version", "provider_split", "image", "image_sha256", "annotation",
-        "annotation_evidence_sha256", "review_status", "any_defect", "bbox_scope", "groups", "component", "role",
+        "annotation_sha256", "annotation_evidence_sha256", "source_categories", "review_status",
+        "targets", "any_defect", "size", "boxes", "bbox_scope", "groups", "component", "role",
     })
 
 
@@ -267,9 +275,10 @@ def _verify_inputs(workspace: Workspace, audit: DatasetAudit) -> None:
         path = source_path(workspace, source)
         expected = audit.inputs[path]
         root = Workspace(path)
-        current = {name: raw_file_sha256(root.path(name)) for pair in discover(root)
+        discovery = discover(root)
+        current = {name: raw_file_sha256(root.path(name)) for pair in discovery.pairs
                    for name in (*pair.images, *pair.annotations)}
-        if current != expected:
+        if discovery.folder_issues or current != expected:
             raise DataError("Image or annotation inputs changed during preparation.")
 
 

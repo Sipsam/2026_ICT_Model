@@ -1,6 +1,7 @@
 """Synthetic image-only revision and CLI acceptance checks."""
 
 import json
+from io import BytesIO
 
 import pytest
 from PIL import Image
@@ -8,6 +9,7 @@ from typer.testing import CliRunner
 
 from ict_pipeline.cli import app
 from ict_pipeline.data import image_dataset
+from ict_pipeline.data.aihub_images import _decode
 from ict_pipeline.data.image_contracts import DatasetPolicy
 from ict_pipeline.data.image_dataset import audit_images, prepare_images, read_image_revision
 from ict_pipeline.data.model import DataError
@@ -70,6 +72,85 @@ def review(config, item, **decision):
 
 def audit(workspace, config):
     return audit_images(workspace, DatasetPolicy.model_validate_json(json.dumps(config)))
+
+
+@pytest.mark.parametrize("format", ["JPEG", "PNG"])
+def test_decode_single_frame(format):
+    raw = BytesIO()
+    exif = Image.Exif()
+    exif[274] = 1
+    Image.new("RGB", (32, 24)).save(raw, format=format, exif=exif)
+    assert _decode(raw.getvalue())[0] == (32, 24)
+
+
+@pytest.mark.parametrize(
+    ("format", "option", "reason"),
+    [
+        ("PNG", "animated", "unsupported_multiframe_image"),
+        ("JPEG", "oriented", "unverified_exif_orientation"),
+        ("BMP", None, "unsupported_image_format"),
+        ("JPEG", "damaged", "image_decode_error"),
+    ],
+)
+def test_decode_rejects_unsupported_image(format, option, reason):
+    raw = BytesIO()
+    image = Image.new("RGB", (32, 24))
+    options = {}
+    if option == "animated":
+        options = {"save_all": True, "append_images": [Image.new("RGB", image.size, "red")]}
+    if option == "oriented":
+        exif = Image.Exif()
+        exif[274] = 6
+        options = {"exif": exif}
+    image.save(raw, format=format, **options)
+    data = raw.getvalue()[:20] if option == "damaged" else raw.getvalue()
+    with pytest.raises(ValueError, match=f"^{reason}$"):
+        _decode(data)
+
+
+def test_native_soldering_folders_preserve_scope_and_labels(tmp_path):
+    config = policy()
+    _, image, annotation = sample(tmp_path, "SD_NOR_NM_A_20250807-090104_00001", "red", (1, 17),
+                                  split="validation", state="normal")
+    image.parent.rename(image.parent.parent / "VS_이미지데이터_납땜공정_정상_1.미납")
+    annotation.parent.rename(annotation.parent.parent / "VL_납땜공정_정상_1.미납")
+    _, image, annotation = sample(tmp_path, "SD_DEF_WM_A_20250807-090104_00002", "blue", (23, 26), split="validation")
+    annotation_data = json.loads(annotation.read_bytes())
+    annotation_data["categories"] = [
+        {"id": 23, "name": "불량_냉납"}, {"id": 26, "name": "불량_오삽"},
+    ]
+    annotation.write_text(json.dumps(annotation_data), encoding="utf-8")
+    image.parent.rename(image.parent.parent / "VS_이미지데이터_납땜공정_불량_5.오삽")
+    label_dir = annotation.parent.parent / "VL_납땜공정_불량_5.오삽"
+    annotation.parent.rename(label_dir)
+    workspace = Workspace(tmp_path)
+    before = fingerprint_path(image.parents[1])
+    result = audit(workspace, config)
+    assert len(result.records) == 2
+    assert result.report["publication_blockers"] == []
+    assert all(row.provider_split == "validation" and row.source_version == "fixture" for row in result.records)
+    held = next(row for row in result.records if row.review_status == "held")
+    assert held.source_categories == (1, 17) and held.any_defect is None and not held.boxes
+    positive = next(row for row in result.records if row.review_status == "source_labeled")
+    assert positive.targets.classes["cold_solder"] == "present"
+    assert positive.targets.other_defect is True and positive.any_defect is True
+    assert fingerprint_path(image.parents[1]) == before
+    annotation_data["categories"][1]["name"] = "정상_오삽"
+    (label_dir / annotation.name).write_text(json.dumps(annotation_data), encoding="utf-8")
+    assert audit(workspace, config).report["issue_counts"]["source_category_name_mismatch"] == 1
+
+
+def test_native_folder_issues_block_publication(tmp_path):
+    _, image, _ = sample(tmp_path, "fixture", "red", split="validation")
+    release = image.parents[1]
+    bad = release / "VL_납땜공정_불량_99.오삽"
+    bad.mkdir()
+    alias = release / "VS_이미지데이터_납땜공정_불량_2.냉납"
+    alias.mkdir()
+    inspected = audit(Workspace(tmp_path), policy())
+    assert inspected.report["publication_blockers"] == ["ambiguous_source_folder", "unrecognized_source_folder"]
+    assert any(i.get("folder") == bad.name for i in inspected.report["issues"])
+    assert not inspected.report["exclusion_count"]
 
 
 def test_image_only_cli_label_contract_and_revision(tmp_path):

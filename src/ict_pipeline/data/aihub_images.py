@@ -11,15 +11,27 @@ from pathlib import Path, PureWindowsPath
 
 from pydantic import ValidationError
 
-from ..workspace import Workspace, digest_json
+from ..workspace import Workspace, digest_json, is_link
 from .grouping import decoded_signature
 from .image_contracts import DatasetPolicy, Groups, ImageRecord, Region, SampleReview, Scope, Source, Status, Targets
 from .model import DataError, ImageSize, xywh_to_xyxy
-from .naming import translated
+from .naming import MAIN_SOLDERING_TYPES, PREFIXES, translated
 
 FOLDER = re.compile(r"^(train|validation|test)_(images|annotations)_soldering_(normal|defect)_(.+)$")
 EXTENSIONS = {"images": {".jpg", ".jpeg", ".png"}, "annotations": {".json"}}
 IMAGE_FIELDS = ("id", "file_name", "width", "height", "inspection_view", "product_id", "board_id", "session_id")
+SOURCE_CATEGORY_TYPES = (
+    "미납", "납부족", "납쇼트", "납볼", "납좌표밀림", "납형성불량",
+    *MAIN_SOLDERING_TYPES[1:9], "납금감/핀홀", "납고드름",
+)
+SOURCE_CATEGORY_NAMES = {
+    index: f"{state}_{label}"
+    for index, (state, label) in enumerate(
+        ((state, label) for state in ("정상", "불량") for label in SOURCE_CATEGORY_TYPES), 1,
+    )
+}
+IMAGE_LABEL_PREFIXES = tuple(prefix for prefix, (_, kind) in PREFIXES.items() if kind != "sensors")
+SENSOR_PREFIXES = tuple(prefix for prefix, (_, kind) in PREFIXES.items() if kind == "sensors")
 
 
 @dataclass(frozen=True)
@@ -30,26 +42,47 @@ class InputPair:
     annotations: tuple[str, ...]
 
 
-def discover(root: Workspace) -> list[InputPair]:
+@dataclass(frozen=True)
+class Discovery:
+    pairs: list[InputPair]
+    folder_issues: list[tuple[str, str]]
+
+
+def discover(root: Workspace) -> Discovery:
     """Match by provider split, state, category directory and case-insensitive stem."""
     entries: dict[tuple[str, ...], dict[str, list[str]]] = defaultdict(lambda: defaultdict(list))
+    folder_issues = []
+    logical_folders = set()
     for folder in sorted(root.root.iterdir()):
-        match = FOLDER.fullmatch(translated(folder.name) or folder.name)
+        name = folder.name
+        if name.startswith(SENSOR_PREFIXES) or "_sensors_" in name.casefold():
+            continue
+        match = FOLDER.fullmatch(translated(name, all_soldering_types=True) or name)
         if match is None:
+            if name.startswith(IMAGE_LABEL_PREFIXES) or "_images_" in name.casefold() or "_annotations_" in name.casefold() or (
+                not is_link(folder.lstat()) and folder.is_dir()
+                and any(p.suffix.lower() in (EXTENSIONS["images"] | EXTENSIONS["annotations"]) for p in folder.iterdir())
+            ):
+                folder_issues.append((name, "unrecognized_source_folder"))
             continue
         if not root.path(folder.name).is_dir():
             raise DataError("A recognized image or annotation folder is not a directory.")
         split, kind, state, category = match.groups()
+        identity = split, kind, state, category.casefold()
+        if identity in logical_folders:
+            folder_issues.append((name, "ambiguous_source_folder"))
+        logical_folders.add(identity)
         for path in sorted(folder.iterdir()):
             if path.suffix.lower() in EXTENSIONS[kind]:
                 relative = path.relative_to(root.root).as_posix()
                 if not root.path(relative).is_file():
                     raise DataError("Expected a regular image or annotation file.")
                 entries[split, state, category.casefold(), path.stem.casefold()][kind].append(relative)
-    return [
+    pairs = [
         InputPair(split, state, tuple(files["images"]), tuple(files["annotations"]))
         for (split, state, _, _), files in sorted(entries.items())
     ]
+    return Discovery(pairs, folder_issues)
 
 
 def _image_document(raw: bytes) -> tuple[object, str]:
@@ -61,7 +94,8 @@ def _image_document(raw: bytes) -> tuple[object, str]:
     if not isinstance(doc, dict):
         return (), digest_json(doc)
     projected = {}
-    for key, fields in (("images", IMAGE_FIELDS), ("annotations", ("image_id", "category_id", "bbox"))):
+    for key, fields in (("images", IMAGE_FIELDS), ("annotations", ("image_id", "category_id", "bbox")),
+                        ("categories", ("id", "name"))):
         if key in doc:
             value = doc[key]
             projected[key] = [
@@ -96,6 +130,7 @@ def _read_targets(
     annotations = doc.get("annotations", [])
     if not isinstance(annotations, list):
         raise ValueError("invalid_annotations")
+    declared_ids = _read_category_table(doc["categories"]) if "categories" in doc else None
     categories = set()
     boxes = []
     for ann in annotations:
@@ -109,6 +144,8 @@ def _read_targets(
             and category not in policy.normal_categories and category not in policy.other_categories
         ):
             raise ValueError("unmapped_category")
+        if declared_ids is not None and category not in declared_ids:
+            raise ValueError("undeclared_source_category")
         categories.add(category)
         raw_box = ann.get("bbox")
         if raw_box is None:
@@ -126,6 +163,22 @@ def _read_targets(
     return tuple(sorted(categories)), tuple(boxes)
 
 
+def _read_category_table(categories: object) -> set[int]:
+    if not isinstance(categories, list) or not categories:
+        raise ValueError("invalid_source_categories")
+    ids = set()
+    for item in categories:
+        if not isinstance(item, dict):
+            raise ValueError("invalid_source_categories")
+        category, name = item.get("id"), item.get("name")
+        if type(category) is not int or category <= 0 or category in ids or not isinstance(name, str) or not name.strip():
+            raise ValueError("invalid_source_categories")
+        if category in SOURCE_CATEGORY_NAMES and name != SOURCE_CATEGORY_NAMES[category]:
+            raise ValueError("source_category_name_mismatch")
+        ids.add(category)
+    return ids
+
+
 def _decode(raw: bytes) -> tuple[ImageSize, tuple[int, bytes]]:
     from PIL import Image
 
@@ -133,8 +186,13 @@ def _decode(raw: bytes) -> tuple[ImageSize, tuple[int, bytes]]:
         warnings.simplefilter("error", Image.DecompressionBombWarning)
         try:
             with Image.open(BytesIO(raw)) as image:
-                if image.format not in {"JPEG", "PNG"} or image.n_frames != 1:
+                if image.format not in {"JPEG", "PNG"}:
                     raise ValueError("unsupported_image_format")
+                if getattr(image, "n_frames", 1) != 1:
+                    raise ValueError("unsupported_multiframe_image")
+                # An orientation tag cannot establish the coordinate system used by the annotator.
+                if image.getexif().get(274, 1) != 1:
+                    raise ValueError("unverified_exif_orientation")
                 image.load()
                 return image.size, decoded_signature(image)
         except (OSError, SyntaxError, Image.DecompressionBombError, Image.DecompressionBombWarning):
