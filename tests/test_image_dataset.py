@@ -114,6 +114,30 @@ def test_component_crop_draft_cli_keeps_mixed_objects_and_near_images_together(t
     assert not (tmp_path / "data" / "prepared").exists()
 
 
+def test_separate_supplier_split_directories_share_duplicate_audit(tmp_path):
+    _, train, train_label = sample(tmp_path, "train", "red", split="train")
+    _, val, val_label = sample(tmp_path, "val", "red", split="validation")
+    source = train.parents[1]
+    for name, image, label in (("training-main", train, train_label), ("validation-main", val, val_label)):
+        target = source / name / "original"
+        target.mkdir(parents=True)
+        for folder in (image.parent, label.parent):
+            folder.rename(target / folder.name)
+    config = policy()
+    config["sources"][0]["input_directories"] = ["training-main/original", "validation-main/original"]
+    before = fingerprint_path(source)
+    observed = audit(Workspace(tmp_path), config)
+    assert {row.provider_split for row in observed.records} == {"train", "validation"}
+    assert len({row.component for row in observed.records}) == 1
+    assert len(observed.report["duplicates"]["exact"]) == 1
+    assert {row.image.split("/")[0] for row in observed.records} == {"training-main", "validation-main"}
+    assert prepare_images(Workspace(tmp_path), observed, dry_run=True)["dry_run"]
+    assert fingerprint_path(source) == before
+    config["sources"][0]["input_directories"].append("training-main")
+    with pytest.raises(DataError, match="disjoint"):
+        audit(Workspace(tmp_path), config)
+
+
 @pytest.mark.parametrize("format", ["JPEG", "PNG"])
 def test_decode_single_frame(format):
     raw = BytesIO()

@@ -50,6 +50,7 @@ class Source(Contract):
     origin: Text
     usage: Text
     path: str | None = None
+    input_directories: tuple[Text, ...] = ()
     role: Literal["internal"] | ExternalRole = "internal"
     group_namespace: Identifier | None = None
 

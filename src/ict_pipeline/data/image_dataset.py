@@ -54,7 +54,7 @@ def audit_images(workspace: Workspace, policy: DatasetPolicy) -> DatasetAudit:
             raise DataError("A declared raw release directory does not exist.")
         root = Workspace(path)
         snapshot = inputs[path] = {}
-        discovery = discover(root)
+        discovery = discover(root, source.input_directories)
         for folder, reason in discovery.folder_issues:
             blockers.add(reason)
             issues.append({
@@ -275,7 +275,7 @@ def _verify_inputs(workspace: Workspace, audit: DatasetAudit) -> None:
         path = source_path(workspace, source)
         expected = audit.inputs[path]
         root = Workspace(path)
-        discovery = discover(root)
+        discovery = discover(root, source.input_directories)
         current = {name: raw_file_sha256(root.path(name)) for pair in discovery.pairs
                    for name in (*pair.images, *pair.annotations)}
         if discovery.folder_issues or current != expected:

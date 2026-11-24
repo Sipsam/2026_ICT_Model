@@ -48,13 +48,20 @@ class Discovery:
     folder_issues: list[tuple[str, str]]
 
 
-def discover(root: Workspace) -> Discovery:
+def discover(root: Workspace, input_directories: tuple[str, ...] = ()) -> Discovery:
     """Match by provider split, state, category directory and case-insensitive stem."""
     entries: dict[tuple[str, ...], dict[str, list[str]]] = defaultdict(lambda: defaultdict(list))
     folder_issues = []
     logical_folders = set()
-    for folder in sorted(root.root.iterdir()):
+    directories = [root.path(name) for name in input_directories] or [root.root]
+    for i, directory in enumerate(directories):
+        if not directory.is_dir() or any(
+            directory.is_relative_to(other) or other.is_relative_to(directory) for other in directories[:i]
+        ):
+            raise DataError("Source input directories must exist and be disjoint.")
+    for folder in sorted(folder for directory in directories for folder in directory.iterdir()):
         name = folder.name
+        relative_folder = folder.relative_to(root.root).as_posix()
         if name.startswith(SENSOR_PREFIXES) or "_sensors_" in name.casefold():
             continue
         match = FOLDER.fullmatch(translated(name, all_soldering_types=True) or name)
@@ -63,14 +70,14 @@ def discover(root: Workspace) -> Discovery:
                 not is_link(folder.lstat()) and folder.is_dir()
                 and any(p.suffix.lower() in (EXTENSIONS["images"] | EXTENSIONS["annotations"]) for p in folder.iterdir())
             ):
-                folder_issues.append((name, "unrecognized_source_folder"))
+                folder_issues.append((relative_folder, "unrecognized_source_folder"))
             continue
-        if not root.path(folder.name).is_dir():
+        if not root.path(relative_folder).is_dir():
             raise DataError("A recognized image or annotation folder is not a directory.")
         split, kind, state, category = match.groups()
         identity = split, kind, state, category.casefold()
         if identity in logical_folders:
-            folder_issues.append((name, "ambiguous_source_folder"))
+            folder_issues.append((relative_folder, "ambiguous_source_folder"))
         logical_folders.add(identity)
         for path in sorted(folder.iterdir()):
             if path.suffix.lower() in EXTENSIONS[kind]:
