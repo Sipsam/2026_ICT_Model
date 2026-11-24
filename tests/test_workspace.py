@@ -147,4 +147,3 @@ def test_core_settings_reject_invalid_input_without_echo(tmp_path: Path, content
         load_core_config(tmp_path, config_path=config, environ={}, overrides={})
     assert "secret-token" not in str(error.value)
     assert "password" not in str(error.value)
-

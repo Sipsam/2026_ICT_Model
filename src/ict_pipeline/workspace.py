@@ -140,4 +140,3 @@ def atomic_write_json(target: Path, payload: dict[str, object]) -> None:
         finally:
             stream.close()
             temporary.unlink(missing_ok=True)
-

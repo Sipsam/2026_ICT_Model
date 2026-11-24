@@ -89,7 +89,8 @@ def main(
 ) -> None:
     """Register options shared by the top-level command."""
     if (workspace is not None or config is not None) and ctx.invoked_subcommand != "doctor":
-        raise typer.BadParameter("Top-level --workspace and --config currently apply to doctor.")
+        typer.echo("Top-level --workspace and --config currently apply to doctor.", err=True)
+        raise typer.Exit(code=2)
     ctx.obj = (workspace, config)
 
 
@@ -193,7 +194,8 @@ def doctor(
                 "resources": settings.resources.model_dump(),
             }
         except SetupError as exc:
-            raise typer.BadParameter(str(exc)) from None
+            typer.echo(f"Doctor configuration failed. {exc}", err=True)
+            raise typer.Exit(code=2) from None
     report = collect_environment(root)
     if json_output:
         payload = report.to_dict()
