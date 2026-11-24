@@ -8,7 +8,9 @@ V2는 RGB 이미지로 PCB를 검사한다. 탐지 모델이 원본 이미지에
 ict --workspace <workspace> data inspect-views --draft data/interim/aihub-71900-v1.1-full-object-draft
 ```
 
-현재 CLI는 기존 데이터의 참조와 분할을 검증하고 계열별 적격 통계를 출력한다. 모델 어댑터, 예측 ROI 통합, 보정, 퓨전 및 REST 연동은 후속 단계에서 구현한다. [공통 데이터와 View](docs/data-access.md#architecture-d-prepared-dataset) · [모델 후보 9종](docs/models.md#architecture-d-candidates)
+V2 ROI 분류 학습은 `ict train`에서 DINOv3 ViT-S/16, ConvNeXt V2-Tiny, EfficientNetV2-S를 지원한다. 기존 PreparedDataset의 연구용 Train과 Validation을 사용하며, 체크포인트에서 단일 RGB ROI의 logits와 Softmax 점수를 얻을 수 있다. [설치, 학습 및 재개](docs/models.md#v2-roi-classification-training)
+
+데이터 CLI는 기존 데이터의 참조와 분할을 검증하고 계열별 적격 통계를 출력한다. V2 탐지·이상 탐지 어댑터와 예측 ROI 통합, 보정, 퓨전 및 REST 연동은 후속 단계에서 구현한다. [공통 데이터와 View](docs/data-access.md#architecture-d-prepared-dataset) · [모델 후보 9종](docs/models.md#architecture-d-candidates)
 
 ## 기존 연구와 실행 기능
 

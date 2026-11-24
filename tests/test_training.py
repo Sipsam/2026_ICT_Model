@@ -53,7 +53,7 @@ def detection(tmp_path: Path) -> Path:
 def config_directory(tmp_path: Path, epochs: int = 1, *, save_period: int = 0) -> Path:
     folder = tmp_path / "models"
     folder.mkdir()
-    for model in REGISTRY:
+    for model in ModelName:
         (folder / f"{model}.yaml").write_text(
             f"epochs: {epochs}\nbatch_size: 2\nimage_size: 64\nlr: 0.0001\nsave_period: {save_period}\n", encoding="utf-8",
         )
@@ -66,7 +66,7 @@ def test_preview_and_approval(detection: Path, tmp_path: Path, monkeypatch: pyte
     args = ["train", "--all", "--dataset", str(detection)]
     preview = runner.invoke(app, [*args, "--dry-run"])
     assert preview.exit_code == 0, preview.output
-    assert all(model in preview.output for model in REGISTRY)
+    assert all(model in preview.output for model in ModelName)
     denied = runner.invoke(app, args)
     assert denied.exit_code == 1
     assert "requires explicit approval" in denied.stderr
@@ -214,7 +214,7 @@ def optional_runtime(name: ModelName) -> ModuleType:
 
 
 @pytest.mark.cpu_backend
-@pytest.mark.parametrize("name", tuple(REGISTRY))
+@pytest.mark.parametrize("name", tuple(ModelName))
 def test_tiny_cpu_training(
     name: ModelName, detection: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -282,7 +282,7 @@ def test_tiny_cpu_training(
 
 
 @pytest.mark.cpu_backend
-@pytest.mark.parametrize("name", tuple(REGISTRY))
+@pytest.mark.parametrize("name", tuple(ModelName))
 def test_resume_after_epoch_checkpoint(
     name: ModelName, detection: Path, tmp_path: Path,
 ) -> None:

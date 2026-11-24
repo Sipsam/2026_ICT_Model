@@ -1,18 +1,32 @@
 """Backend discovery and device selection without eager ML imports."""
 
 from dataclasses import dataclass
+from enum import StrEnum
 from importlib import import_module
 from importlib.metadata import PackageNotFoundError, version
 from types import ModuleType
+from typing import TYPE_CHECKING, Generic, Literal, TypeVar
 
 from .contracts import DataFormat, ModelAdapter, ModelName, TrainConfig, TrainingError
 
+if TYPE_CHECKING:
+    from .roi.adapter import ClassificationAdapter
+
+
+class ClassificationModel(StrEnum):
+    DINOV3 = "dinov3_vits16"
+    CONVNEXT = "convnextv2_tiny"
+    EFFICIENTNET = "efficientnetv2_s"
+
+
+Adapter = TypeVar("Adapter", covariant=True)
+
 
 @dataclass(frozen=True)
-class Backend:
+class Backend(Generic[Adapter]):
     module: str
     adapter: str
-    data_format: DataFormat
+    data_format: DataFormat | Literal["classification_view"]
     extra: str
     libraries: tuple[str, ...]
     license: str
@@ -32,11 +46,36 @@ class Backend:
             raise TrainingError("RT-DETR requires Transformers 4.57.6. Use ict-pipeline[train-rt-detr].")
         return versions
 
-    def load(self) -> ModelAdapter:
+    def load(self) -> Adapter:
         return getattr(import_module(f".{self.module}", __package__), self.adapter)()
 
 
-REGISTRY: dict[ModelName, Backend] = {
+@dataclass(frozen=True, kw_only=True)
+class ClassificationBackend(Backend["ClassificationAdapter"]):
+    family: str
+    architecture: str
+    scale: str
+    library: str
+    weight_id: str
+    weight_license: str
+    weight_deployment: str
+
+
+def _classifier(
+    adapter: str, family: str, architecture: str, scale: str, library: str,
+    weight_id: str, weight_license: str, weight_deployment: str,
+) -> ClassificationBackend:
+    return ClassificationBackend(
+        "roi.adapter", adapter, "classification_view", "train-classification",
+        tuple(dict.fromkeys(("torch", "torchvision", library, "Pillow", "numpy"))),
+        "Apache-2.0" if library == "timm" else "BSD-3-Clause",
+        "ict-roi-classifier-state-v1", "configured Validation metric; earliest epoch on ties", ("cpu", "cuda"),
+        family=family, architecture=architecture, scale=scale, library=library,
+        weight_id=weight_id, weight_license=weight_license, weight_deployment=weight_deployment,
+    )
+
+
+REGISTRY: dict[ModelName | ClassificationModel, Backend[ModelAdapter] | ClassificationBackend] = {
     ModelName.YOLO: Backend(
         "yolo", "YoloAdapter", "yolo", "train-yolo",
         ("torch", "torchvision", "ultralytics", "numpy"), "AGPL-3.0 / Ultralytics Enterprise",
@@ -52,6 +91,19 @@ REGISTRY: dict[ModelName, Backend] = {
         ("torch", "torchvision", "transformers", "scipy", "Pillow", "numpy"), "Apache-2.0",
         "ict-torch-state-v1", "minimum validation loss", ("cpu", "cuda", "rocm"),
     ),
+    ClassificationModel.DINOV3: _classifier(
+        "DINOv3", "DINOv3", "vit_small_patch16_dinov3.lvd1689m", "ViT-S/16", "timm",
+        "lvd1689m", "DINOv3 License", "Requires authorized acceptance and permitted downstream use",
+    ),
+    ClassificationModel.CONVNEXT: _classifier(
+        "TimmClassifier", "ConvNeXt V2", "convnextv2_tiny.fcmae_ft_in1k", "Tiny", "timm",
+        "fcmae_ft_in1k", "CC BY-NC 4.0", "Noncommercial only absent separate rights",
+    ),
+    ClassificationModel.EFFICIENTNET: _classifier(
+        "EfficientNetV2", "EfficientNetV2", "efficientnet_v2_s", "S", "torchvision",
+        "EfficientNet_V2_S_Weights.IMAGENET1K_V1", "Provider terms review required",
+        "Requires separate verification of weight and training-data terms",
+    ),
 }
 
 
@@ -64,7 +116,10 @@ def resolve_torch_device(
     torch: ModuleType, requested: str, devices: tuple[str, ...], *,
     precision: str = "fp32", supports_bf16: bool = True,
 ) -> str:
-    if requested != "auto" and requested not in devices:
+    kind, separator, index = requested.partition(":")
+    if separator and (kind != "cuda" or not index.isascii() or not index.isdecimal()):
+        raise TrainingError("Use an explicit CUDA device in the form cuda:N.")
+    if kind != "auto" and kind not in devices:
         raise TrainingError("This adapter does not support the requested device. Use CPU or a supported GPU backend.")
     cuda = torch.cuda.is_available() and torch.cuda.device_count() > 0
     gpu = "rocm" if torch.version.hip else "cuda"
@@ -73,18 +128,26 @@ def resolve_torch_device(
         requested = gpu if cuda and gpu in devices else "cpu"
         if requested == "cpu" and mps and "mps" in devices and precision == "fp32":
             requested = "mps"
-    if requested in ("cuda", "rocm") and (not cuda or requested != gpu):
+        kind = requested
+    if kind in ("cuda", "rocm") and (not cuda or kind != gpu):
         raise TrainingError(f"{requested.upper()} is unavailable in this PyTorch build. Run ict doctor or use device: cpu.")
+    if separator and int(index) >= torch.cuda.device_count():
+        raise TrainingError("The requested CUDA device index is unavailable. Run ict doctor.")
     if requested == "mps" and not mps:
         raise TrainingError("MPS is unavailable in this PyTorch build. Run ict doctor or use device: cpu.")
-    if precision != "fp32" and requested not in ("cuda", "rocm"):
+    if precision != "fp32" and kind not in ("cuda", "rocm"):
         raise TrainingError("Mixed precision requires CUDA or ROCm. Set precision: fp32 for CPU or MPS.")
     if precision == "bf16":
         if not supports_bf16:
             raise TrainingError("This YOLO backend supports fp32 and fp16. Select one of those precisions.")
-        if not torch.cuda.is_bf16_supported(including_emulation=False):
+        if separator:
+            with torch.cuda.device(requested):
+                supported = torch.cuda.is_bf16_supported(including_emulation=False)
+        else:
+            supported = torch.cuda.is_bf16_supported(including_emulation=False)
+        if not supported:
             raise TrainingError("This GPU lacks native BF16 support. Use fp32 or fp16.")
-    return "cuda:0" if requested in ("cuda", "rocm") else requested
+    return f"cuda:{index or '0'}" if kind in ("cuda", "rocm") else requested
 
 
 def failure_message(exc: Exception, backend: Backend) -> str:

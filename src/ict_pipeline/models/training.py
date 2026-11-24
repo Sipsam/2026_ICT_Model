@@ -122,22 +122,38 @@ _OPTIMIZATION_PREDECESSORS = (
 _PREVIOUS_DATASET_CODES = tuple(
     {"dataset.py": source["dataset.py"]} for source in (_OPTIMIZATION_LF, _OPTIMIZATION_CRLF)
 )
+# Exact detector sources before adding ROI entries to the shared registry.
+_PRE_ROI_TRAINING = (
+    {
+        "registry.py": "7be6920159da53e5bba636243437578a104ef52ffab7978238ce33a82a8df614",
+        "training.py": "218ac898ced6b165fe328afef8b9c6dcb6caf0c1150d0fafef8e3fe55ee558e0",
+    },
+    {
+        "registry.py": "cc9703cfb5071bcc6a9bee1f7dea439b8a6c52a871636d4539a843592b7f5459",
+        "training.py": "d546b5a5449f079500c13e05abbd5ff9958dc30681dbdc126ccbd6d1712200c2",
+    },
+)
 
 
 def compatible_predecessors(config: TrainConfig) -> tuple[dict[str, str], ...]:
     if config.optimization is not None:
-        return ()
+        return _PRE_ROI_TRAINING
+    older = _OPTIMIZATION_PREDECESSORS
     if config.workers == 0 and config.gradient_accumulation == 1:
-        return (*_OPTIMIZATION_PREDECESSORS, *(
+        older = (*older, *(
             {**dataset_code, **changes} for changes in (*STORAGE_PREDECESSORS, *ADAPTIVE_PREDECESSORS)
             for dataset_code in _PREVIOUS_DATASET_CODES
         ))
-    return _OPTIMIZATION_PREDECESSORS
+    return (*_PRE_ROI_TRAINING, *(
+        {**changes, "registry.py": base["registry.py"]} for changes in older for base in _PRE_ROI_TRAINING
+    ))
 
 
 def training_configuration(config: TrainConfig, predecessor: Mapping[str, str] | None = None) -> dict[str, object]:
     excluded = {"optimization"} if config.optimization is None else set()
-    if predecessor and predecessor not in _OPTIMIZATION_PREDECESSORS:
+    if predecessor and predecessor.get("coco.py") in {
+        changes["coco.py"] for changes in (*STORAGE_PREDECESSORS, *ADAPTIVE_PREDECESSORS)
+    }:
         excluded.update(ADAPTIVE_FIELDS)
     return config.model_dump(mode="json", exclude=excluded)
 
@@ -432,9 +448,10 @@ def _train_model(
         resume_fingerprints.update(
             digest_json({
                 **metadata, "configuration": old_config,
-                "code_fingerprints": {**old_code, **dataset_code, **changes},
+                "code_fingerprints": {**old_code, **dataset_code, **changes, "registry.py": prior["registry.py"]},
             })
             for changes in _LEGACY_SCRATCH_CHANGES for dataset_code in _PREVIOUS_DATASET_CODES
+            for prior in _PRE_ROI_TRAINING
         )
     if weights is not None:
         metadata["pretrained_weights"] = {

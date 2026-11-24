@@ -428,7 +428,7 @@ def test_detection_dag_all_models_resume_and_invalidate(
     approve = "--approve-detection-train"
     source_hash = fingerprint_path(journey.source)
     preview = command(*run, "--dry-run", contains="report   run")
-    assert all(f"Detector {name}" in preview for name in REGISTRY)
+    assert all(f"Detector {name}" in preview for name in ModelName)
     assert not (journey.root / "runs").exists()
 
     command(*run, "--approve-download", "--approve-train", code=1, contains="requires explicit approval")
@@ -461,7 +461,7 @@ def test_detection_dag_all_models_resume_and_invalidate(
     metrics_dir = journey.artifact("full", "evaluate") / "model_reports"
     reports = sorted(metrics_dir.glob("*.json"))
     comparison = evaluation.compare_reports(journey.root, tuple(reports))
-    for name, report in zip(REGISTRY, comparison["models"], strict=True):
+    for name, report in zip(ModelName, comparison["models"], strict=True):
         metadata = json.loads((checkpoints / name / "run.json").read_text(encoding="utf-8"))
         if name == ModelName.FASTER_RCNN:
             assert metadata["initialization"] == "resume"
@@ -481,7 +481,7 @@ def test_detection_dag_all_models_resume_and_invalidate(
     report_dir = journey.artifact("full", "report")
     document = json.loads((report_dir / "report.json").read_text())
     assert len(document["comparison_groups"]) == 1
-    assert [row["model"] for row in document["comparison_groups"][0]["models"]] == list(REGISTRY)
+    assert [row["model"] for row in document["comparison_groups"][0]["models"]] == list(ModelName)
     assert "ICT run comparison" in (report_dir / "report.html").read_text(encoding="utf-8")
     command("compare", *(str(path) for path in reports), contains="matching_speed_environment")
     command(*resume, contains="report reused")
@@ -619,7 +619,7 @@ def test_detection_dag_rejects_mismatched_labels_and_bad_predictions(
 
 
 @pytest.mark.cpu_backend
-@pytest.mark.parametrize("name", tuple(REGISTRY))
+@pytest.mark.parametrize("name", tuple(ModelName))
 def test_detection_dag_actual_cpu_backend(name: ModelName, journey: Fixture) -> None:
     torch = optional_runtime(name)
     sample(journey.source, "train", "SD_NOR_CC_ACME_20240101_004", "cold_solder", (7,), color=64)

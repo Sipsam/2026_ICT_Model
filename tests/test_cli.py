@@ -58,7 +58,7 @@ def test_doctor_core_options(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) ->
     assert "incompatible" in result.stderr
     result = runner.invoke(app, ["--workspace", "external", "setup", "--dry-run"])
     assert result.exit_code == 2
-    assert "apply to doctor and V2 data audit and prepare" in result.stderr
+    assert "apply to doctor, V2 data and classification training" in result.stderr
 
 
 def test_help_lists_all_commands() -> None:
@@ -84,7 +84,7 @@ def test_cli_load_and_help_do_not_import_ml_libraries(tmp_path: Path) -> None:
         from importlib.abc import MetaPathFinder
         from types import ModuleType
 
-        blocked = {"torch", "torchvision", "ultralytics", "transformers", "cupy", "cuda", "pynvml", "mlflow", "PIL"}
+        blocked = {"torch", "torchvision", "timm", "ultralytics", "transformers", "cupy", "cuda", "pynvml", "mlflow", "PIL"}
         attempted: list[str] = []
 
         class BlockMLImports(MetaPathFinder):
@@ -110,6 +110,7 @@ def test_cli_load_and_help_do_not_import_ml_libraries(tmp_path: Path) -> None:
         app(["report", "--help"], standalone_mode=False)
         app(["data", "audit", "--help"], standalone_mode=False)
         app(["data", "prepare", "--help"], standalone_mode=False)
+        app(["data", "inspect-views", "--help"], standalone_mode=False)
         assert not attempted, attempted
         """)
 

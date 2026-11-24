@@ -25,6 +25,7 @@ mlflow = ["mlflow>=2.17,<4"]
 train-yolo = ["torch>=2.6", "torchvision>=0.21", "ultralytics==8.3.228"]
 train-faster-rcnn = ["torch>=2.6", "torchvision>=0.21", "Pillow>=10"]
 train-rt-detr = ["torch>=2.6", "torchvision>=0.21", "Pillow>=10", "transformers==4.57.6", "scipy>=1.10"]
+train-classification = ["torch==2.9.1", "torchvision==0.24.1", "timm==1.0.26", "Pillow>=10"]
 pretrained-safetensors = ["safetensors>=0.4.3"]
 
 [project.scripts]
@@ -46,5 +47,6 @@ testpaths = ["tests"]
 markers = [
     "e2e: local fixture-based CLI workflows",
     "cpu_backend: real detector training with tiny synthetic datasets",
+    "cpu_classification: real ROI classifier training with a synthetic PreparedDataset",
     "real_data_smoke: opt-in real SMT training with staged weights",
 ]

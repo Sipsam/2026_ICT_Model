@@ -164,7 +164,9 @@ def test_transfer_checks_explicit_legacy_tensor_renames(tmp_path: Path) -> None:
     assert torch.equal(model.weight, source["legacy.weight"])
 
 
-@pytest.mark.parametrize("mode", ["legacy_scratch", "pre_storage", "pre_adaptive", "pre_optimization", "pretrained"])
+@pytest.mark.parametrize(
+    "mode", ["legacy_scratch", "pre_storage", "pre_adaptive", "pre_optimization", "pre_roi", "pretrained"],
+)
 def test_revision_bound_resume_with_legacy_scratch_compatibility(
     detection: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, mode: str,
 ) -> None:
@@ -201,10 +203,12 @@ def test_revision_bound_resume_with_legacy_scratch_compatibility(
     if mode != "pretrained":
         path = previous / "run.json"
         metadata = json.loads(path.read_text())
-        if mode != "pre_optimization":
+        if mode not in ("pre_optimization", "pre_roi"):
             for key in ("workers", "gradient_accumulation"):
                 del metadata["configuration"][key]
-        metadata["code_fingerprints"].update(training._PREVIOUS_DATASET_CODES[0])
+        metadata["code_fingerprints"].update(training._PRE_ROI_TRAINING[0])
+        if mode != "pre_roi":
+            metadata["code_fingerprints"].update(training._PREVIOUS_DATASET_CODES[0])
         if mode == "legacy_scratch":
             for key in ("initialization", "checkpoint", "fine_tuning", "freeze_backbone"):
                 del metadata["configuration"][key]
@@ -215,6 +219,7 @@ def test_revision_bound_resume_with_legacy_scratch_compatibility(
                 "pre_storage": training.STORAGE_PREDECESSORS,
                 "pre_adaptive": training.ADAPTIVE_PREDECESSORS,
                 "pre_optimization": training._OPTIMIZATION_PREDECESSORS,
+                "pre_roi": training._PRE_ROI_TRAINING,
             }[mode]
             metadata["code_fingerprints"].update(predecessors[-1])
             contract_keys += ("pretrained_weights", "initialization_mode")

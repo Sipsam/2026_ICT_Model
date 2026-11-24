@@ -2,7 +2,7 @@
 
 ## Architecture D candidates
 
-The V2 baseline combines region detection, ROI classification, and ROI anomaly detection. All nine candidates below are in the comparison scope. The installed detector registry still serves the historical YOLO11, Faster R-CNN MobileNetV3-FPN and RT-DETR R18 paths. Candidate IDs below identify upstream APIs and weight variants. The registry will receive executable entries with the corresponding adapters. [Prepared Dataset and views](data-access.md#architecture-d-prepared-dataset)
+The V2 baseline combines region detection, ROI classification, and ROI anomaly detection. All nine candidates below are in the comparison scope. The three ROI classifiers are executable through the shared registry. That registry also serves the historical YOLO11, Faster R-CNN MobileNetV3-FPN and RT-DETR R18 paths. [Prepared Dataset and views](data-access.md#architecture-d-prepared-dataset), [ROI classification training](#v2-roi-classification-training)
 
 ### Candidate IDs, weights and terms
 
@@ -43,7 +43,78 @@ The legacy YOLO11 extra pins Ultralytics 8.3.228. Preserve it in its existing en
 - **EfficientNetV2-S** uses a TorchVision classifier and a replacement head. The published reference weights resize and center crop to 384 with bilinear interpolation and ImageNet normalization. The weights option can fetch the checkpoint. Verify ROI geometry and throughput before fixing ICT transforms. [Weights and transforms](https://docs.pytorch.org/vision/stable/models/generated/torchvision.models.efficientnet_v2_s.html)
 - **Anomalib** exposes `Engine.fit` and `Engine.predict`. PatchCore fits via normal feature extraction and coreset memory-bank construction. Its default pretrained encoder can fetch weights. Dinomaly fits feature reconstruction against a frozen DINOv2 encoder and initializes timm with pretrained weights. EfficientAD's fit path can download a teacher archive and Imagenette when local assets are absent. Its reference trains with batch size 1 and needs normal training images plus the auxiliary ImageNet penalty corpus. Stage reviewed local assets before running these paths and block unapproved network downloads. Anomalib's Apache-2.0 code grant is separate from encoder, teacher and auxiliary corpus terms. [Anomalib source license](https://github.com/open-edge-platform/anomalib/blob/main/LICENSE) · [Engine example and model APIs](https://anomalib.readthedocs.io/en/lib-v2.7.1/markdown/guides/reference/models/image/) · [EfficientAD teacher setup](https://github.com/open-edge-platform/anomalib/blob/main/src/anomalib/models/image/efficient_ad/lightning_model.py)
 
-Step 3.1 adds the classification adapters and transforms. Step 3.2 adds the detector adapters and an explicit training eligibility policy for unknown annotation coverage. Step 3.3 adds the anomaly adapters and fit artifacts for the memory bank or learned model. Each adapter records architecture, scale, backend version, weight identity and verified digest, license reference, data identity, preprocessing, fit configuration and runtime. Reuse the existing lazy model discovery, device selection, workspace, config, weight verification and atomic artifact primitives where their contracts fit. Historical detector checkpoint loaders and class orders remain tied to their original model IDs. PatchCore fitting and gradient training have different lifecycles.
+Step 3.2 covers the V2 detector adapters and training eligibility for unknown annotation coverage. Step 3.3 covers anomaly adapters and fit artifacts for the memory bank or learned model. The shared registry, device selection, Workspace, configuration, offline weight verification and atomic artifact writes are available to both steps. Historical detector checkpoints use their original model IDs and class order.
+
+## V2 ROI classification training
+
+| ICT model ID | Backend model ID | Strategies | Reference preprocessing |
+| --- | --- | --- | --- |
+| `dinov3_vits16` | timm `vit_small_patch16_dinov3.lvd1689m` | `frozen`, `partial`, `full`. Partial selects zero-based `train_blocks` from 0 through 11. | 256 reference crop, bicubic, class-token pooling. ICT resolution must be divisible by 16. |
+| `convnextv2_tiny` | timm `convnextv2_tiny.fcmae_ft_in1k` | `frozen`, `full` | 224 reference crop, bicubic, 0.875 crop ratio. |
+| `efficientnetv2_s` | TorchVision `efficientnet_v2_s` | `frozen`, `full` | `EfficientNet_V2_S_Weights.IMAGENET1K_V1` resizes and center crops at 384 using bilinear interpolation. |
+
+All adapters require an input size of at least 32 pixels. EfficientNetV2-S full tuning at 32 pixels requires at least two samples in every training batch for BatchNorm. ICT uses each backend's reference RGB normalization and interpolation, scales the longer ROI side to `image_size`, and pads around the centered crop using the rounded RGB normalization mean. Validation and prediction share this transform. Horizontal flip is available only during Train and defaults to zero to preserve inspection orientation. Frozen modules use eval mode, including their buffers and stochastic layers. Partial tuning activates only the selected DINOv3 blocks and the six-class head. Use `backbone_lr` to set a separate LR for trainable backbone parameters.
+
+The PreparedDataset supplies the class order `normal, cold_solder, misalignment, short, missing, tombstone`. The View maps eligible supplier paired normal objects to `normal`, preserves targets and source provenance, and maps `missing_component` to `missing`. Ignored and review rows are excluded. Train membership and Validation membership come from the draft, with source image and group isolation checked. The draft supports annotation-level internal research. Production independence is unverified and supplier normal annotations give limited defect coverage. [PreparedDataset](data-access.md#architecture-d-prepared-dataset)
+
+Use the existing Python 3.11 environment. The Step 3.1 Windows CPU validation used Python 3.11.9, PyTorch 2.9.1+cpu, TorchVision 0.24.1+cpu and timm 1.0.26. Run these commands with that environment activated. For a CUDA deployment select a matched build and verify the runtime on that target. CUDA and AMP executions remain unverified in Step 3.1. [Official PyTorch wheels](https://pytorch.org/get-started/previous-versions/), [TorchVision compatibility](https://pypi.org/project/torchvision/), [timm 1.0.26](https://pypi.org/project/timm/1.0.26/)
+
+```powershell
+python -m pip install torch==2.9.1+cpu torchvision==0.24.1+cpu --index-url https://download.pytorch.org/whl/cpu --extra-index-url https://pypi.org/simple
+python -m pip install -e ".[train-classification]"
+python -m pip check
+```
+
+Put resource settings in a Core YAML such as `core.local.yaml`.
+
+```yaml
+resources:
+  device: cpu
+  precision: fp32
+  batch_size: 3
+  gradient_accumulation: 2
+  workers: 0
+```
+
+The same core config accepts `auto`, `cuda` and `cuda:N` as device selectors. `precision: auto` uses FP32. The resource time budget stops execution with the previous epoch checkpoint, if one exists. The memory budget checks CUDA peak reserved memory or process RSS where a CPU probe is available, so use a separate OS resource limit for a hard ceiling.
+
+Start with a small synthetic PreparedDataset created by the existing `ict data prepare-objects` workflow. Use `ict data inspect-views` to get its exact `prepared_dataset_id`. For a Smoke, place the following profile in `roi.local.yaml`.
+
+```yaml
+image_size: 64
+strategy: frozen
+initialization: scratch
+epochs: 1
+lr: 0.001
+weight_decay: 0.01
+optimizer: AdamW
+scheduler: cosine
+select_by: macro_f1
+checkpoint_policy: best_last
+```
+
+```text
+ict --workspace <workspace> data inspect-views --draft data/interim/roi-fixture
+ict --workspace <workspace> --config core.local.yaml train --model convnextv2_tiny --dataset data/interim/roi-fixture --expected-id <prepared_dataset_id> --profile roi.local.yaml --stage smoke --dry-run
+ict --workspace <workspace> --config core.local.yaml train --model convnextv2_tiny --dataset data/interim/roi-fixture --expected-id <prepared_dataset_id> --profile roi.local.yaml --stage smoke --approve-train
+```
+
+Smoke uses up to 12 Train objects by default. For `--stage overfit`, set a small `train_limit` and several planned `epochs` to check that Train loss decreases. A Pilot also requires an explicit Train limit. Full uses the complete Train role. Every stage uses the full Validation role of the supplied draft. The profile controls epoch warmup, early stopping patience, checkpoint selection and regularization. `class_weight: inverse_frequency` fits weights on the selected Train cohort. Validation uses unweighted Cross Entropy. Gradient accumulation divides summed gradients by the effective sample weight of each window, including short final windows.
+
+The default `macro_f1` uses classes with Validation support and records how many contributed. Undefined rates are stored as null. Other selection options are `accuracy` and `loss`. An exact tie keeps the earlier checkpoint. Known defect recall, FNR and FPR derive from the six-class argmax decision. These are training diagnostics on a research split.
+
+Scratch builds use `pretrained=False` or `weights=None`. For approved offline initialization, set `initialization: pretrained` and provide a `checkpoint` with `source`, `origin`, `revision`, full `sha256`, `architecture` (the backend model ID above), `library_version`, `license` and `format` (`state_dict` or `safetensors`). A relative source is resolved from the profile directory. The flat tensors must match the backend-native encoder for DINOv3 or the original ImageNet-1K classifier for either CNN. ICT verifies a private copy and replaces the classification head after loading. The accepted license labels are `DINOv3 License`, `CC BY-NC 4.0` and `Provider terms review required`, respectively. DINOv3 access requires authorized acceptance. The selected ConvNeXt weights permit noncommercial use subject to attribution and terms. Review the TorchVision weights and training-data terms separately for deployment. Official checkpoint transfer, pretrained feature quality and enterprise deployment are unverified. [DINOv3 license](https://github.com/facebookresearch/dinov3/blob/main/LICENSE.md), [ConvNeXt V2 weight card](https://huggingface.co/timm/convnextv2_tiny.fcmae_ft_in1k), [TorchVision weight terms](https://github.com/pytorch/vision/blob/main/docs/source/models.rst)
+
+The command prints the Workspace run path, defaulting to `runs/training/<run-id>`. Read `run.json` for status, contracts, parameter counts, epoch history, Validation metrics and verified `best` and `last` checkpoint records. The records point to immutable epoch files and can share a file when the last epoch is also best. `checkpoint_policy: all_epochs` retains intermediate epochs within each run. `--stop-after-epoch N` commits that epoch, marks the run interrupted and preserves the original schedule for resumption.
+
+```text
+ict --workspace <workspace> --config core.local.yaml train --model convnextv2_tiny --dataset data/interim/roi-fixture --expected-id <prepared_dataset_id> --profile roi.local.yaml --stage overfit --stop-after-epoch 2 --approve-train
+ict --workspace <workspace> --config core.local.yaml train --model convnextv2_tiny --dataset data/interim/roi-fixture --expected-id <prepared_dataset_id> --profile roi.local.yaml --stage resume --resume-from runs/training/<run-id> --approve-train
+```
+
+For the above Resume example, use an Overfit profile with `train_limit` set and `epochs` greater than two. Resume writes a new run and verifies the old run's checkpoint size and SHA-256 before tensor-only deserialization. It restores model, optimizer, scheduler, AMP scaler and PyTorch RNG state and carries forward the epoch history, best metric and early stopping state. Keep the model, dataset identity, Train and Validation cohorts, profile, epoch horizon, code and runtime unchanged. The time and memory budgets, output directory, and requested epoch stop can change. Use a new experiment for different training settings.
+
+`ict_pipeline.models.roi.prediction.load_predictor(run_path, checkpoint="best", expected_sha256=pin)` verifies the checkpoint from a trusted completed run. The returned predictor takes a Pillow RGB crop and an ROI ID via `predict(image, roi_id)`. It returns the model and class order with raw logits and uncalibrated Softmax scores. Step 3.1 exercised synthetic CPU training, checkpoint reload and epoch-boundary Resume, and read a limited sample from the actual PreparedDataset for input preprocessing. It deferred actual AI Hub training, model comparison and calibration.
 
 ## Historical detector initialization and fine-tuning
 

@@ -79,6 +79,10 @@ def _class_index(row: ObjectSample) -> int | None:
     return CLASSIFICATION_CLASSES.index("missing" if family == "missing_component" else family)
 
 
+def _classification_target(row: ObjectSample) -> int | None:
+    return _class_index(row) if row.disposition == "target" else None
+
+
 def _cohort(row: ObjectSample) -> AnomalyCohort | None:
     if row.disposition == "review":
         return "pending_review"
@@ -263,7 +267,7 @@ class PreparedDataset:
 
     def classification_view(self, split: ResearchSplit) -> Iterator[ClassificationSample]:
         for row in self._rows.values():
-            if row.draft_split == split and (index := _class_index(row)) is not None:
+            if row.draft_split == split and (index := _classification_target(row)) is not None:
                 yield ClassificationSample(row, self._file(self._crop_reference(row)), index)
 
     def anomaly_view(self, cohort: AnomalyCohort) -> Iterator[tuple[ObjectSample, Path | None]]:
@@ -315,7 +319,7 @@ class PreparedDataset:
 
     def summary(self) -> dict:
         valid = [row for row in self._rows.values() if row.disposition != "review"]
-        classification = [row for row in valid if _class_index(row) is not None]
+        classification = [row for row in valid if _classification_target(row) is not None]
         anomaly = {cohort: [] for cohort in ANOMALY_COHORTS}
         for row in self._rows.values():
             if (cohort := _cohort(row)) is not None:
