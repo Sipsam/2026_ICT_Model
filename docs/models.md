@@ -2,7 +2,7 @@
 
 ## Architecture D candidates
 
-The V2 baseline combines region detection, ROI classification, and ROI anomaly detection. All nine candidates below are in the comparison scope. The three ROI classifiers are executable through the shared registry. That registry also serves the historical YOLO11, Faster R-CNN MobileNetV3-FPN and RT-DETR R18 paths. [Prepared Dataset and views](data-access.md#architecture-d-prepared-dataset), [ROI classification training](#v2-roi-classification-training)
+The V2 baseline combines region detection, ROI classification, and ROI anomaly detection. The shared registry serves the three Architecture D detectors and three ROI classifiers, plus the historical YOLO11, Faster R-CNN MobileNetV3-FPN and RT-DETR R18 paths. Anomaly models remain Step 3.3 candidates. [Prepared Dataset and views](data-access.md#architecture-d-prepared-dataset), [Object Detection training](#v2-object-detection-training), [ROI classification training](#v2-roi-classification-training)
 
 ### Candidate IDs, weights and terms
 
@@ -32,9 +32,9 @@ The table records release metadata, including ranges used by package resolvers. 
 | timm 1.0.31 | Python >=3.10, Torch and TorchVision without package-level version floors, Hugging Face Hub and safetensors. | PyTorch CPU and CUDA paths. Validate encoder operators, precision and ROI cost. [Metadata](https://pypi.org/project/timm/1.0.31/) |
 | Anomalib 2.7.1 | Python >=3.10, Torch >=2.10 and TorchVision >=0.25 for CPU / cu126 / cu130 extras. timm, Lightning >=2.6 excluding 2.6.2/2.6.3, TorchMetrics >=1.8.2 and other image dependencies. | CPU and numbered CUDA extras include Windows/Linux markers. Resolve optional codec wheels and system dependencies on the actual target. [Metadata](https://pypi.org/project/anomalib/2.7.1/) · [Pinned model reference](https://anomalib.readthedocs.io/en/lib-v2.7.1/markdown/guides/reference/models/image/) |
 
-The legacy YOLO11 extra pins Ultralytics 8.3.228. Preserve it in its existing environment if YOLO26 needs a different version. Within V2 the version constraints above permit a common core pair on paper. Run a platform-specific resolver and CPU/CUDA smoke check as each adapter lands. A single resolved environment across all new backends and extras remains unverified.
+The Step 3.2 CPU environment uses the verified versions in the training section below. Keep the legacy YOLO11 and RT-DETR extras in a separate environment. Their Ultralytics 8.3.228 and Transformers 4.57.6 pins conflict with the Step 3.2 versions.
 
-### Adapter behavior to verify
+### Upstream adapter behavior
 
 - **Faster R-CNN** takes image tensors and box/label dicts in training mode and emits loss terms. Eval returns boxes, labels and scores. In the checked V2 builder both weight arguments default to None. Supplying backbone weights independently of the detector can trigger an ImageNet checkpoint download. TorchVision's ordinary RPN and ROI matching use unmatched regions as background. The standard Faster R-CNN API does not provide a general partial-label loss mask. [Published model](https://docs.pytorch.org/vision/stable/models/generated/torchvision.models.detection.fasterrcnn_resnet50_fpn_v2.html) · [Tagged implementation](https://github.com/pytorch/vision/blob/v0.29.2/torchvision/models/detection/faster_rcnn.py)
 - **YOLO26** uses `YOLO(...).train(...)` and `.predict(...)`. Named checkpoint shortcuts can fetch assets. In the reviewed release, prediction and validation use the one-to-many head with NMS by default, and `nms=False` selects the one-to-one NMS-free path. Export can either leave NMS external or embed it where supported. Standard YOLO txt labels carry class and box coordinates. A partial-label loss policy remains unverified. [Release config](https://github.com/ultralytics/ultralytics/blob/v8.4.218/ultralytics/cfg/default.yaml) · [Inference modes](https://docs.ultralytics.com/guides/end2end-detection) · [Dataset format](https://docs.ultralytics.com/datasets/detect/)
@@ -43,7 +43,56 @@ The legacy YOLO11 extra pins Ultralytics 8.3.228. Preserve it in its existing en
 - **EfficientNetV2-S** uses a TorchVision classifier and a replacement head. The published reference weights resize and center crop to 384 with bilinear interpolation and ImageNet normalization. The weights option can fetch the checkpoint. Verify ROI geometry and throughput before fixing ICT transforms. [Weights and transforms](https://docs.pytorch.org/vision/stable/models/generated/torchvision.models.efficientnet_v2_s.html)
 - **Anomalib** exposes `Engine.fit` and `Engine.predict`. PatchCore fits via normal feature extraction and coreset memory-bank construction. Its default pretrained encoder can fetch weights. Dinomaly fits feature reconstruction against a frozen DINOv2 encoder and initializes timm with pretrained weights. EfficientAD's fit path can download a teacher archive and Imagenette when local assets are absent. Its reference trains with batch size 1 and needs normal training images plus the auxiliary ImageNet penalty corpus. Stage reviewed local assets before running these paths and block unapproved network downloads. Anomalib's Apache-2.0 code grant is separate from encoder, teacher and auxiliary corpus terms. [Anomalib source license](https://github.com/open-edge-platform/anomalib/blob/main/LICENSE) · [Engine example and model APIs](https://anomalib.readthedocs.io/en/lib-v2.7.1/markdown/guides/reference/models/image/) · [EfficientAD teacher setup](https://github.com/open-edge-platform/anomalib/blob/main/src/anomalib/models/image/efficient_ad/lightning_model.py)
 
-Step 3.2 covers the V2 detector adapters and training eligibility for unknown annotation coverage. Step 3.3 covers anomaly adapters and fit artifacts for the memory bank or learned model. The shared registry, device selection, Workspace, configuration, offline weight verification and atomic artifact writes are available to both steps. Historical detector checkpoints use their original model IDs and class order.
+Step 3.3 covers anomaly adapters and fit artifacts for the memory bank or learned model. The shared registry, device selection, Workspace, configuration, offline weight verification and atomic artifact writes are available to both steps. Historical detector checkpoints use their original model IDs and class order.
+
+## V2 Object Detection training
+
+| ICT model ID | Backend and scale selection | Input geometry |
+| --- | --- | --- |
+| `fasterrcnn_resnet50_fpn_v2` | TorchVision `fasterrcnn_resnet50_fpn_v2`, scale `resnet50_fpn_v2` | Native aspect-ratio resize up to `image_size` and padding on the right and bottom to a multiple of 32. |
+| `yolo26` | Ultralytics detection YAML `yolo26{scale}.yaml`, scales `n`, `s`, `m`, `l`, `x`. CPU training verified for `n`. | Square letterbox using a multiple of 32. Native one-to-one head returns NMS-free boxes at prediction. |
+| `rf_detr` | RF-DETR Lightning `RFDETRNano`, `RFDETRSmall`, `RFDETRMedium` configs. Select `Nano`, `Small`, or `Medium`. CPU training verified for `Nano`. | Square bilinear resize. The patch size times the number of windows determines the required input multiple, currently 32 for these three scales. |
+
+`inspection_region` learns one foreground class over all valid inspection regions, including missing-component pads. `defect_aware` uses zero-based `normal, cold_solder, misalignment, short, missing, tombstone, other_defect`. TorchVision offsets foreground labels by one and reserves zero for Background. YOLO uses the canonical indices directly. RF-DETR's COCO files use one-based category IDs, which the native Roboflow loader maps to the canonical order. ICT filters RF-DETR's final no-object slot before native inference top-k selection.
+
+Both tasks use the PreparedDataset research roles. ICT excludes images containing pending annotations and requires at least one valid target per image. The View keeps valid boxes and original paired-category provenance even for excluded images. Ordinary TorchVision proposal/ROI matching treats unmatched proposals as background. YOLO's assigners learn negatives from unmatched candidates and its label format has no ignore-region field. RF-DETR uses matching and no-object supervision for unmatched queries. Although its COCO loader can remove crowd boxes from the targets, that does not establish a loss mask for their regions. All three may learn background from unannotated locations. Supplier normals and unverified backgrounds therefore support annotation-level research only. [Prepared Dataset](data-access.md#architecture-d-prepared-dataset)
+
+TorchVision loads original RGB and validated xyxy targets directly. YOLO prepares normalized center-x, center-y, width and height labels in memory with the native Dataset and decodes original images read-only, bypassing file repair, image caching and Ultralytics' optional HEIF installer. RF-DETR writes two COCO annotations files under Workspace `data/derived/ict-detection/`. Relative references point to source images. The cache key includes PreparedDataset identity, task, class order, roles, cohort fingerprints and export contract. Reuse verifies the exported contents. These adapters preserve the source roles and create zero derived image copies.
+
+The Windows CPU environment uses Python 3.11.9, PyTorch 2.9.1+cpu, TorchVision 0.24.1+cpu, timm 1.0.26, Ultralytics 8.4.218, RF-DETR 1.12.1, Transformers 5.24.1 and PyTorch Lightning 2.6.6. Select the matched CPU wheels before installing the training extras. CUDA, mixed precision and the larger scales remain unverified. [PyTorch wheels](https://pytorch.org/get-started/previous-versions/), [Ultralytics package](https://pypi.org/project/ultralytics/8.4.218/), [RF-DETR package](https://pypi.org/project/rfdetr/1.12.1/)
+
+```powershell
+python -m pip install -e ".[train-classification,train-yolo26,train-rf-detr]"
+python -m pip check
+```
+
+For CPU Smoke, put `device: cpu`, `precision: fp32`, `batch_size: 1` and `workers: 0` under `resources` in Core YAML `core.local.yaml`. Create a small synthetic draft with `ict data prepare-objects` and get its exact ID from `ict data inspect-views`. Save the following profile as `detection.local.yaml`. Use about 512 to 768 pixels as exploratory Pilot candidates, subject to the backend and resource checks.
+
+```yaml
+task: inspection_region
+scale: n
+image_size: 64
+epochs: 2
+select_by: map50_95
+```
+
+```powershell
+ict --workspace D:/ICT_Workspace --config core.local.yaml train --model yolo26 --dataset data/interim/synthetic-object-draft --expected-id <prepared-dataset-id> --profile detection.local.yaml --stage smoke --approve-train
+```
+
+Substitute the synthetic Workspace and draft paths for your run. Use `scale: Nano` for `rf_detr` and omit `scale` for Faster R-CNN. Smoke caps each role at eight images by default. Overfit and Pilot require an explicit `train_limit`. Full uses all eligible research images. Profile options include LR, weight decay, compatible optimizer and scheduler, warmup, early stopping, seed, score threshold and checkpoint retention. Faster R-CNN defaults to SGD and RF-DETR uses native AdamW with an independent encoder LR. YOLO uses native SGD and nominal batch-size accumulation. Augmentation is disabled across the baseline, including RF-DETR scale jitter. Use `--dry-run` to see the selected profile without training.
+
+All builds start without external weights by default. An approved Faster R-CNN COCO state dictionary or safetensors file can be specified with the existing `checkpoint` profile fields and SHA-256 pin. YOLO26 and RF-DETR currently accept scratch initialization only. Ultralytics code and models are offered under AGPL-3.0 or Enterprise terms. The selected RF-DETR scales are from the Apache-2.0 line. ICT records all runs as research with deployment eligibility unverified. [TorchVision weights terms](https://github.com/pytorch/vision/blob/main/docs/source/models.rst), [Ultralytics licensing](https://www.ultralytics.com/license), [RF-DETR model licenses](https://rfdetr.roboflow.com/latest/faq/)
+
+`run.json` is the run record. It stores resolved backend settings, runtime and cohort fingerprints, history, native metrics where available and SHA-256 checkpoint receipts. ICT selects by its 100-detections-per-image-and-class AP50:95 or class-agnostic annotated-region recall at configured confidence and IoU 0.5. Ties retain the earliest epoch. Backend metrics are recorded separately with their own selection settings and detection caps. Unannotated regions may count as false positives. Outputs include per-class AP and recall, missed annotated regions and supported Validation loss. RF-DETR additionally reports native mAR.
+
+To exercise Resume, plan at least two epochs and add `--stop-after-epoch 1` to the first command. Repeat it with `--stage resume --resume-from <source-run-directory>` and the identical profile but omit the stop flag. A new run verifies and copies the predecessor receipts, preserving the source run. Faster R-CNN restores model, optimizer, scheduler and scaler and reseeds each epoch. YOLO restores base and EMA weights, optimizer, scaler and learning-rate and loss schedule progress. YOLO Resume requires `gradient_accumulation: 1`. RF-DETR restores Lightning model, optimizer, scheduler and loop state through a tensor-only checkpoint. YOLO and RF-DETR do not restore RNG state.
+
+```powershell
+ict --workspace D:/ICT_Workspace --config core.local.yaml detect <original-image-path> --run <run-directory> --request-id example --expected-sha256 <best-checkpoint-sha256>
+```
+
+For the backend integration, call `ict_pipeline.models.detection.prediction.load_predictor(run_directory, expected_sha256=...)`. Call the returned predictor with an original RGB Pillow image and a request ID. The output includes raw scores, canonical class IDs and names, original-image xyxy, and the resized size, padded size and left/top padding. An empty result remains an empty detection list. Treat raw scores as model scores. CPU validation uses synthetic panels and establishes training and artifact behavior only.
 
 ## V2 ROI classification training
 

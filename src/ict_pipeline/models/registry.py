@@ -19,6 +19,12 @@ class ClassificationModel(StrEnum):
     EFFICIENTNET = "efficientnetv2_s"
 
 
+class DetectionModel(StrEnum):
+    FASTER_RCNN = "fasterrcnn_resnet50_fpn_v2"
+    YOLO = "yolo26"
+    RF_DETR = "rf_detr"
+
+
 Adapter = TypeVar("Adapter", covariant=True)
 
 
@@ -26,7 +32,7 @@ Adapter = TypeVar("Adapter", covariant=True)
 class Backend(Generic[Adapter]):
     module: str
     adapter: str
-    data_format: DataFormat | Literal["classification_view"]
+    data_format: DataFormat | Literal["classification_view", "detection_view", "yolo_view", "coco_view"]
     extra: str
     libraries: tuple[str, ...]
     license: str
@@ -42,7 +48,7 @@ class Backend(Generic[Adapter]):
             raise TrainingError(f"Missing training dependencies. Install ict-pipeline[{self.extra}] in this environment.") from None
         if self.data_format == "yolo" and versions["ultralytics"] != "8.3.228":
             raise TrainingError("Offline YOLO training requires Ultralytics 8.3.228. Use ict-pipeline[train-yolo].")
-        if "transformers" in versions and versions["transformers"] != "4.57.6":
+        if self.extra == "train-rt-detr" and versions["transformers"] != "4.57.6":
             raise TrainingError("RT-DETR requires Transformers 4.57.6. Use ict-pipeline[train-rt-detr].")
         return versions
 
@@ -61,6 +67,22 @@ class ClassificationBackend(Backend["ClassificationAdapter"]):
     weight_deployment: str
 
 
+@dataclass(frozen=True, kw_only=True)
+class DetectionBackend(Backend):
+    family: str
+    architecture: str
+    scales: tuple[str, ...]
+    library: str
+    weight_id: str
+    pinned_version: str
+
+    def versions(self) -> dict[str, str]:
+        versions = super().versions()
+        if versions[self.library].split("+")[0] != self.pinned_version:
+            raise TrainingError(f"{self.architecture} requires {self.library} {self.pinned_version}.")
+        return versions
+
+
 def _classifier(
     adapter: str, family: str, architecture: str, scale: str, library: str,
     weight_id: str, weight_license: str, weight_deployment: str,
@@ -75,7 +97,7 @@ def _classifier(
     )
 
 
-REGISTRY: dict[ModelName | ClassificationModel, Backend[ModelAdapter] | ClassificationBackend] = {
+REGISTRY: dict[ModelName | ClassificationModel | DetectionModel, Backend[ModelAdapter] | ClassificationBackend | DetectionBackend] = {
     ModelName.YOLO: Backend(
         "yolo", "YoloAdapter", "yolo", "train-yolo",
         ("torch", "torchvision", "ultralytics", "numpy"), "AGPL-3.0 / Ultralytics Enterprise",
@@ -90,6 +112,27 @@ REGISTRY: dict[ModelName | ClassificationModel, Backend[ModelAdapter] | Classifi
         "coco", "RTDETRAdapter", "coco", "train-rt-detr",
         ("torch", "torchvision", "transformers", "scipy", "Pillow", "numpy"), "Apache-2.0",
         "ict-torch-state-v1", "minimum validation loss", ("cpu", "cuda", "rocm"),
+    ),
+    DetectionModel.FASTER_RCNN: DetectionBackend(
+        "detection.faster_rcnn", "FasterRCNN", "detection_view", "train-classification",
+        ("torch", "torchvision", "Pillow", "numpy"), "BSD-3-Clause",
+        "ict-detection-state-v1", "ICT Validation metric", ("cpu", "cuda"),
+        family="Faster R-CNN", architecture="fasterrcnn_resnet50_fpn_v2", scales=("resnet50_fpn_v2",),
+        library="torchvision", weight_id="FasterRCNN_ResNet50_FPN_V2_Weights.COCO_V1", pinned_version="0.24.1",
+    ),
+    DetectionModel.YOLO: DetectionBackend(
+        "detection.yolo26", "YOLO26", "yolo_view", "train-yolo26",
+        ("torch", "torchvision", "ultralytics", "Pillow", "numpy", "opencv-python"), "AGPL-3.0 / Ultralytics Enterprise",
+        "ict-detection-state-v1", "ICT Validation metric on native EMA", ("cpu", "cuda"),
+        family="YOLO", architecture="yolo26{scale}.yaml", scales=("n", "s", "m", "l", "x"),
+        library="ultralytics", weight_id="yolo26{scale}.pt", pinned_version="8.4.218",
+    ),
+    DetectionModel.RF_DETR: DetectionBackend(
+        "detection.rf_detr", "RFDETR", "coco_view", "train-rf-detr",
+        ("torch", "torchvision", "rfdetr", "transformers", "pytorch-lightning", "Pillow", "numpy"),
+        "Apache-2.0 (standard sizes)", "ict-detection-state-v1", "ICT Validation metric", ("cpu", "cuda"),
+        family="RF-DETR", architecture="RFDETR{scale}", scales=("Nano", "Small", "Medium"),
+        library="rfdetr", weight_id="rf-detr-{scale}.pth", pinned_version="1.12.1",
     ),
     ClassificationModel.DINOV3: _classifier(
         "DINOv3", "DINOv3", "vit_small_patch16_dinov3.lvd1689m", "ViT-S/16", "timm",

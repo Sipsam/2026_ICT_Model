@@ -1,5 +1,7 @@
 # ICT Pipeline 문서
 
+- [V2 Object Detection 학습·체크포인트·추론](models.md#v2-object-detection-training)
+
 - V2 Architecture D · [Prepared Dataset](data-access.md#architecture-d-prepared-dataset) · [Model candidates](models.md#architecture-d-candidates)
 - [V2 이미지 데이터 감사와 revision 게시](data-access.md#v2-image-only-revisions)
 - [V2 ROI 분류 학습·체크포인트·추론](models.md#v2-roi-classification-training)

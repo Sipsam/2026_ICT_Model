@@ -15,7 +15,7 @@ from ict_pipeline.data.model import DataError
 from ict_pipeline.data.object_dataset import prepare_objects
 from ict_pipeline.data.prepared_dataset import CLASSIFICATION_CLASSES, PreparedDataset
 from ict_pipeline.models.contracts import ModelName, TrainingError
-from ict_pipeline.models.registry import REGISTRY, ClassificationModel
+from ict_pipeline.models.registry import REGISTRY, ClassificationModel, DetectionModel
 from ict_pipeline.workspace import Workspace, fingerprint_path
 
 from test_image_dataset import policy, sample
@@ -324,7 +324,7 @@ def test_input_contract_and_failure_status(prepared, cpu):
 def test_registry_and_missing_class_metrics():
     from ict_pipeline.models.roi.metrics import summarize
 
-    assert set(REGISTRY) == {*ModelName, *ClassificationModel}
+    assert set(REGISTRY) == {*ModelName, *ClassificationModel, *DetectionModel}
     assert [REGISTRY[name].data_format for name in ModelName] == ["yolo", "coco", "coco"]
     confusion = [[0] * 6 for _ in range(6)]
     confusion[0][:2] = [3, 1]

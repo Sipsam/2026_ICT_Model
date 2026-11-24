@@ -37,6 +37,7 @@ Thumbs.db
 /data/raw/
 /data/extracted/
 /data/interim/
+/data/derived/
 /data/processed/
 /data/prepared/
 

@@ -17,6 +17,7 @@ from ...disk import MIB
 from ...environment.monitor import _rss
 from ...pipeline.store import RunStore, timestamp
 from ...workspace import Workspace, digest_json, fingerprint_path, new_run_id
+from ..checkpoint import tensor_bytes
 from ..contracts import Progress, TrainingError
 from ..registry import ClassificationModel, failure_message, resolve_torch_device
 from .adapter import resolve_initialization
@@ -60,7 +61,7 @@ def _check_budget(resources: ResourceSettings, device: str, started: float) -> N
 def _code_record() -> dict[str, str]:
     root = Path(__file__).parents[2]
     files = (
-        *Path(__file__).parent.glob("*.py"), root / "models/registry.py",
+        *Path(__file__).parent.glob("*.py"), root / "models/registry.py", root / "models/checkpoint.py",
         root / "data/prepared_dataset.py", root / "data/object_dataset.py",
     )
     return {path.relative_to(root).as_posix(): fingerprint_path(path) for path in files}
@@ -76,16 +77,6 @@ def _cpu_tree(value):
     if isinstance(value, tuple):
         return tuple(_cpu_tree(item) for item in value)
     return value
-
-
-def _tensor_bytes(value) -> int:
-    if isinstance(value, torch.Tensor):
-        return value.numel() * value.element_size()
-    if isinstance(value, dict):
-        return sum(map(_tensor_bytes, value.values()))
-    if isinstance(value, (tuple, list)):
-        return sum(map(_tensor_bytes, value))
-    return 0
 
 
 def _restore_optimizer(optimizer: torch.optim.Optimizer, state: dict, next_lrs: list[float]) -> None:
@@ -273,7 +264,7 @@ def _fit(request: Request, store: RunStore, metadata: dict, progress: Progress, 
             "scheduler": scheduler.state_dict(), "scaler": scaler.state_dict(), "best": best, "stale": stale,
             "rng": torch.get_rng_state(), "cuda_rng": torch.cuda.get_rng_state(device) if device.startswith("cuda:") else None,
         }
-        record = publish(folder, _cpu_tree(payload), _tensor_bytes(payload) + MIB)
+        record = publish(folder, _cpu_tree(payload), tensor_bytes(payload) + MIB)
         previous = metadata["checkpoints"]
         metadata["checkpoints"] = {"best": record if improved else previous["best"], "last": record}
         metadata["validation_metrics"] = validation

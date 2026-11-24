@@ -76,6 +76,8 @@ ict run --run-id smt --dry-run --until validate_detection
 
 <a id="run-end-to-end-detection"></a>
 
+Architecture D Step 3.2는 `ict train`에서 `fasterrcnn_resnet50_fpn_v2`, `yolo26`, `rf_detr`를 선택한다. PreparedDataset 초안과 ID를 지정하고 프로필의 `task`에서 검사 영역 Localization 또는 결함 유형 탐지를 선택한다. 실행 예제와 CPU 검증 범위는 [V2 Object Detection 학습](docs/models.md#v2-object-detection-training)을 참고한다.
+
 ## 탐지, 분류 및 최종 실험 재현
 
 ```text

@@ -57,7 +57,7 @@ def _prf(tp: int, fp: int, fn: int) -> dict[str, int | float]:
 
 def detection_metrics(
     samples: tuple[Sample, ...], predictions: Mapping[str, Prediction], config: EvaluationConfig,
-    progress: Progress | None = None,
+    progress: Progress | None = None, *, classes: Mapping[int, str] = CLASSES,
 ) -> dict[str, object]:
     ids = {sample.image.stem for sample in samples}
     if len(ids) != len(samples) or ids != predictions.keys():
@@ -66,10 +66,10 @@ def detection_metrics(
         raise EvaluationError("AP requires ground-truth objects in the selected split.")
 
     thresholds = (*IOU_THRESHOLDS, config.match_iou)
-    ranked: dict[int, list[tuple[float, int]]] = {category: [] for category in CLASSES}
-    positives = dict.fromkeys(CLASSES, 0)
-    labels = [*CLASSES.values(), "background"]
-    background = len(CLASSES)
+    ranked: dict[int, list[tuple[float, int]]] = {category: [] for category in classes}
+    positives = dict.fromkeys(classes, 0)
+    labels = [*classes.values(), "background"]
+    background = len(classes)
     matrix = [[0] * len(labels) for _ in labels]
 
     if progress:
@@ -93,7 +93,7 @@ def detection_metrics(
                 detections.append((category, box, score))
                 counts[category] += 1
 
-        for category in CLASSES:
+        for category in classes:
             rows = [(score, tuple(box_iou(box, gt) for gt in regions[category]))
                     for predicted, box, score in detections if predicted == category]
             flags = [0] * len(rows)
@@ -122,7 +122,7 @@ def detection_metrics(
     ap50, ap5095 = [], []
     per_class = []
     total_tp = total_fp = total_fn = 0
-    for category, name in CLASSES.items():
+    for category, name in classes.items():
         scored = sorted(ranked[category], key=lambda row: -row[0])
         count = positives[category]
         ap = [

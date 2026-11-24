@@ -2,6 +2,8 @@
 
 import json
 import os
+import sys
+from contextlib import redirect_stdout
 from dataclasses import asdict, dataclass
 from importlib.metadata import version
 from pathlib import Path
@@ -29,7 +31,7 @@ from .evaluation.domain_commands import domain_app
 from .inspection.commands import inspect_command
 from .models.contracts import ModelName, Progress, TrainingError
 from .models.optimization.commands import training_data_app
-from .models.registry import ClassificationModel
+from .models.registry import ClassificationModel, DetectionModel
 from .models.roi.config import Stage
 from .multimodal.commands import multimodal_app
 from .pipeline import PipelineError, StageRunner
@@ -86,12 +88,12 @@ def main(
             help="Show the installed version and exit.",
         ),
     ] = False,
-    workspace: Annotated[str | None, typer.Option(help="External Workspace for doctor, V2 data and classification training.")] = None,
-    config: Annotated[Path | None, typer.Option(help="Core YAML settings for doctor, V2 data and classification training.")] = None,
+    workspace: Annotated[str | None, typer.Option(help="External Workspace for doctor, V2 data, train and detect.")] = None,
+    config: Annotated[Path | None, typer.Option(help="Core YAML settings for doctor, V2 data, train and detect.")] = None,
 ) -> None:
     """Register options shared by the top-level command."""
-    if (workspace is not None or config is not None) and ctx.invoked_subcommand not in {"doctor", "data", "train"}:
-        typer.echo("Top-level --workspace and --config apply to doctor, V2 data and classification training.", err=True)
+    if (workspace is not None or config is not None) and ctx.invoked_subcommand not in {"doctor", "data", "train", "detect"}:
+        typer.echo("Top-level --workspace and --config apply to doctor, V2 data, train and detect.", err=True)
         raise typer.Exit(code=2)
     ctx.obj = (workspace, config)
 
@@ -507,12 +509,12 @@ def resume(
         raise typer.Exit(code=130) from None
 
 
-@app.command(help="Train an ROI classifier on a PreparedDataset, or train detectors on generated detection data.")
+@app.command(help="Train on an Architecture D PreparedDataset or legacy generated detection data.")
 def train(
     ctx: typer.Context,
-    model: Annotated[str | None, typer.Option(help="Select one model: " + ", ".join([*ModelName, *ClassificationModel]))] = None,
-    all_models: Annotated[bool, typer.Option("--all", help="Train all detectors sequentially.")] = False,
-    dataset: Annotated[Path, typer.Option(help="Prepared object draft for classification, or generated detection directory.")] = Path(
+    model: Annotated[str | None, typer.Option(help="Select one model: " + ", ".join([*ModelName, *ClassificationModel, *DetectionModel]))] = None,
+    all_models: Annotated[bool, typer.Option("--all", help="Train all legacy detectors sequentially.")] = False,
+    dataset: Annotated[Path, typer.Option(help="Prepared object draft or legacy generated detection directory.")] = Path(
         "data/processed/detection"
     ),
     runs_dir: Annotated[Path, typer.Option(help="Parent directory for new training runs.")] = Path("runs/training"),
@@ -521,9 +523,9 @@ def train(
     approve_train: Annotated[bool, typer.Option("--approve-train", help="Authorize training and checkpoint writes.")] = False,
     dry_run: Annotated[bool, typer.Option(help="Preview the selected configs and output paths.")] = False,
     group_verification: Annotated[Path | None, typer.Option(help="Passing group verification receipt for scoped Faster R-CNN training.")] = None,
-    profile: Annotated[Path | None, typer.Option(help="Classification training YAML profile.")] = None,
-    expected_id: Annotated[str | None, typer.Option(help="Expected PreparedDataset identity for classification.")] = None,
-    stage: Annotated[Stage | None, typer.Option(help="Classification stage. Default: smoke.")] = None,
+    profile: Annotated[Path | None, typer.Option(help="Architecture D training YAML profile.")] = None,
+    expected_id: Annotated[str | None, typer.Option(help="Expected PreparedDataset identity.")] = None,
+    stage: Annotated[Stage | None, typer.Option(help="Architecture D stage. Default: smoke.")] = None,
     stop_after_epoch: Annotated[int | None, typer.Option(min=1, help="Stop at an epoch boundary, preserving the planned LR schedule.")] = None,
 ) -> None:
     from .models.registry import REGISTRY
@@ -533,8 +535,8 @@ def train(
 
     if (model is not None) == all_models:
         raise typer.BadParameter("Select exactly one of --model or --all.")
-    if model is not None and model not in {*ModelName, *ClassificationModel}:
-        raise typer.BadParameter("Select a supported model: " + ", ".join([*ModelName, *ClassificationModel]), param_hint="--model")
+    if model is not None and model not in REGISTRY:
+        raise typer.BadParameter("Select a supported model: " + ", ".join(REGISTRY), param_hint="--model")
     timings: dict[str, tuple[float, float]] = {}
 
     def progress(stage: str, done: int, total: int) -> None:
@@ -547,16 +549,17 @@ def train(
             timings[stage] = (started, now)
 
     try:
-        if model in set(ClassificationModel):
+        if model in {*ClassificationModel, *DetectionModel}:
             if config_dir is not None or group_verification is not None:
-                raise TrainingError("For classification use --profile and a PreparedDataset identity.")
-            _train_classifier(
-                ctx, ClassificationModel(model), dataset, runs_dir, profile, expected_id, stage or "smoke",
+                raise TrainingError("For PreparedDataset training use --profile and a PreparedDataset identity.")
+            name = DetectionModel(model) if model in set(DetectionModel) else ClassificationModel(model)
+            _train_prepared(
+                ctx, name, dataset, runs_dir, profile, expected_id, stage or "smoke",
                 resume_from, stop_after_epoch, approve_train, dry_run, progress,
             )
             return
         if any(value is not None for value in (*ctx.obj, profile, expected_id, stage, stop_after_epoch)):
-            raise TrainingError("Core Workspace settings, --profile, --expected-id, --stage and --stop-after-epoch apply to classification.")
+            raise TrainingError("Core Workspace settings, --profile, --expected-id, --stage and --stop-after-epoch apply to PreparedDataset training.")
         names = tuple(ModelName) if model is None else (ModelName(model),)
         plan = plan_training(Path.cwd(), names, dataset, runs_dir, config_dir, resume_from,
                              group_verification=group_verification)
@@ -584,17 +587,17 @@ def train(
         raise typer.Exit(code=130) from None
 
 
-def _train_classifier(
-    ctx: typer.Context, model: ClassificationModel, dataset: Path, runs_dir: Path, profile: Path | None,
+def _train_prepared(
+    ctx: typer.Context, model: ClassificationModel | DetectionModel, dataset: Path, runs_dir: Path, profile: Path | None,
     expected_id: str | None, stage: Stage, resume_from: Path | None, stop_after_epoch: int | None,
     approve_train: bool, dry_run: bool, progress: Progress,
 ) -> None:
     from .data.preprocessing.common import require_separate_output
     from .models.registry import REGISTRY
-    from .models.roi.config import read_profile
-
+    detection = isinstance(model, DetectionModel)
+    kind = "Detection" if detection else "Classification"
     if profile is None or expected_id is None or len(expected_id) != 64 or any(c not in "0123456789abcdef" for c in expected_id):
-        raise TrainingError("Classification requires --profile and a 64-character --expected-id from ict data inspect-views.")
+        raise TrainingError(f"{kind} requires --profile and a 64-character --expected-id from ict data inspect-views.")
     if (stage == "resume") != (resume_from is not None):
         raise TrainingError("Use --stage resume together with --resume-from.")
     root = Path.cwd()
@@ -604,33 +607,43 @@ def _train_classifier(
     workspace = Workspace(root / core.workspace if core.workspace else root)
     credentials = SetupFiles.read(root, None).credentials(os.environ)
     for path in (str(workspace.root), str(dataset), str(runs_dir), str(profile), str(resume_from or "")):
-        credentials.protect_path(path, "Classification path")
+        credentials.protect_path(path, f"{kind} path")
 
     def relative(path: Path) -> str:
         if path.is_absolute():
             if not path.is_relative_to(workspace.root):
-                raise TrainingError("Classification dataset, runs and resume paths must be inside the Workspace.")
+                raise TrainingError(f"{kind} dataset, runs and resume paths must be inside the Workspace.")
             path = path.relative_to(workspace.root)
         return path.as_posix()
 
     draft = relative(dataset)
     if not draft.startswith("data/interim/"):
-        raise TrainingError("Classification requires a PreparedDataset draft under Workspace data/interim/.")
+        raise TrainingError(f"{kind} requires a PreparedDataset draft under Workspace data/interim/.")
     inputs = workspace.path(draft)
     runs = workspace.path(relative(runs_dir), writable=True)
     require_separate_output(inputs, runs)
     require_separate_output(workspace.path("data/interim"), runs)
     source = workspace.path(relative(resume_from)) if resume_from is not None else None
-    config = read_profile(profile)
+    if detection:
+        from .models.detection.config import read_profile
+
+        config = read_profile(profile).resolved(model)
+        if stage != "resume":
+            config.limits(stage)
+    else:
+        from .models.roi.config import read_profile as read_classification_profile
+
+        config = read_classification_profile(profile)
+        if stage != "resume":
+            config.train_cap(stage)
     if config.checkpoint is not None:
-        for value in (config.checkpoint.source, config.checkpoint.origin, config.checkpoint.revision):
-            credentials.protect_path(value, "Classification checkpoint profile")
-    if stage != "resume":
-        config.train_cap(stage)
+        for value in config.checkpoint.model_dump().values():
+            if isinstance(value, str):
+                credentials.protect_path(value, f"{kind} checkpoint profile")
     if stop_after_epoch is not None and stop_after_epoch > config.epochs:
         raise TrainingError("--stop-after-epoch must be within the planned training horizon.")
     typer.echo(credentials.redact_text(json.dumps({
-        "model": model, "backend_id": REGISTRY[model].architecture, "stage": stage,
+        "model": model, "backend_id": REGISTRY[model].architecture.format(scale=getattr(config, "scale", "")), "stage": stage,
         "draft": draft, "expected_id": expected_id, "runs": str(runs),
         "profile": config.model_dump(mode="json"), "resources": core.resources.model_dump(),
     })))
@@ -639,7 +652,10 @@ def _train_classifier(
     if not approve_train:
         raise TrainingError("Training requires explicit approval. Review the scope above, then pass --approve-train.")
 
-    from .models.roi.training import Request, execute
+    if detection:
+        from .models.detection.training import Request, execute
+    else:
+        from .models.roi.training import Request, execute
 
     run = execute(Request(
         workspace, model, draft, expected_id, config, profile.resolve().parent, core.resources,
@@ -649,6 +665,45 @@ def _train_classifier(
     typer.echo(f"{model} {metadata['status']}   run {run}")
     for role, record in metadata["checkpoints"].items():
         typer.echo(f"{role}   {run / record['path']}   SHA-256 {record['sha256']}")
+
+
+@app.command(help="Predict original-image boxes from an Architecture D detection checkpoint.")
+def detect(
+    ctx: typer.Context,
+    image: Annotated[Path, typer.Argument(help="Original source image.")],
+    run: Annotated[Path, typer.Option(help="Published local Architecture D detector run.")],
+    request_id: Annotated[str, typer.Option(help="Identifier to return with the predictions.")],
+    checkpoint: Annotated[Literal["best", "last"], typer.Option()] = "best",
+    expected_sha256: Annotated[str | None, typer.Option(help="Optional independent checkpoint SHA-256 pin.")] = None,
+    score_floor: Annotated[float, typer.Option(min=0.001, max=1.0)] = 0.001,
+) -> None:
+    try:
+        from PIL import Image
+
+        from .models.detection.prediction import load_predictor
+
+        root = Path.cwd()
+        workspace_option, config_path = ctx.obj
+        overrides = {"workspace": workspace_option} if workspace_option is not None else {}
+        core = load_core_config(root, config_path=config_path, environ=os.environ, overrides=overrides)
+        workspace = Workspace(root / core.workspace if core.workspace else root)
+        credentials = SetupFiles.read(root, None).credentials(os.environ)
+        paths = [path if path.is_absolute() else workspace.path(path.as_posix()) for path in (image, run)]
+        for path in (*paths, request_id):
+            credentials.protect_path(str(path), "Detection input")
+        source, model_run = paths
+        with redirect_stdout(sys.stderr):
+            predictor = load_predictor(model_run, checkpoint=checkpoint, device=core.resources.device,
+                                       expected_sha256=expected_sha256)
+            with Image.open(source) as pixels:
+                prediction = predictor.predict(pixels.convert("RGB"), request_id, score_floor=score_floor)
+        typer.echo(json.dumps(asdict(prediction), allow_nan=False))
+    except (TrainingError, PipelineError, SetupError) as exc:
+        typer.echo(f"Detection failed. {exc}", err=True)
+        raise typer.Exit(code=1) from None
+    except (ImportError, OSError, ValueError, RuntimeError):
+        typer.echo("Detection failed. Check the local image, checkpoint, and backend dependencies.", err=True)
+        raise typer.Exit(code=1) from None
 
 
 @app.command(help="Benchmark completed detector runs on one labeled COCO split.")
