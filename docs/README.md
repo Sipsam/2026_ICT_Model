@@ -1,5 +1,6 @@
 # ICT Pipeline 문서
 
+- V2 Architecture D · [Prepared Dataset](data-access.md#architecture-d-prepared-dataset) · [Model candidates](models.md#architecture-d-candidates)
 - [V2 이미지 데이터 감사와 revision 게시](data-access.md#v2-image-only-revisions)
 
 ## 최종 연구와 유지보수

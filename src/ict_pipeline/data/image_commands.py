@@ -15,8 +15,9 @@ from .image_contracts import DatasetPolicy
 from .image_dataset import audited_images, prepare_images
 from .model import DataError
 from .object_dataset import prepare_objects
+from .prepared_dataset import PreparedDataset
 
-IMAGE_COMMANDS = {"audit", "prepare", "prepare-objects"}
+IMAGE_COMMANDS = {"audit", "prepare", "prepare-objects", "inspect-views"}
 PolicyPath = Annotated[Path, typer.Option(help="JSON source, label review and split policy.")]
 AuditCache = Annotated[str | None, typer.Option(help="Verified audit cache directory relative to the Workspace.")]
 
@@ -91,3 +92,22 @@ def object_prepare(
 ) -> None:
     """Prepare component crops and an experimental group-isolated split."""
     _run(ctx, policy, object_draft=(out, validation_fraction), audit_cache=audit_cache, reuse_crops=reuse_crops)
+
+
+def inspect_views(
+    ctx: typer.Context,
+    draft: Annotated[str, typer.Option(help="Existing Workspace-relative object draft under data/interim/.")],
+    sample: Annotated[int, typer.Option(min=0, help="Number of image pairs and their crops to hash-check.")] = 0,
+    expected_id: Annotated[str | None, typer.Option(help="Require this Prepared Dataset identity.")] = None,
+) -> None:
+    """Validate Architecture D views and report research eligibility without rebuilding data."""
+    try:
+        dataset = PreparedDataset(configured_workspace(ctx), draft, expected_identity=expected_id)
+        result = {**dataset.summary(), "sample_verification": dataset.verify_sample(sample)}
+        typer.echo(json.dumps(result, indent=2, allow_nan=False))
+    except (DataError, SetupError) as exc:
+        typer.echo(f"Prepared Dataset inspection failed. {exc}", err=True)
+        raise typer.Exit(code=1) from None
+    except (ValidationError, OSError, ValueError, KeyError, TypeError, RuntimeError):
+        typer.echo("Prepared Dataset inspection failed. Check Workspace paths and draft integrity.", err=True)
+        raise typer.Exit(code=1) from None

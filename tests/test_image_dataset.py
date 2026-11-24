@@ -559,3 +559,119 @@ def test_cli_errors_and_cpu_dependency_boundary(tmp_path, monkeypatch):
     path.write_text("{}", encoding="utf-8")
     result = runner.invoke(app, ["data", "audit", "--policy", str(path)])
     assert result.exit_code == 2 and "configuration" in result.stderr and not result.stdout
+
+
+def test_architecture_d_views_share_source_geometry_and_research_roles(tmp_path):
+    from ict_pipeline.data.object_dataset import prepare_objects
+    from ict_pipeline.data.prepared_dataset import CLASSIFICATION_CLASSES, DEFECT_CLASSES, PreparedDataset
+
+    mixed = sample(tmp_path, "mixed", (15, 15, 15), (7, 23, 24, 25, 27, 30, 17, 1), box=(2.2, 3, 8, 6))
+    near = sample(tmp_path, "near", (16, 16, 16), (7, 23), split="validation")
+    separate = sample(tmp_path, "separate", (125, 100, 130), (8, 17, 24, 24))
+    doc = json.loads(separate[2].read_bytes())
+    doc["annotations"][3]["bbox"] = [500, 0, 10, 10]
+    doc["annotations"][1].update(id=42, bbox=[24, 3, 8.005, 6])
+    separate[2].write_text(json.dumps(doc), encoding="utf-8")
+    cfg = policy()
+    cfg["near_mae"] = 2
+    dataset_policy = DatasetPolicy.model_validate_json(json.dumps(cfg))
+    workspace = Workspace(tmp_path)
+    owner, derived = "data/interim/owner", "data/interim/derived"
+    prepare_objects(workspace, dataset_policy, owner, 0.2)
+    prepare_objects(workspace, dataset_policy, derived, 0.2, reuse_crops=owner)
+    raw_before = fingerprint_path(tmp_path / "data/raw")
+    interim_before = fingerprint_path(tmp_path / "data/interim")
+
+    data = PreparedDataset(workspace, derived)
+    assert data.identity != PreparedDataset(workspace, owner).identity
+    region = data.detection_image(mixed[0])
+    detection = data.detection_image(mixed[0], "defect_aware")
+    assert detection.image == mixed[1] and detection.size == (32, 24)
+    assert all(t.category_index == 0 for t in region.targets)
+    assert [DEFECT_CLASSES[t.category_index] for t in detection.targets] == [
+        "normal", "cold_solder", "misalignment", "short", "missing", "tombstone", "other_defect", "normal",
+    ]
+    assert detection.targets[0].original_xywh == (2.2, 3, 8, 6)
+    assert detection.targets[0].xyxy == (2.2, 3, 10.2, 9)
+    with_pending = data.detection_image(separate[0])
+    assert len(with_pending.targets) == 3 and len(with_pending.pending) == 1
+    edge = with_pending.targets[1]
+    assert edge.original_xywh == (24, 3, 8.005, 6) and edge.xyxy == (24, 3, 32, 9)
+    assert edge.annotation_id == 42 and edge.source.annotation_index == 1
+    assert with_pending.background_verified is False
+    assert len(list(data.overlapping_annotations(mixed[0]))) == 28
+    assert detection.targets[0].source.group_id == data.detection_image(near[0]).targets[0].source.group_id
+    assert detection.targets[0].source.draft_split == data.detection_image(near[0]).targets[0].source.draft_split
+    assert detection.targets[0].source.provider_split != data.detection_image(near[0]).targets[0].source.provider_split
+    assert {img.image_id for img in data.detection_view(detection.targets[0].source.draft_split)} == {mixed[0], near[0]}
+
+    classifier = [obj for split in ("train", "validation") for obj in data.classification_view(split)]
+    local = [obj for obj in classifier if obj.source.image_id == mixed[0]]
+    assert [CLASSIFICATION_CLASSES[obj.class_index] for obj in local] == list(CLASSIFICATION_CLASSES)
+    assert local[4].source.family_target == "missing_component"
+    assert all(obj.crop.parent == tmp_path / owner / "crops" for obj in classifier)
+    normals = list(data.anomaly_view("supplier_normal_research_training"))
+    assert normals and all(row.object_state == "normal" and row.draft_split == "train" for row, _ in normals)
+    for cohort, expected in (("known_defect_evaluation", True), ("other_defect_evaluation", False)):
+        found = list(data.anomaly_view(cohort))
+        assert found
+        assert all(row.object_state == "defect" and row.draft_split == "validation" and
+                   (row.family_target is not None) == expected and crop is not None for row, crop in found)
+    assert list(data.anomaly_view("pending_review")) == [(with_pending.pending[0], None)]
+    for cohort in ("verified_normal_training", "unseen_defect_evaluation", "out_of_domain_evaluation"):
+        assert list(data.anomaly_view(cohort)) == []
+
+    result = CliRunner().invoke(app, ["--workspace", str(tmp_path), "data", "inspect-views", "--draft", derived,
+                                     "--sample", "3", "--expected-id", data.identity])
+    assert result.exit_code == 0, result.output
+    summary = json.loads(result.stdout)
+    assert summary["official_evaluation_roles"] == []
+    assert summary["detection"]["objects"] == 13 and summary["classification"]["objects"] == 10
+    assert summary["crops_owned_by_prior_drafts"] == 13
+    assert summary["sample_verification"] == {"images": 3, "annotations": 3, "crops": 13, "detection_images": 3}
+    assert fingerprint_path(tmp_path / "data/raw") == raw_before
+    assert fingerprint_path(tmp_path / "data/interim") == interim_before
+    with pytest.raises(DataError, match="identity mismatch"):
+        PreparedDataset(workspace, derived, expected_identity="different")
+
+    source_annotation = mixed[2].read_bytes()
+    mixed[2].write_bytes(source_annotation + b" ")
+    with pytest.raises(DataError, match="annotation fingerprint"):
+        data.detection_image(mixed[0])
+    mixed[2].write_bytes(source_annotation)
+    crop = local[0].crop
+    crop.write_bytes(b"corrupted")
+    with pytest.raises(DataError, match="crop fingerprint"):
+        PreparedDataset(workspace, derived).verify_sample(3)
+    crop.unlink()
+    with pytest.raises(DataError, match="missing"):
+        PreparedDataset(workspace, derived)
+    with pytest.raises(ValueError, match="portable"):
+        PreparedDataset(workspace, "data/interim/../raw")
+
+
+def test_prepared_dataset_rejects_transitive_group_leak_and_crop_contract(tmp_path):
+    from ict_pipeline.data.object_dataset import prepare_objects
+    from ict_pipeline.data.prepared_dataset import PreparedDataset
+
+    sample(tmp_path, "first", "red")
+    sample(tmp_path, "second", "blue")
+    workspace = Workspace(tmp_path)
+    cfg = DatasetPolicy.model_validate_json(json.dumps(policy()))
+    draft = "data/interim/draft"
+    prepare_objects(workspace, cfg, draft, 0.2)
+    meta = workspace.path(draft + "/draft.json")
+    original = json.loads(meta.read_bytes())
+    first, second = [json.loads(line) for line in workspace.path(draft + "/objects.jsonl").read_bytes().splitlines()]
+    unseen_hash = "0" * 64
+    changed = {**original, "duplicate_evidence": {**original["duplicate_evidence"], "near": [
+        {"images": [first["image_sha256"], unseen_hash]},
+        {"images": [unseen_hash, second["image_sha256"]]},
+    ]}}
+    changed["metadata_sha256"] = digest_json({key: value for key, value in changed.items() if key != "metadata_sha256"})
+    meta.write_text(json.dumps(changed), encoding="utf-8")
+    with pytest.raises(DataError, match="linked image component"):
+        PreparedDataset(workspace, draft)
+    meta.write_text(json.dumps({**original, "crop_contract": "incompatible"}), encoding="utf-8")
+    with pytest.raises(DataError, match="crop contract"):
+        PreparedDataset(workspace, draft)

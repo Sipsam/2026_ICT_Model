@@ -15,3 +15,5 @@ Optional detector backends have their own licenses. Check the terms for the vers
 For other installed dependencies, retain the applicable license files and notices from their distributions.
 
 For pretrained checkpoint terms and provenance fields, see the [detector model guide](models.md#licensing).
+
+V2 Architecture D reviews each proposed model, encoder and teacher checkpoint separately. [Candidate use and deployment terms](models.md#candidate-ids-weights-and-terms)

@@ -28,7 +28,8 @@ class Workspace:
             raise ValueError("Workspace must be a directory.")
         object.__setattr__(self, "root", root)
 
-    def path(self, relative: str, *, writable: bool = False) -> Path:
+    @staticmethod
+    def relative_parts(relative: str) -> list[str]:
         parts = relative.split("/")
         if any(
             not part or part in {".", ".."} or part.endswith((".", " "))
@@ -37,6 +38,10 @@ class Workspace:
             for part in parts
         ):
             raise ValueError("Use a portable Workspace-relative path.")
+        return parts
+
+    def path(self, relative: str, *, writable: bool = False) -> Path:
+        parts = self.relative_parts(relative)
         target = self.root
         for part in parts:
             target /= part

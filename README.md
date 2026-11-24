@@ -1,5 +1,18 @@
 # ICT Pipeline · PCB SMT 결함 탐지 및 분류
 
+## V2 Architecture D
+
+V2는 RGB 이미지로 PCB를 검사한다. 탐지 모델이 원본 이미지에서 검사 영역을 찾고, 분류 모델은 ROI의 정상 여부와 대표 불량 5종을 판정한다. 이상 탐지 모델은 ROI의 이상 점수와 히트맵을 제공할 예정이다. 세 모델 계열은 하나의 객체 데이터 초안을 공유한다.
+
+```text
+ict --workspace <workspace> data inspect-views --draft data/interim/aihub-71900-v1.1-full-object-draft
+```
+
+현재 CLI는 기존 데이터의 참조와 분할을 검증하고 계열별 적격 통계를 출력한다. 모델 어댑터, 예측 ROI 통합, 보정, 퓨전 및 REST 연동은 후속 단계에서 구현한다. [공통 데이터와 View](docs/data-access.md#architecture-d-prepared-dataset) · [모델 후보 9종](docs/models.md#architecture-d-candidates)
+
+## 기존 연구와 실행 기능
+
+
 AI Hub SMT 납땜공정 데이터로 PCB 이미지의 결함 위치를 찾고, 이미지와 공정 센서를 이용해 검사 이미지에 해당하는 결함 종류를 예측한다. 결함 다섯 종류는 냉납, 밀림, 쇼트, 미삽, 일어섬이다. 객체 탐지는 상자와 클래스 점수를 반환하고, multi-label 분류는 이미지 한 장당 클래스별 존재 점수 다섯 개를 반환한다.
 
 - AI Hub 데이터 취득·검증, Manifest 작성, YOLO/COCO 변환, 누출 점검, Group Split 발행 및 검증을 지원한다.

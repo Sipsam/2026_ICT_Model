@@ -4,11 +4,12 @@ import hashlib
 import json
 import re
 from collections import Counter, defaultdict
+from collections.abc import Iterable
 from io import BytesIO
 from math import ceil, floor
 from typing import Literal
 
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict
 
 from ..workspace import Workspace, atomic_write_json, digest_json
 from .aihub_images import (
@@ -27,6 +28,8 @@ FILE_DATE = re.compile(r"^SD_(?:NOR|DEF)_[A-Z]{2}_[A-Z]_(\d{8})-\d{6}_\d{5}\.")
 
 
 class ObjectSample(BaseModel):
+    model_config = ConfigDict(frozen=True)
+
     schema_version: Literal[1] = 1
     object_id: str
     image_id: str
@@ -75,7 +78,7 @@ def _load_draft(workspace: Workspace, relative: str) -> tuple[dict, dict[str, Ob
     if (metadata.get("schema_version") != 1 or metadata.get("kind") != "object_research_draft"
             or metadata.get("crop_contract", CROP_CONTRACT) != CROP_CONTRACT):
         raise DataError("Object draft crop contract is incompatible.")
-    if "object_policy" in metadata and metadata.get("metadata_sha256") != digest_json({
+    if ("object_policy" in metadata or "metadata_sha256" in metadata) and metadata.get("metadata_sha256") != digest_json({
         key: value for key, value in metadata.items() if key != "metadata_sha256"
     }):
         raise DataError("Object draft metadata fingerprint mismatch.")
@@ -105,6 +108,33 @@ def _verify_crop(workspace: Workspace, relative: str, row: ObjectSample) -> str:
     return root
 
 
+def validate_object_groups(rows: Iterable[ObjectSample], evidence: dict) -> None:
+    by_image: dict[str, tuple[str, str]] = {}
+    by_hash: dict[str, tuple[str, str]] = {}
+    by_group: dict[str, str] = {}
+    for row in rows:
+        slot = row.group_id, row.draft_split
+        if (by_image.setdefault(row.image_id, slot) != slot or by_hash.setdefault(row.image_sha256, slot) != slot
+                or by_group.setdefault(row.group_id, row.draft_split) != row.draft_split):
+            raise DataError("Object draft splits a source image, exact duplicate or group.")
+    for exact in evidence["exact"]:
+        slots = {by_image[key] for key in exact["samples"] if key in by_image}
+        if len(slots) > 1:
+            raise DataError("Object draft splits an exact duplicate group.")
+    pairs = evidence["near"] + [
+        review for review in evidence["reviews"] if review["decision"] == "same"
+    ]
+    hashes = {key: i for i, key in enumerate(sorted({h for pair in pairs for h in pair["images"]}))}
+    components = Components(len(hashes))
+    for pair in pairs:
+        left, right = pair["images"]
+        components.join(hashes[left], hashes[right])
+    slots = {}
+    for key, index in hashes.items():
+        if key in by_hash and slots.setdefault(components.root(index), by_hash[key]) != by_hash[key]:
+            raise DataError("Object draft splits a linked image component.")
+
+
 def _verify_draft(workspace: Workspace, policy: DatasetPolicy, output: str, fraction: float) -> dict:
     metadata, rows = _load_draft(workspace, output)
     recorded = {}
@@ -130,25 +160,16 @@ def _verify_draft(workspace: Workspace, policy: DatasetPolicy, output: str, frac
     if (current != recorded or metadata["validation_fraction"] != fraction or settings != known
             or not rows or (metadata.get("adapter_version", "aihub-71900-image-v2") != ADAPTER_VERSION)):
         raise DataError("Existing object draft does not match the inputs or policy. Use a fresh output and --reuse-crops.")
-    by_image: dict[str, tuple[str, str]] = {}
-    by_hash: dict[str, tuple[str, str]] = {}
+    validate_object_groups(rows.values(), metadata["duplicate_evidence"])
     dispositions = Counter()
     reused = 0
     for row in rows.values():
-        slot = row.group_id, row.draft_split
-        if by_image.setdefault(row.image_id, slot) != slot or by_hash.setdefault(row.image_sha256, slot) != slot:
-            raise DataError("Existing draft splits a source image or exact duplicate.")
         dispositions[row.disposition] += 1
         if row.crop is not None:
             _verify_crop(workspace, output, row)
             reused += 1
         elif row.disposition != "review":
             raise DataError("An eligible or ignored object is missing its crop.")
-    evidence = metadata["duplicate_evidence"]
-    for pair in evidence["near"] + [review for review in evidence["reviews"] if review["decision"] == "same"]:
-        left, right = pair["images"]
-        if left in by_hash and right in by_hash and by_hash[left] != by_hash[right]:
-            raise DataError("Existing draft splits a linked image pair.")
     if dispositions != metadata["disposition"]:
         raise DataError("Object draft disposition counts do not match.")
     return {**metadata, "draft_reused": True, "crops_reused": reused, "crops_created": 0}

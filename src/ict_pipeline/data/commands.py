@@ -15,7 +15,7 @@ from pydantic import ValidationError
 from ..config.settings import Credentials, SetupError, merge_settings, validate_settings
 from ..pipeline.model import PipelineError
 from .image_acquisition import ImageAcquisition, ImageSelection
-from .image_commands import IMAGE_COMMANDS, configured_workspace, image_audit, image_prepare, object_prepare
+from .image_commands import IMAGE_COMMANDS, configured_workspace, image_audit, image_prepare, inspect_views, object_prepare
 from .ingestion import Acquisition, has_dataset, publish_dataset, storage_error, verify_dataset
 from .model import DataError, Progress, Selection, load_selection
 from .providers import AIHubProvider
@@ -25,6 +25,7 @@ data_app = typer.Typer(help="Audit and prepare V2 images, or manage legacy AI Hu
 data_app.command("audit")(image_audit)
 data_app.command("prepare")(image_prepare)
 data_app.command("prepare-objects")(object_prepare)
+data_app.command("inspect-views")(inspect_views)
 
 
 def dataset_paths(
