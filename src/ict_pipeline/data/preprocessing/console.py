@@ -18,13 +18,14 @@ def protect_source_data(out: Path, workspace: Path) -> None:
 
 
 @contextmanager
-def fresh_output(out: Path, source: Path) -> Iterator[Path]:
+def fresh_output(out: Path, source: Path, *, raw_acquisition: bool = False) -> Iterator[Path]:
     """Publish a complete new output directory after its files have been written."""
     if out.is_symlink():
         raise ValueError("Choose an output directory that is not a link.")
     out = out.resolve()
     require_separate_output(source, out)
-    protect_source_data(out, Path.cwd())
+    if not raw_acquisition:
+        protect_source_data(out, Path.cwd())
     if out.exists():
         raise ValueError("Output already exists. Choose a fresh directory.")
     out.parent.mkdir(parents=True, exist_ok=True)

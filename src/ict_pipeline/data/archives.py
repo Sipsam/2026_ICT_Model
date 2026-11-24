@@ -19,6 +19,7 @@ from .naming import translated
 
 _PART = re.compile(r"(?P<name>.+\.zip)(?:\.part(?P<index>[0-9]{1,8}))?", re.IGNORECASE)
 _LEGACY_SAMPLE = re.compile(r"/SD_(?:NOR|DEF)_(?:CC|ML|SH|MS|ST)_[A-Za-z0-9_-]+\.[A-Za-z]+", re.ASCII)
+_IMAGE_SAMPLE = re.compile(r"/SD_(?:NOR|DEF)_[A-Z]{2}_[A-Za-z0-9_-]+\.[A-Za-z]+", re.ASCII)
 
 
 class IncompleteArchive(DataError):
@@ -116,14 +117,15 @@ class Archive:
         except (NotImplementedError, RuntimeError):
             raise DataError("ZIP uses unsupported compression or encryption.") from None
 
-    def members(self, archive: zipfile.ZipFile, extensions: tuple[str, ...]) -> dict[str, zipfile.ZipInfo]:
+    def members(self, archive: zipfile.ZipFile, extensions: tuple[str, ...], *, image_only: bool = False) -> dict[str, zipfile.ZipInfo]:
         members = {}
         seen = set()
         for entry in archive.infolist():
             name = entry.orig_filename
             # All observed legacy 71900 ZIPs wrap a flat SD sample name in a
             # leading slash. Strip only this exact wrapper from known Korean ZIPs.
-            if translated(Path(self.name).stem) == self.folder and _LEGACY_SAMPLE.fullmatch(name):
+            wrapper = _IMAGE_SAMPLE if image_only else _LEGACY_SAMPLE
+            if translated(Path(self.name).stem, all_soldering_types=image_only) is not None and wrapper.fullmatch(name):
                 name = name[1:]
             parts = _parts(name)
             mode = stat.S_IFMT(entry.external_attr >> 16)
@@ -142,6 +144,12 @@ class Archive:
 
 
 def bundle_archives(path: Path, selection: Selection, split: str) -> tuple[Archive, ...]:
+    archives = _bundle_parts(path, split, selection)
+    require_coverage(list(archives), selection, split)
+    return archives
+
+
+def _bundle_parts(path: Path, split: str, selection: Selection | None = None) -> tuple[Archive, ...]:
     groups: dict[str, dict[int | None, tarfile.TarInfo]] = {}
     seen = set()
     try:
@@ -158,13 +166,15 @@ def bundle_archives(path: Path, selection: Selection, split: str) -> tuple[Archi
                     raise DataError("TAR contains a link or unsupported special file.")
                 match = _PART.fullmatch(parts[-1])
                 if not match:
+                    if selection is None:
+                        raise DataError("TAR contains an unexpected non-ZIP member.")
                     continue
                 zip_name = match["name"]
                 folder = folder_name(zip_name)
-                if folder not in selection.folders or folder.partition("_")[0] != split:
+                if selection is not None and (folder not in selection.folders or folder.partition("_")[0] != split):
                     raise DataError("TAR contains a ZIP outside the selected split or file groups.")
                 declared = {part.casefold() for part in parts[:-1]} & {"training", "validation"}
-                if declared and declared != {{"train": "training", "validation": "validation"}[split]}:
+                if (declared or selection is None) and declared != {{"train": "training", "validation": "validation"}[split]}:
                     raise DataError("TAR ZIP path conflicts with its split prefix.")
                 index = int(match["index"]) if match["index"] is not None else None
                 if not member.size:
@@ -193,7 +203,6 @@ def bundle_archives(path: Path, selection: Selection, split: str) -> tuple[Archi
                 raise IncompleteArchive("TAR contains a gap in its ZIP parts.")
             ordered = tuple(group[index] for index in indexes)
         archives.append(Archive(path, name.rsplit("/", 1)[-1], ordered))
-    require_coverage(archives, selection, split)
     return tuple(archives)
 
 

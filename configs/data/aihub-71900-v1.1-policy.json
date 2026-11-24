@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "label_policy_version": "historical-candidates-development-audit",
+  "sources": [
+    {
+      "source_id": "aihub-71900",
+      "source_version": "1.1",
+      "origin": "AI Hub 71900 v1.1 main soldering, supplier Training and Validation",
+      "usage": "Approved local development only",
+      "input_directories": [
+        "training-main/original",
+        "validation-main/original"
+      ]
+    }
+  ],
+  "seed": 42,
+  "internal_fractions": {
+    "train": 1.0
+  }
+}

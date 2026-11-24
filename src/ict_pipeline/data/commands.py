@@ -1,6 +1,8 @@
 """CLI presentation and configuration for local dataset ingestion."""
 
+import json
 import os
+import shutil
 from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
@@ -8,10 +10,12 @@ from time import monotonic
 from typing import Annotated, NoReturn
 
 import typer
+from pydantic import ValidationError
 
 from ..config.settings import Credentials, SetupError, merge_settings, validate_settings
 from ..pipeline.model import PipelineError
-from .image_commands import IMAGE_COMMANDS, image_audit, image_prepare, object_prepare
+from .image_acquisition import ImageAcquisition, ImageSelection
+from .image_commands import IMAGE_COMMANDS, configured_workspace, image_audit, image_prepare, object_prepare
 from .ingestion import Acquisition, has_dataset, publish_dataset, storage_error, verify_dataset
 from .model import DataError, Progress, Selection, load_selection
 from .providers import AIHubProvider
@@ -36,10 +40,12 @@ def dataset_paths(
     return raw_root, dataset
 
 
-def provider_for(credentials: Credentials, environ: Mapping[str, str]) -> AIHubProvider:
+def provider_for(credentials: Credentials, environ: Mapping[str, str], *, prefer_native: bool = False) -> AIHubProvider:
+    distribution = environ.get("ICT_WSL_DISTRIBUTION")
+    native = prefer_native and distribution is None and shutil.which("curl.exe") is not None
     return AIHubProvider(
-        credentials.values.get("AIHUB_API_KEY"), windows=os.name == "nt",
-        distribution=environ.get("ICT_WSL_DISTRIBUTION"),
+        credentials.values.get("AIHUB_API_KEY"), windows=os.name == "nt" and not native,
+        distribution=distribution,
     )
 
 
@@ -98,11 +104,23 @@ def configure(
     config: Annotated[Path | None, typer.Option(help="Read setup settings from this YAML file.")] = None,
     data_path: Annotated[Path | None, typer.Option(help="Existing dataset or new extraction destination.")] = None,
     raw_dir: Annotated[Path | None, typer.Option(help="Root for legacy ZIPs and new archive checkpoints.")] = None,
+    selection: Annotated[Path | None, typer.Option(help="Pinned image-only acquisition JSON for download and extract.")] = None,
 ) -> None:
     """Resolve ingestion paths and credentials."""
     from ..config.storage import SetupFiles
 
     root_options = ctx.find_root().obj
+    if selection is not None:
+        try:
+            if ctx.invoked_subcommand not in {"download", "extract"} or any(
+                option is not None for option in (config, data_path, raw_dir)
+            ):
+                raise ValueError
+            ctx.obj = (configured_workspace(ctx), ImageSelection.model_validate_json(selection.read_bytes()))
+        except (OSError, ValidationError, SetupError, ValueError, RuntimeError):
+            typer.echo("Invalid image acquisition options or selection.", err=True)
+            raise typer.Exit(code=2) from None
+        return
     if ctx.invoked_subcommand in IMAGE_COMMANDS:
         if any(option is not None for option in (config, data_path, raw_dir)):
             typer.echo("Use top-level --config and declare raw release paths in --policy.", err=True)
@@ -153,7 +171,13 @@ def status(ctx: typer.Context) -> None:
 def download(
     ctx: typer.Context,
     approve: Annotated[bool, typer.Option("--approve-download", help="Authorize the listed AI Hub transfers.")] = False,
+    split: Annotated[str | None, typer.Option(help="Supplier train or validation for image-only acquisition.")] = None,
 ) -> None:
+    if isinstance(ctx.obj, tuple):
+        _image_transfer(ctx, split, approve=approve)
+        return
+    if split is not None:
+        _split_option_error()
     session: DataSession = ctx.obj
     acquisition = session.acquisition
     try:
@@ -179,8 +203,16 @@ def download(
         _fail(exc)
 
 
-@data_app.command(help="Extract verified local archives to a new English-layout directory.")
-def extract(ctx: typer.Context) -> None:
+@data_app.command(help="Extract verified local archives using the selected source layout.")
+def extract(
+    ctx: typer.Context,
+    split: Annotated[str | None, typer.Option(help="Supplier train or validation for image-only acquisition.")] = None,
+) -> None:
+    if isinstance(ctx.obj, tuple):
+        _image_transfer(ctx, split, extract=True)
+        return
+    if split is not None:
+        _split_option_error()
     session: DataSession = ctx.obj
     acquisition = session.acquisition
     try:
@@ -214,6 +246,35 @@ def verify(ctx: typer.Context) -> None:
         typer.echo("Selected archives verified.")
     except (DataError, OSError) as exc:
         _fail(exc)
+
+
+def _split_option_error() -> NoReturn:
+    typer.echo("Use data --selection FILE with download or extract --split train|validation.", err=True)
+    raise typer.Exit(code=2)
+
+
+def _image_transfer(ctx: typer.Context, split: str | None, *, extract: bool = False, approve: bool = False) -> None:
+    import sys
+
+    from ..config.storage import SetupFiles
+    from .preprocessing.console import console_progress
+
+    if split not in {"train", "validation"}:
+        _split_option_error()
+    workspace, selection = ctx.obj
+    operation = ImageAcquisition(workspace, selection, split)
+    progress = console_progress(f"{'Extract' if extract else 'Download'} {split}", file=sys.stderr)
+    try:
+        if extract:
+            result = operation.extract(progress)
+        else:
+            credentials = SetupFiles.read(Path.cwd(), None).credentials(os.environ) if approve else Credentials()
+            result = operation.download(provider_for(credentials, os.environ, prefer_native=True), approve, progress)
+        typer.echo(json.dumps(result))
+    except KeyboardInterrupt:
+        _cancel()
+    except (DataError, OSError, PipelineError, SetupError, ValueError, KeyError, TypeError) as exc:
+        _fail(exc if isinstance(exc, (DataError, OSError, PipelineError)) else DataError("Invalid acquisition configuration or receipt."))
 
 
 def _show_dataset(samples: dict[str, int]) -> None:

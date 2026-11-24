@@ -30,6 +30,7 @@ class DatasetAudit:
     records: list[ImageRecord]
     report: dict
     inputs: dict[Path, dict[str, str]]
+    cache_reused: bool = False
 
 
 def source_path(workspace: Workspace, source: Source) -> Path:
@@ -273,13 +274,55 @@ def _distribution(records: list[ImageRecord], classes: tuple[str, ...], roles: s
 def _verify_inputs(workspace: Workspace, audit: DatasetAudit) -> None:
     for source in audit.policy.sources:
         path = source_path(workspace, source)
-        expected = audit.inputs[path]
-        root = Workspace(path)
-        discovery = discover(root, source.input_directories)
-        current = {name: raw_file_sha256(root.path(name)) for pair in discovery.pairs
-                   for name in (*pair.images, *pair.annotations)}
-        if discovery.folder_issues or current != expected:
+        if source_snapshot(workspace, source) != audit.inputs[path]:
             raise DataError("Image or annotation inputs changed during preparation.")
+
+
+def source_snapshot(workspace: Workspace, source: Source) -> dict[str, str]:
+    root = Workspace(source_path(workspace, source))
+    discovery = discover(root, source.input_directories)
+    if discovery.folder_issues:
+        raise DataError("Source directory layout changed or is ambiguous.")
+    return {name: raw_file_sha256(root.path(name)) for pair in discovery.pairs
+            for name in (*pair.images, *pair.annotations)}
+
+
+def audited_images(workspace: Workspace, policy: DatasetPolicy, cache: str | None = None) -> DatasetAudit:
+    """Reuse local audit evidence after checking the artifact and every selected source byte."""
+    if cache is None:
+        return audit_images(workspace, policy)
+    if not cache.startswith("data/interim/"):
+        raise DataError("Use a Workspace-relative audit cache under data/interim/.")
+    settings = policy.model_dump(mode="json")
+    if len(policy.internal_fractions) <= 1:
+        # Seed cannot affect image allocation with at most one internal role.
+        settings.pop("seed")
+    identity = {"schema": 1, "adapter": ADAPTER_VERSION, "pillow": version("Pillow"), "policy": settings}
+    key = digest_json(identity)
+    target = workspace.path(f"{cache}/{key}.json", writable=True)
+    if target.exists():
+        envelope = json.loads(target.read_bytes())
+        payload = envelope["payload"]
+        if envelope["sha256"] != digest_json(payload) or payload["identity"] != identity:
+            raise DataError("Audit cache fingerprint mismatch. Use a fresh cache directory.")
+        inputs = {source_path(workspace, s): source_snapshot(workspace, s) for s in policy.sources}
+        relative = {p.relative_to(workspace.root).as_posix(): values for p, values in inputs.items()}
+        if relative == payload["inputs"]:
+            report = payload["report"]
+            report["split_settings"]["seed"] = policy.seed
+            return DatasetAudit(policy, [ImageRecord.model_validate_json(line) for line in payload["records"]],
+                                report, inputs, cache_reused=True)
+    audit = audit_images(workspace, policy)
+    if not audit.report["publication_blockers"]:
+        _verify_inputs(workspace, audit)
+        payload = {
+            "identity": identity, "records": [row.model_dump_json() for row in audit.records],
+            "report": audit.report,
+            "inputs": {p.relative_to(workspace.root).as_posix(): values for p, values in audit.inputs.items()},
+        }
+        target.parent.mkdir(parents=True, exist_ok=True)
+        atomic_write_json(target, {"sha256": digest_json(payload), "payload": payload})
+    return audit
 
 
 def read_image_revision(workspace: Workspace, revision_id: str) -> tuple[dict, list[ImageRecord]]:

@@ -1,0 +1,586 @@
+{
+  "dataset_key": 71900,
+  "release": "1.1",
+  "archives": {
+    "train": [
+      {
+        "key": 565691,
+        "provider_path": "18.SMT 공정 개선 멀티모달 데이터/3.개방데이터/1.데이터/Training/01.원천데이터/TS_이미지데이터_납땜공정_불량_1.미납.zip",
+        "size": 239792056,
+        "archive_sha256": "d301daa0ecfc7c4052c5640e822637ab540b0fc4e7f12bd5958f922eff062a38"
+      },
+      {
+        "key": 565692,
+        "provider_path": "18.SMT 공정 개선 멀티모달 데이터/3.개방데이터/1.데이터/Training/01.원천데이터/TS_이미지데이터_납땜공정_불량_10.납볼.zip",
+        "size": 134659616,
+        "archive_sha256": "e6508820b9e89f4446c063158994fb4be3f7d0491046ac7fa6c02f0900ffc5c3"
+      },
+      {
+        "key": 565693,
+        "provider_path": "18.SMT 공정 개선 멀티모달 데이터/3.개방데이터/1.데이터/Training/01.원천데이터/TS_이미지데이터_납땜공정_불량_11.납금감,핀홀.zip",
+        "size": 127632556,
+        "archive_sha256": "29979eab916ae24cd68252bda89264dc3e0c2ca8222705bdf119bb75f9196e70"
+      },
+      {
+        "key": 565694,
+        "provider_path": "18.SMT 공정 개선 멀티모달 데이터/3.개방데이터/1.데이터/Training/01.원천데이터/TS_이미지데이터_납땜공정_불량_12.납고드름.zip",
+        "size": 86028750,
+        "archive_sha256": "9eceb7e1929b78730d7fa2596712008935883c0bd2273336dee8cc457d3f8359"
+      },
+      {
+        "key": 565695,
+        "provider_path": "18.SMT 공정 개선 멀티모달 데이터/3.개방데이터/1.데이터/Training/01.원천데이터/TS_이미지데이터_납땜공정_불량_2.냉납.zip",
+        "size": 162978477,
+        "archive_sha256": "fc5189786ddbe2aaced595b117b840d192a84e26398d3e7d8864122b23f72d55"
+      },
+      {
+        "key": 565696,
+        "provider_path": "18.SMT 공정 개선 멀티모달 데이터/3.개방데이터/1.데이터/Training/01.원천데이터/TS_이미지데이터_납땜공정_불량_3.밀림.zip",
+        "size": 301363898,
+        "archive_sha256": "969111420a3a0eecb4175bb9d8b2da92fa5d34ed196210e78857a56267287068"
+      },
+      {
+        "key": 565697,
+        "provider_path": "18.SMT 공정 개선 멀티모달 데이터/3.개방데이터/1.데이터/Training/01.원천데이터/TS_이미지데이터_납땜공정_불량_4.쇼트.zip",
+        "size": 197263535,
+        "archive_sha256": "efe7ab69d0d2f5583d6fee5da052b985266f3d3adbf50f88fad4866de3923e90"
+      },
+      {
+        "key": 565698,
+        "provider_path": "18.SMT 공정 개선 멀티모달 데이터/3.개방데이터/1.데이터/Training/01.원천데이터/TS_이미지데이터_납땜공정_불량_5.오삽.zip",
+        "size": 55252733,
+        "archive_sha256": "024b749cc1272c2c8429940d05e2b9d804bcb99c2dd66e3bb16319c033bc24e5"
+      },
+      {
+        "key": 565699,
+        "provider_path": "18.SMT 공정 개선 멀티모달 데이터/3.개방데이터/1.데이터/Training/01.원천데이터/TS_이미지데이터_납땜공정_불량_6.미삽.zip",
+        "size": 239283080,
+        "archive_sha256": "d8edf7e60eec510a0ca432c1a39bc9b0f77c514bd4c3fc5ceb6979f48856c995"
+      },
+      {
+        "key": 565700,
+        "provider_path": "18.SMT 공정 개선 멀티모달 데이터/3.개방데이터/1.데이터/Training/01.원천데이터/TS_이미지데이터_납땜공정_불량_7.역삽.zip",
+        "size": 138047992,
+        "archive_sha256": "7ef7cdaaf6711795f698f997848809623df2bdd6da2cc74616d8492286db862e"
+      },
+      {
+        "key": 565701,
+        "provider_path": "18.SMT 공정 개선 멀티모달 데이터/3.개방데이터/1.데이터/Training/01.원천데이터/TS_이미지데이터_납땜공정_불량_8.뒤집힘.zip",
+        "size": 189660183,
+        "archive_sha256": "dc2e67490dbbe11f0c554a6d3e7ec1b2f742f22cad523a984c9ed161931ba031"
+      },
+      {
+        "key": 565702,
+        "provider_path": "18.SMT 공정 개선 멀티모달 데이터/3.개방데이터/1.데이터/Training/01.원천데이터/TS_이미지데이터_납땜공정_불량_9.일어섬.zip",
+        "size": 278109546,
+        "archive_sha256": "bb54237fb589e0030e196418480d45bf1e06512055213ddb0276ee34a664ec61"
+      },
+      {
+        "key": 565703,
+        "provider_path": "18.SMT 공정 개선 멀티모달 데이터/3.개방데이터/1.데이터/Training/01.원천데이터/TS_이미지데이터_납땜공정_정상_1.미납.zip",
+        "size": 152994854,
+        "archive_sha256": "21875fb8d9f04a6ab24e566ad0fef8328fb9a7ab5f3a5c27541f3a5ae8e4c72c"
+      },
+      {
+        "key": 565704,
+        "provider_path": "18.SMT 공정 개선 멀티모달 데이터/3.개방데이터/1.데이터/Training/01.원천데이터/TS_이미지데이터_납땜공정_정상_10.납볼.zip",
+        "size": 82371619,
+        "archive_sha256": "ddb828c798ef0a2bb0cdce7071ddd8df91bddb7cc26150d9c9d0cf14801d2eb9"
+      },
+      {
+        "key": 565705,
+        "provider_path": "18.SMT 공정 개선 멀티모달 데이터/3.개방데이터/1.데이터/Training/01.원천데이터/TS_이미지데이터_납땜공정_정상_11.납금감,핀홀.zip",
+        "size": 69379386,
+        "archive_sha256": "b362109216c90357f3fa3ab4d80ae181d14a4105d2c30f77c34af02a10803fc7"
+      },
+      {
+        "key": 565706,
+        "provider_path": "18.SMT 공정 개선 멀티모달 데이터/3.개방데이터/1.데이터/Training/01.원천데이터/TS_이미지데이터_납땜공정_정상_12.납고드름.zip",
+        "size": 55721800,
+        "archive_sha256": "ddc47116b7e71eb8f847f991a234c47df06d0cc86eaac0e0a8f73d9dd95c96b0"
+      },
+      {
+        "key": 565707,
+        "provider_path": "18.SMT 공정 개선 멀티모달 데이터/3.개방데이터/1.데이터/Training/01.원천데이터/TS_이미지데이터_납땜공정_정상_2.냉납.zip",
+        "size": 113298873,
+        "archive_sha256": "e605766bc0838b523bdaaad0185e7c59ff9cb91a410d8ac942cfd8849d0bd6bd"
+      },
+      {
+        "key": 565708,
+        "provider_path": "18.SMT 공정 개선 멀티모달 데이터/3.개방데이터/1.데이터/Training/01.원천데이터/TS_이미지데이터_납땜공정_정상_3.밀림.zip",
+        "size": 194058615,
+        "archive_sha256": "7e0c47102a0be0e480fb35ff8aa1409b3093c92a085b1fa085a4db41caa890dd"
+      },
+      {
+        "key": 565709,
+        "provider_path": "18.SMT 공정 개선 멀티모달 데이터/3.개방데이터/1.데이터/Training/01.원천데이터/TS_이미지데이터_납땜공정_정상_4.쇼트.zip",
+        "size": 127053467,
+        "archive_sha256": "9e6bf08780307f5411186116b30c75920f9faa90d0fbfe1ff2f68cd6237e568c"
+      },
+      {
+        "key": 565710,
+        "provider_path": "18.SMT 공정 개선 멀티모달 데이터/3.개방데이터/1.데이터/Training/01.원천데이터/TS_이미지데이터_납땜공정_정상_5.오삽.zip",
+        "size": 38211776,
+        "archive_sha256": "8d0d8812c8a18e9988917232adb75cfd618bd8cddfd8068c8b0c7bbae442580c"
+      },
+      {
+        "key": 565711,
+        "provider_path": "18.SMT 공정 개선 멀티모달 데이터/3.개방데이터/1.데이터/Training/01.원천데이터/TS_이미지데이터_납땜공정_정상_6.미삽.zip",
+        "size": 158865997,
+        "archive_sha256": "59593dd826c6cf73abc0fba758795eebbb13b7b30f940c30b34136d29627a0a7"
+      },
+      {
+        "key": 565712,
+        "provider_path": "18.SMT 공정 개선 멀티모달 데이터/3.개방데이터/1.데이터/Training/01.원천데이터/TS_이미지데이터_납땜공정_정상_7.역삽.zip",
+        "size": 96388549,
+        "archive_sha256": "cad5c9cc76b27b884257f870e1dba2992325f3dd114625c0d4db361a64ad06ff"
+      },
+      {
+        "key": 565713,
+        "provider_path": "18.SMT 공정 개선 멀티모달 데이터/3.개방데이터/1.데이터/Training/01.원천데이터/TS_이미지데이터_납땜공정_정상_8.뒤집힘.zip",
+        "size": 123029795,
+        "archive_sha256": "3558ac63c55c1c58e5e02a8f3997d461cab27fd1a84954f03c4ead0b510fdf36"
+      },
+      {
+        "key": 565714,
+        "provider_path": "18.SMT 공정 개선 멀티모달 데이터/3.개방데이터/1.데이터/Training/01.원천데이터/TS_이미지데이터_납땜공정_정상_9.일어섬.zip",
+        "size": 173283506,
+        "archive_sha256": "89fda566c9468b69d1ccdf95a25cc260d846dab634398fbbf735ec301caffa72"
+      },
+      {
+        "key": 565727,
+        "provider_path": "18.SMT 공정 개선 멀티모달 데이터/3.개방데이터/1.데이터/Training/02.라벨링데이터/TL_납땜공정_불량_1.미납.zip",
+        "size": 1645155,
+        "archive_sha256": "b7fcfad6aedb943488512b50b66d8faadba7e7c811e5868abceee1cbdbdb6fd8"
+      },
+      {
+        "key": 565728,
+        "provider_path": "18.SMT 공정 개선 멀티모달 데이터/3.개방데이터/1.데이터/Training/02.라벨링데이터/TL_납땜공정_불량_10.납볼.zip",
+        "size": 913207,
+        "archive_sha256": "719a82d84c5fe65282029c598d38d04ff0176570997fe6fd94c9fc70358b49cf"
+      },
+      {
+        "key": 565729,
+        "provider_path": "18.SMT 공정 개선 멀티모달 데이터/3.개방데이터/1.데이터/Training/02.라벨링데이터/TL_납땜공정_불량_11.납금감,핀홀.zip",
+        "size": 963176,
+        "archive_sha256": "d0d5e52e1aab929702b6460981aac7d5cca7f3211bb2e407c3eae3470819adf2"
+      },
+      {
+        "key": 565730,
+        "provider_path": "18.SMT 공정 개선 멀티모달 데이터/3.개방데이터/1.데이터/Training/02.라벨링데이터/TL_납땜공정_불량_12.납고드름.zip",
+        "size": 620014,
+        "archive_sha256": "13efa4465a0ecc076054f588edfdb31181621c3cccc852e570b9356ae87f60bd"
+      },
+      {
+        "key": 565731,
+        "provider_path": "18.SMT 공정 개선 멀티모달 데이터/3.개방데이터/1.데이터/Training/02.라벨링데이터/TL_납땜공정_불량_2.냉납.zip",
+        "size": 1230336,
+        "archive_sha256": "8f73d8fafeb1582da8cf57941995b07cc68b511bee7771ed3f5e9794f653cc69"
+      },
+      {
+        "key": 565732,
+        "provider_path": "18.SMT 공정 개선 멀티모달 데이터/3.개방데이터/1.데이터/Training/02.라벨링데이터/TL_납땜공정_불량_3.밀림.zip",
+        "size": 2127873,
+        "archive_sha256": "3d582d533bf1314e229669c5c9c83a1d5649e8f12012d3090d6fdbec6798a565"
+      },
+      {
+        "key": 565733,
+        "provider_path": "18.SMT 공정 개선 멀티모달 데이터/3.개방데이터/1.데이터/Training/02.라벨링데이터/TL_납땜공정_불량_4.쇼트.zip",
+        "size": 1378650,
+        "archive_sha256": "d514782cfb466cccddb89a2689824d13b33fb288760e9f088a3a844918485b02"
+      },
+      {
+        "key": 565734,
+        "provider_path": "18.SMT 공정 개선 멀티모달 데이터/3.개방데이터/1.데이터/Training/02.라벨링데이터/TL_납땜공정_불량_5.오삽.zip",
+        "size": 406736,
+        "archive_sha256": "1dd971a2c266bf7107f9fd0172be42d73b519dfea48c63eebe60f9c338f90126"
+      },
+      {
+        "key": 565735,
+        "provider_path": "18.SMT 공정 개선 멀티모달 데이터/3.개방데이터/1.데이터/Training/02.라벨링데이터/TL_납땜공정_불량_6.미삽.zip",
+        "size": 1747063,
+        "archive_sha256": "af1e5e431559aa86cef3a7841ea093b1f58f61512699ba70f71da974f685f2b9"
+      },
+      {
+        "key": 565736,
+        "provider_path": "18.SMT 공정 개선 멀티모달 데이터/3.개방데이터/1.데이터/Training/02.라벨링데이터/TL_납땜공정_불량_7.역삽.zip",
+        "size": 993143,
+        "archive_sha256": "1ecd628e25a6350533278feac8d2a739c5458989f5da35a0bd4b65ea770f914f"
+      },
+      {
+        "key": 565737,
+        "provider_path": "18.SMT 공정 개선 멀티모달 데이터/3.개방데이터/1.데이터/Training/02.라벨링데이터/TL_납땜공정_불량_8.뒤집힘.zip",
+        "size": 1426020,
+        "archive_sha256": "a9257ef3a36d9cc8c18d447216f399588a8bcd419cf91808cb1ce466cfb03881"
+      },
+      {
+        "key": 565738,
+        "provider_path": "18.SMT 공정 개선 멀티모달 데이터/3.개방데이터/1.데이터/Training/02.라벨링데이터/TL_납땜공정_불량_9.일어섬.zip",
+        "size": 1948843,
+        "archive_sha256": "6a944f377846ff0d3ac8723f54662e3331ab059fdc689aadeac23bfcc59ddc01"
+      },
+      {
+        "key": 565739,
+        "provider_path": "18.SMT 공정 개선 멀티모달 데이터/3.개방데이터/1.데이터/Training/02.라벨링데이터/TL_납땜공정_정상_1.미납.zip",
+        "size": 1101082,
+        "archive_sha256": "f44ef98c2f9b8828a8a47907b59e7284bfd47a51e46a4592cabd09dd605d5fed"
+      },
+      {
+        "key": 565740,
+        "provider_path": "18.SMT 공정 개선 멀티모달 데이터/3.개방데이터/1.데이터/Training/02.라벨링데이터/TL_납땜공정_정상_10.납볼.zip",
+        "size": 606135,
+        "archive_sha256": "5d7ff223ebb31ccf6bb585e5a7a174a05d7fdd8f6d176432712bd80fdd7d4259"
+      },
+      {
+        "key": 565741,
+        "provider_path": "18.SMT 공정 개선 멀티모달 데이터/3.개방데이터/1.데이터/Training/02.라벨링데이터/TL_납땜공정_정상_11.납금감,핀홀.zip",
+        "size": 491372,
+        "archive_sha256": "c7dbc86eb64e7401e8a1bbcec052895249845829ef9cb54f54fb2f1c82e78bb0"
+      },
+      {
+        "key": 565742,
+        "provider_path": "18.SMT 공정 개선 멀티모달 데이터/3.개방데이터/1.데이터/Training/02.라벨링데이터/TL_납땜공정_정상_12.납고드름.zip",
+        "size": 406862,
+        "archive_sha256": "862d4bd6231c371aa72c0b5fada28f253d1535b1c2bc4c39560a0997b2b878da"
+      },
+      {
+        "key": 565743,
+        "provider_path": "18.SMT 공정 개선 멀티모달 데이터/3.개방데이터/1.데이터/Training/02.라벨링데이터/TL_납땜공정_정상_2.냉납.zip",
+        "size": 790057,
+        "archive_sha256": "397b69dda072c92e0b699f61df733ec3f5eabc806b497b181e70a8491453726c"
+      },
+      {
+        "key": 565744,
+        "provider_path": "18.SMT 공정 개선 멀티모달 데이터/3.개방데이터/1.데이터/Training/02.라벨링데이터/TL_납땜공정_정상_3.밀림.zip",
+        "size": 1391849,
+        "archive_sha256": "3e9d66dfacfc30a99786591f1c93259d2a2b7f3f29975f9340cc5fdfe883e61b"
+      },
+      {
+        "key": 565745,
+        "provider_path": "18.SMT 공정 개선 멀티모달 데이터/3.개방데이터/1.데이터/Training/02.라벨링데이터/TL_납땜공정_정상_4.쇼트.zip",
+        "size": 926181,
+        "archive_sha256": "5f732b0517604c812e9917a173a442558c0517c3acae4df9391a083d8671dbc0"
+      },
+      {
+        "key": 565746,
+        "provider_path": "18.SMT 공정 개선 멀티모달 데이터/3.개방데이터/1.데이터/Training/02.라벨링데이터/TL_납땜공정_정상_5.오삽.zip",
+        "size": 254569,
+        "archive_sha256": "6140bfd3267a03b969dc171cd2b49ef088a3f65e436547e42366448a8920f159"
+      },
+      {
+        "key": 565747,
+        "provider_path": "18.SMT 공정 개선 멀티모달 데이터/3.개방데이터/1.데이터/Training/02.라벨링데이터/TL_납땜공정_정상_6.미삽.zip",
+        "size": 1155297,
+        "archive_sha256": "969e601aa5446d13925ef95095fc10989ee752aafb342402a8e31d0ce78c69ad"
+      },
+      {
+        "key": 565748,
+        "provider_path": "18.SMT 공정 개선 멀티모달 데이터/3.개방데이터/1.데이터/Training/02.라벨링데이터/TL_납땜공정_정상_7.역삽.zip",
+        "size": 649442,
+        "archive_sha256": "cbd43dc685ff9f512dfdb67f3d9292dad3dad75989369e45f04e73bc5acb0cb9"
+      },
+      {
+        "key": 565749,
+        "provider_path": "18.SMT 공정 개선 멀티모달 데이터/3.개방데이터/1.데이터/Training/02.라벨링데이터/TL_납땜공정_정상_8.뒤집힘.zip",
+        "size": 900797,
+        "archive_sha256": "eac1c28cec8aad39d1e5fa3b8287c9e8025760e1ed42ee301c82d850f98f3738"
+      },
+      {
+        "key": 565750,
+        "provider_path": "18.SMT 공정 개선 멀티모달 데이터/3.개방데이터/1.데이터/Training/02.라벨링데이터/TL_납땜공정_정상_9.일어섬.zip",
+        "size": 1309220,
+        "archive_sha256": "0d9413b5e3364e3ae6fc397aecabd515db75644800acfee64ed1bbefadd5b31e"
+      }
+    ],
+    "validation": [
+      {
+        "key": 565799,
+        "provider_path": "18.SMT 공정 개선 멀티모달 데이터/3.개방데이터/1.데이터/Validation/01.원천데이터/VS_이미지데이터_납땜공정_불량_1.미납.zip",
+        "size": 25211558,
+        "archive_sha256": "0054ef07ea50407b727cb0b16231841e3f7ce1111ac41935d06f9531a761173a"
+      },
+      {
+        "key": 565800,
+        "provider_path": "18.SMT 공정 개선 멀티모달 데이터/3.개방데이터/1.데이터/Validation/01.원천데이터/VS_이미지데이터_납땜공정_불량_10.납볼.zip",
+        "size": 14077613,
+        "archive_sha256": "4fb458d1cac83c6eca8b46c7c382548772774ebced8886c9d7c913a441f52a3e"
+      },
+      {
+        "key": 565801,
+        "provider_path": "18.SMT 공정 개선 멀티모달 데이터/3.개방데이터/1.데이터/Validation/01.원천데이터/VS_이미지데이터_납땜공정_불량_11.납금감,핀홀.zip",
+        "size": 14007733,
+        "archive_sha256": "a1ae9d44ea2be11abd99e43e41bb90c53220f3243156a944e20a3e27bb992c2a"
+      },
+      {
+        "key": 565802,
+        "provider_path": "18.SMT 공정 개선 멀티모달 데이터/3.개방데이터/1.데이터/Validation/01.원천데이터/VS_이미지데이터_납땜공정_불량_12.납고드름.zip",
+        "size": 9020213,
+        "archive_sha256": "dc37725b2a241d9a4b083af5137c080906309fa35dd6e6155346b895d35f03b7"
+      },
+      {
+        "key": 565803,
+        "provider_path": "18.SMT 공정 개선 멀티모달 데이터/3.개방데이터/1.데이터/Validation/01.원천데이터/VS_이미지데이터_납땜공정_불량_2.냉납.zip",
+        "size": 17269838,
+        "archive_sha256": "c3ec01583413a077f6df84b3410f8f609eaa71d0784cf2af5fdb8d2efef3bdae"
+      },
+      {
+        "key": 565804,
+        "provider_path": "18.SMT 공정 개선 멀티모달 데이터/3.개방데이터/1.데이터/Validation/01.원천데이터/VS_이미지데이터_납땜공정_불량_3.밀림.zip",
+        "size": 32023196,
+        "archive_sha256": "cc7500c837ff951bfa63fecd42c05db96fe6ac6863456e4de6a8b657ffde147f"
+      },
+      {
+        "key": 565805,
+        "provider_path": "18.SMT 공정 개선 멀티모달 데이터/3.개방데이터/1.데이터/Validation/01.원천데이터/VS_이미지데이터_납땜공정_불량_4.쇼트.zip",
+        "size": 21010968,
+        "archive_sha256": "2f2ec56b719873388cadec1bcd87b30f315c4eb6043c956deed9c73ebac1e746"
+      },
+      {
+        "key": 565806,
+        "provider_path": "18.SMT 공정 개선 멀티모달 데이터/3.개방데이터/1.데이터/Validation/01.원천데이터/VS_이미지데이터_납땜공정_불량_5.오삽.zip",
+        "size": 5905151,
+        "archive_sha256": "1b4ea7fa5665afe587c11483e58c7c26a114d3b5b027bb69151e466c74a0bdd2"
+      },
+      {
+        "key": 565807,
+        "provider_path": "18.SMT 공정 개선 멀티모달 데이터/3.개방데이터/1.데이터/Validation/01.원천데이터/VS_이미지데이터_납땜공정_불량_6.미삽.zip",
+        "size": 25321082,
+        "archive_sha256": "7871276c259942277f5a0cd5c2e07d95ddec3f50d9b3bd6777e8bead01cb9f5f"
+      },
+      {
+        "key": 565808,
+        "provider_path": "18.SMT 공정 개선 멀티모달 데이터/3.개방데이터/1.데이터/Validation/01.원천데이터/VS_이미지데이터_납땜공정_불량_7.역삽.zip",
+        "size": 14487331,
+        "archive_sha256": "b5ac4044262f4719f4bef689af7c2a3d959bbd3c214cd567e572368d70626089"
+      },
+      {
+        "key": 565809,
+        "provider_path": "18.SMT 공정 개선 멀티모달 데이터/3.개방데이터/1.데이터/Validation/01.원천데이터/VS_이미지데이터_납땜공정_불량_8.뒤집힘.zip",
+        "size": 20295855,
+        "archive_sha256": "233e31b4740e95bb06003cf48475d734a4099a9c95904902d5e8307b73002502"
+      },
+      {
+        "key": 565810,
+        "provider_path": "18.SMT 공정 개선 멀티모달 데이터/3.개방데이터/1.데이터/Validation/01.원천데이터/VS_이미지데이터_납땜공정_불량_9.일어섬.zip",
+        "size": 29637577,
+        "archive_sha256": "875dce38fb0cae2d27a4eb03b9fb43dff7c67a3282de1412fda99f1c6ce294f4"
+      },
+      {
+        "key": 565811,
+        "provider_path": "18.SMT 공정 개선 멀티모달 데이터/3.개방데이터/1.데이터/Validation/01.원천데이터/VS_이미지데이터_납땜공정_정상_1.미납.zip",
+        "size": 16349779,
+        "archive_sha256": "8d0ad3e3bb2a9e8a7d6db418d50e8959c0a9cbcd7dd331f612062890156cba37"
+      },
+      {
+        "key": 565812,
+        "provider_path": "18.SMT 공정 개선 멀티모달 데이터/3.개방데이터/1.데이터/Validation/01.원천데이터/VS_이미지데이터_납땜공정_정상_10.납볼.zip",
+        "size": 8985439,
+        "archive_sha256": "8980f8d8c8dc51442abd8081b3de28ed525a2ccdff3716e7f6eaf5332a66863c"
+      },
+      {
+        "key": 565813,
+        "provider_path": "18.SMT 공정 개선 멀티모달 데이터/3.개방데이터/1.데이터/Validation/01.원천데이터/VS_이미지데이터_납땜공정_정상_11.납금감,핀홀.zip",
+        "size": 7529702,
+        "archive_sha256": "946eea6c4f9379842a5d6bf45aa9ffd6ce3e2246f4f6d7c3382d39bf20667beb"
+      },
+      {
+        "key": 565814,
+        "provider_path": "18.SMT 공정 개선 멀티모달 데이터/3.개방데이터/1.데이터/Validation/01.원천데이터/VS_이미지데이터_납땜공정_정상_12.납고드름.zip",
+        "size": 6025581,
+        "archive_sha256": "a3ae07d450658639d92fcdf441d5a43542e5036be51564492fa7e005981a285a"
+      },
+      {
+        "key": 565815,
+        "provider_path": "18.SMT 공정 개선 멀티모달 데이터/3.개방데이터/1.데이터/Validation/01.원천데이터/VS_이미지데이터_납땜공정_정상_2.냉납.zip",
+        "size": 11954670,
+        "archive_sha256": "15e532e805ca57756ba31556bb83ed5995871ea7b77285a3d68496cc678787ea"
+      },
+      {
+        "key": 565816,
+        "provider_path": "18.SMT 공정 개선 멀티모달 데이터/3.개방데이터/1.데이터/Validation/01.원천데이터/VS_이미지데이터_납땜공정_정상_3.밀림.zip",
+        "size": 20484014,
+        "archive_sha256": "3f0d396eddd78febb88b57f335ae6a7efe25ca6508ce2a154cdfaf343c578ec7"
+      },
+      {
+        "key": 565817,
+        "provider_path": "18.SMT 공정 개선 멀티모달 데이터/3.개방데이터/1.데이터/Validation/01.원천데이터/VS_이미지데이터_납땜공정_정상_4.쇼트.zip",
+        "size": 13574545,
+        "archive_sha256": "e4aa8c615307428f63ec9ca376cf5f6188f5dbe92abfcab990f6f9488c5b002d"
+      },
+      {
+        "key": 565818,
+        "provider_path": "18.SMT 공정 개선 멀티모달 데이터/3.개방데이터/1.데이터/Validation/01.원천데이터/VS_이미지데이터_납땜공정_정상_5.오삽.zip",
+        "size": 3864889,
+        "archive_sha256": "94613d3afeca1dcf09128fd4b86bbcfa022465e237626b6ff220a86637454215"
+      },
+      {
+        "key": 565819,
+        "provider_path": "18.SMT 공정 개선 멀티모달 데이터/3.개방데이터/1.데이터/Validation/01.원천데이터/VS_이미지데이터_납땜공정_정상_6.미삽.zip",
+        "size": 16981992,
+        "archive_sha256": "9e9620110740293c98f600c78de1a7421246283d22765480f0708c9b87a26d6e"
+      },
+      {
+        "key": 565820,
+        "provider_path": "18.SMT 공정 개선 멀티모달 데이터/3.개방데이터/1.데이터/Validation/01.원천데이터/VS_이미지데이터_납땜공정_정상_7.역삽.zip",
+        "size": 9560134,
+        "archive_sha256": "85385c826f4b333fee255e5c1c04c79a147d83e55214abea3b09614a7cf8a2a1"
+      },
+      {
+        "key": 565821,
+        "provider_path": "18.SMT 공정 개선 멀티모달 데이터/3.개방데이터/1.데이터/Validation/01.원천데이터/VS_이미지데이터_납땜공정_정상_8.뒤집힘.zip",
+        "size": 13283391,
+        "archive_sha256": "32be421c7d840f82a828ad41d25cf97da072110ed8ca49a56edf41de9ed75435"
+      },
+      {
+        "key": 565822,
+        "provider_path": "18.SMT 공정 개선 멀티모달 데이터/3.개방데이터/1.데이터/Validation/01.원천데이터/VS_이미지데이터_납땜공정_정상_9.일어섬.zip",
+        "size": 18334002,
+        "archive_sha256": "f8030f282bf02ca3a8fc571a727341520e7e5dfc1625b530692fa22badeefd41"
+      },
+      {
+        "key": 565835,
+        "provider_path": "18.SMT 공정 개선 멀티모달 데이터/3.개방데이터/1.데이터/Validation/02.라벨링데이터/VL_납땜공정_불량_1.미납.zip",
+        "size": 208597,
+        "archive_sha256": "509b07251aed225db046ee4e25457f29f233bdc2c1029b804d6efe75682372a5"
+      },
+      {
+        "key": 565836,
+        "provider_path": "18.SMT 공정 개선 멀티모달 데이터/3.개방데이터/1.데이터/Validation/02.라벨링데이터/VL_납땜공정_불량_10.납볼.zip",
+        "size": 114022,
+        "archive_sha256": "22a9aee82e5d7b5e43266a5cf63ebb42b6cb6cdd35467407b9d5b5a4925d30c1"
+      },
+      {
+        "key": 565837,
+        "provider_path": "18.SMT 공정 개선 멀티모달 데이터/3.개방데이터/1.데이터/Validation/02.라벨링데이터/VL_납땜공정_불량_11.납금감,핀홀.zip",
+        "size": 120612,
+        "archive_sha256": "a5e85c54031b27af88611990c2ef2fba1546fcd1e675b3b023869522a99bdda7"
+      },
+      {
+        "key": 565838,
+        "provider_path": "18.SMT 공정 개선 멀티모달 데이터/3.개방데이터/1.데이터/Validation/02.라벨링데이터/VL_납땜공정_불량_12.납고드름.zip",
+        "size": 76757,
+        "archive_sha256": "0188f467b53ef533747939d7b06048091944d6efb0efaa1a64fe231ee7a4b2b2"
+      },
+      {
+        "key": 565839,
+        "provider_path": "18.SMT 공정 개선 멀티모달 데이터/3.개방데이터/1.데이터/Validation/02.라벨링데이터/VL_납땜공정_불량_2.냉납.zip",
+        "size": 153547,
+        "archive_sha256": "7e8312557a3c744ead4852763100289e1b4e29525c71e857aea4669a6a702257"
+      },
+      {
+        "key": 565840,
+        "provider_path": "18.SMT 공정 개선 멀티모달 데이터/3.개방데이터/1.데이터/Validation/02.라벨링데이터/VL_납땜공정_불량_3.밀림.zip",
+        "size": 267642,
+        "archive_sha256": "a2b7e4532221dfc06afe07067a68138cd952dd8be5330aa9b6e1c53e25ea6100"
+      },
+      {
+        "key": 565841,
+        "provider_path": "18.SMT 공정 개선 멀티모달 데이터/3.개방데이터/1.데이터/Validation/02.라벨링데이터/VL_납땜공정_불량_4.쇼트.zip",
+        "size": 172676,
+        "archive_sha256": "b25b179e2b2123278f6f10a3fa9a6e8b86d404463aeb4891afb7545d3d68d9bf"
+      },
+      {
+        "key": 565842,
+        "provider_path": "18.SMT 공정 개선 멀티모달 데이터/3.개방데이터/1.데이터/Validation/02.라벨링데이터/VL_납땜공정_불량_5.오삽.zip",
+        "size": 50726,
+        "archive_sha256": "22a310c51f65eabb15a497a1a490a2ff0f425ce4934b9ab211154e2c101de9f6"
+      },
+      {
+        "key": 565843,
+        "provider_path": "18.SMT 공정 개선 멀티모달 데이터/3.개방데이터/1.데이터/Validation/02.라벨링데이터/VL_납땜공정_불량_6.미삽.zip",
+        "size": 219132,
+        "archive_sha256": "20e0a4bf8c4ecfd7ede4d644e19696898ec94094587055c90e7aa96f0806225a"
+      },
+      {
+        "key": 565844,
+        "provider_path": "18.SMT 공정 개선 멀티모달 데이터/3.개방데이터/1.데이터/Validation/02.라벨링데이터/VL_납땜공정_불량_7.역삽.zip",
+        "size": 123443,
+        "archive_sha256": "6d781be2b71224d4493eed4c40d2da9784692350adfe41f6d872421ff6e0d3b7"
+      },
+      {
+        "key": 565845,
+        "provider_path": "18.SMT 공정 개선 멀티모달 데이터/3.개방데이터/1.데이터/Validation/02.라벨링데이터/VL_납땜공정_불량_8.뒤집힘.zip",
+        "size": 177989,
+        "archive_sha256": "dda48b97df2bf74da9c764172d50bb915bbb754edce948d34dc3b1ad672018f0"
+      },
+      {
+        "key": 565846,
+        "provider_path": "18.SMT 공정 개선 멀티모달 데이터/3.개방데이터/1.데이터/Validation/02.라벨링데이터/VL_납땜공정_불량_9.일어섬.zip",
+        "size": 242982,
+        "archive_sha256": "e1cd55cd61b6c37123e7051b59b6937d003258a0c28f313501ded17c81c5d6b2"
+      },
+      {
+        "key": 565847,
+        "provider_path": "18.SMT 공정 개선 멀티모달 데이터/3.개방데이터/1.데이터/Validation/02.라벨링데이터/VL_납땜공정_정상_1.미납.zip",
+        "size": 137431,
+        "archive_sha256": "28592cdb483bf0abaa8e736ed7c43dd6eb872fe43437f09827e434c5bf37adec"
+      },
+      {
+        "key": 565848,
+        "provider_path": "18.SMT 공정 개선 멀티모달 데이터/3.개방데이터/1.데이터/Validation/02.라벨링데이터/VL_납땜공정_정상_10.납볼.zip",
+        "size": 76443,
+        "archive_sha256": "2ba4fc66b61f4afeb1bec847580d6cf0ee18976ca3ddef41b5b3a8e50198fd7a"
+      },
+      {
+        "key": 565849,
+        "provider_path": "18.SMT 공정 개선 멀티모달 데이터/3.개방데이터/1.데이터/Validation/02.라벨링데이터/VL_납땜공정_정상_11.납금감,핀홀.zip",
+        "size": 61622,
+        "archive_sha256": "123f14656916455e69f997e4eb8cbcf4cb83a8b629a525b4e01d9746eda7bec3"
+      },
+      {
+        "key": 565850,
+        "provider_path": "18.SMT 공정 개선 멀티모달 데이터/3.개방데이터/1.데이터/Validation/02.라벨링데이터/VL_납땜공정_정상_12.납고드름.zip",
+        "size": 51858,
+        "archive_sha256": "a0e6309a9763bbbc4008d3123db4926278061550a4985f01c9635f67cd8489c6"
+      },
+      {
+        "key": 565851,
+        "provider_path": "18.SMT 공정 개선 멀티모달 데이터/3.개방데이터/1.데이터/Validation/02.라벨링데이터/VL_납땜공정_정상_2.냉납.zip",
+        "size": 98421,
+        "archive_sha256": "12b22bfab1eb6cab8949843f71614e13566c6d9eeb9f5e425f4472895e283dc2"
+      },
+      {
+        "key": 565852,
+        "provider_path": "18.SMT 공정 개선 멀티모달 데이터/3.개방데이터/1.데이터/Validation/02.라벨링데이터/VL_납땜공정_정상_3.밀림.zip",
+        "size": 174486,
+        "archive_sha256": "b2c2b07eaf474ff00cc89ee9cdfd5955cdcc00cbe879e1a8e07bd92110072d17"
+      },
+      {
+        "key": 565853,
+        "provider_path": "18.SMT 공정 개선 멀티모달 데이터/3.개방데이터/1.데이터/Validation/02.라벨링데이터/VL_납땜공정_정상_4.쇼트.zip",
+        "size": 115968,
+        "archive_sha256": "7a9c86c57cf4350f3b9bea4099cc79f1ae51cf9b0737f06cb4719c4ef1932e27"
+      },
+      {
+        "key": 565854,
+        "provider_path": "18.SMT 공정 개선 멀티모달 데이터/3.개방데이터/1.데이터/Validation/02.라벨링데이터/VL_납땜공정_정상_5.오삽.zip",
+        "size": 31996,
+        "archive_sha256": "eccbf6207157393ed81f5adfe3b2e769f793590a306950639e1e51090eb62946"
+      },
+      {
+        "key": 565855,
+        "provider_path": "18.SMT 공정 개선 멀티모달 데이터/3.개방데이터/1.데이터/Validation/02.라벨링데이터/VL_납땜공정_정상_6.미삽.zip",
+        "size": 143791,
+        "archive_sha256": "21e2f12cc031b3c3e13df9195c70e8e5b0d96ddcd044f6293c5f0bbdcd9e5bf1"
+      },
+      {
+        "key": 565856,
+        "provider_path": "18.SMT 공정 개선 멀티모달 데이터/3.개방데이터/1.데이터/Validation/02.라벨링데이터/VL_납땜공정_정상_7.역삽.zip",
+        "size": 80478,
+        "archive_sha256": "ce22e08c8df81a63586fe567cd61b53f2283e742f8452a897810bb4e2586c526"
+      },
+      {
+        "key": 565857,
+        "provider_path": "18.SMT 공정 개선 멀티모달 데이터/3.개방데이터/1.데이터/Validation/02.라벨링데이터/VL_납땜공정_정상_8.뒤집힘.zip",
+        "size": 113249,
+        "archive_sha256": "e230d518c715ffc395fbc47ceff3de911c7c904020bc9cad9924c3b8fdc5e971"
+      },
+      {
+        "key": 565858,
+        "provider_path": "18.SMT 공정 개선 멀티모달 데이터/3.개방데이터/1.데이터/Validation/02.라벨링데이터/VL_납땜공정_정상_9.일어섬.zip",
+        "size": 164693,
+        "archive_sha256": "07b7d028738a50ccb155754864bbdfcf902cce96215fbee202c38aaae43736ee"
+      }
+    ]
+  }
+}

@@ -6,6 +6,37 @@ Put `AIHUB_API_KEY` in the process environment or copy `.env.example` to the unt
 
 ## V2 image-only revisions
 
+### Reproduce the AI Hub 71900 v1.1 object draft
+
+Set `ICT_WORKSPACE` to an independent local directory, or pass `ict --workspace <path>` before `data`. Run from the repository so the checked-in profiles resolve. Use the project's existing Python environment with the preprocessing dependencies. For a new transfer, obtain dataset 71900 approval and an API key from AI Hub. Supply `AIHUB_API_KEY` in the process environment or the repository's ignored `.env`. The image-only command can use native curl on Windows, WSL if configured or native curl on Linux. [AI Hub API guide](https://www.aihub.or.kr/devsport/apishell/list.do)
+
+First run the two download commands without `--approve-download` to preview the selection or verify local TARs. Add the flag only for an approved transfer. The checked-in profile specifies supplier split, each official file key and path, byte size, and SHA-256 from the validated v1.1 ZIPs. The CLI checks the live key/path/size catalog before a new transfer and rejects mismatches. The bytes must match the profile even if AI Hub returns an archive under the same name. [Official file catalog](https://www.aihub.or.kr/aihubdata/data/aJaxS3FileList.do?dataSetSn=71900&dataPckageSn=)
+
+```text
+ict data --selection configs/data/aihub-71900-v1.1-selection.json download --split train --approve-download
+ict data --selection configs/data/aihub-71900-v1.1-selection.json download --split validation --approve-download
+ict data --selection configs/data/aihub-71900-v1.1-selection.json extract --split train
+ict data --selection configs/data/aihub-71900-v1.1-selection.json extract --split validation
+ict data audit --policy configs/data/aihub-71900-v1.1-policy.json --audit-cache data/interim/aihub-71900-v1.1-audit-cache
+ict data prepare-objects --policy configs/data/aihub-71900-v1.1-policy.json --audit-cache data/interim/aihub-71900-v1.1-audit-cache --out data/interim/aihub-71900-v1.1-full-object-draft
+```
+
+The image profile selects only images and JSON in the main soldering process. It preserves the TARs, individual ZIPs and original supplier folder names under `data/raw/aihub-71900/1.1/`. `training-main` and `validation-main` each own an `original/` tree and a provenance record. The policy reads both trees jointly for duplicate detection while retaining supplier split identity. Archive extraction checks ZIP CRC, ZIP and TAR fingerprints, paths and free space. A repeated download verifies the ordered ZIP contents in the local TAR against the pinned SHA-256 values without contacting AI Hub. Repeated extraction verifies the preserved ZIPs and saved tree fingerprint. Legacy extractions are verified by comparing extracted files with the pinned ZIP members. A preserved conflicting TAR or tree produces an error so it can be investigated.
+
+To resume after interruption, rerun the same command. Incomplete transfers have unique `.partial` names and are retried from the beginning. Extraction and draft output are staged outside their final directories, and an interrupted stage is ignored by later invocations. A valid completed draft is verified in place by the last command above, without decoding or re-encoding crops or writing a new revision. It checks selected source bytes, the manifest, linked image assignments and every crop SHA-256. JSON output reports `reused`, `draft_reused`, `audit_cache_reused`, `crops_reused`, or `crops_created` as applicable. Archive progress goes to stderr.
+
+To change the Seed, target mapping or duplicate policy, edit a local policy copy and use a fresh output directory. Pass the previous draft via `--reuse-crops` to verify and retain compatible RGB crops:
+
+```text
+ict data prepare-objects --policy configs/local/object-policy.json --audit-cache data/interim/aihub-71900-v1.1-audit-cache --out data/interim/aihub-71900-v1.1-alternate-draft --reuse-crops data/interim/aihub-71900-v1.1-full-object-draft
+```
+
+The audit cache is a local, fingerprinted artifact. Reuse requires matching selected source hashes, adapter and Pillow versions, schema, and audit policy. Seed changes preserve audit reuse when there is only one image allocation role. Changes to source bytes, mapping or duplicate settings trigger a fresh audit. Crop reuse separately requires a matching crop contract, object identity, source image hash, integer bounds, and crop bytes. An object JSONL row with `crop_root` resolves its `crop` relative to that original Workspace-relative draft directory. Rows without `crop_root` resolve paths relative to their own draft. Keep referenced drafts for as long as their crops are in use. A changed label or split can therefore produce a new Manifest using existing crop bytes. Crops with changed source image bytes or bounds are created anew. Malformed or altered cache and crop artifacts fail verification.
+
+The earlier acquisition diagnostics used temporary code for provider metadata checks and TAR/ZIP handling, followed by the formal audit and object commands. The reproduction flow above covers those required steps in the existing CLI. The split remains a research draft. The current repository does not assign an official Test role.
+
+### General image policies
+
 `ict data audit` and `ict data prepare` read image and annotation files in an existing, approved release under `data/raw/<source>/<version>/`. They accept the common top-level `--workspace` and `--config` options. Put the dataset policy in a separate local JSON file and pass it with `--policy`. A source may set `path` to a Workspace-relative subdirectory of its declared release directory. Record the release reference and permitted use in `origin` and `usage`.
 
 The following policy is for a synthetic release with one requested role. Choose the proportions and seed for each approved cohort explicitly. The fractions below are for demonstration.

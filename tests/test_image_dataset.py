@@ -138,6 +138,79 @@ def test_separate_supplier_split_directories_share_duplicate_audit(tmp_path):
         audit(Workspace(tmp_path), config)
 
 
+def test_cli_reuses_audit_and_crops_across_policy_changes(tmp_path, monkeypatch):
+    from ict_pipeline.data import aihub_images
+
+    items = [sample(tmp_path, "first", "red", (23, 7)), sample(tmp_path, "second", "yellow", (24, 8)),
+             sample(tmp_path, "third", "blue", (25, 9))]
+    config = policy()
+    path = tmp_path / "policy.json"
+    client = CliRunner()
+    cmd = ["--workspace", str(tmp_path), "data"]
+    cache = "data/interim/cache"
+    first = "data/interim/first"
+    second = "data/interim/second"
+    decode = aihub_images._decode
+    calls = []
+
+    def counted(data):
+        calls.append(1)
+        return decode(data)
+
+    monkeypatch.setattr(aihub_images, "_decode", counted)
+
+    def run(action, *options):
+        path.write_text(json.dumps(config), encoding="utf-8")
+        result = client.invoke(app, [*cmd, action, "--policy", str(path), "--audit-cache", cache, *options])
+        assert result.exit_code == 0, result.output
+        return json.loads(result.stdout)
+
+    assert not run("audit")["audit_cache_reused"]
+    assert len(calls) == 3
+    prepared = run("prepare-objects", "--out", first)
+    assert prepared["audit_cache_reused"] and prepared["crops_created"] == 6
+    assert len(calls) == 3
+    assert run("prepare-objects", "--out", first)["crops_reused"] == 6
+    config["seed"] = 91
+    prepared = run("prepare-objects", "--out", second, "--reuse-crops", first)
+    assert prepared["audit_cache_reused"] and prepared["crops_created"] == 0 and prepared["crops_reused"] == 6
+    assert not list((tmp_path / second / "crops").iterdir())
+    assert len(calls) == 3
+    # One changed crop invalidates the source audit and can reuse the other five.
+    _, _, ann = items[0]
+    doc = json.loads(ann.read_bytes())
+    doc["annotations"][0]["bbox"] = [2, 3, 10, 6]
+    ann.write_text(json.dumps(doc), encoding="utf-8")
+    prepared = run("prepare-objects", "--out", "data/interim/changed", "--reuse-crops", second)
+    assert not prepared["audit_cache_reused"] and prepared["crops_created"] == 1 and prepared["crops_reused"] == 5
+    assert len(calls) == 6
+    assert (tmp_path / first / "draft.json").is_file()
+    config["defect_categories"] = {"23": "misalignment", "24": "cold_solder", "25": "short",
+                                  "27": "missing_component", "30": "tombstone"}
+    prepared = run("prepare-objects", "--out", "data/interim/relabeled",
+                   "--reuse-crops", "data/interim/changed")
+    assert not prepared["audit_cache_reused"] and prepared["crops_created"] == 0
+    manifest = tmp_path / "data/interim/relabeled/objects.jsonl"
+    assert {json.loads(line)["family_target"] for line in manifest.read_bytes().splitlines()
+            if json.loads(line)["source_category"] == 23} == {"misalignment"}
+
+
+def test_existing_draft_rejects_missing_crop_without_rebuilding(tmp_path):
+    sample(tmp_path, "first", "red")
+    sample(tmp_path, "second", "blue")
+    from ict_pipeline.data.object_dataset import prepare_objects
+
+    workspace = Workspace(tmp_path)
+    config = DatasetPolicy.model_validate_json(json.dumps(policy()))
+    relative = "data/interim/draft"
+    prepare_objects(workspace, config, relative, 0.2)
+    crop = next((tmp_path / relative / "crops").iterdir())
+    crop.write_bytes(b"bad crop")
+    with pytest.raises(DataError, match="fingerprint"):
+        prepare_objects(workspace, config, relative, 0.2)
+    assert crop.read_bytes() == b"bad crop"
+
+
 @pytest.mark.parametrize("format", ["JPEG", "PNG"])
 def test_decode_single_frame(format):
     raw = BytesIO()
