@@ -5,6 +5,7 @@ import re
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from importlib.resources import files
+from pathlib import PureWindowsPath
 from typing import Literal
 
 import yaml
@@ -16,6 +17,7 @@ from pydantic import (
     ValidationError,
     ValidationInfo,
     field_validator,
+    model_validator,
 )
 
 from ..classification.contracts import ClassificationConfig
@@ -23,6 +25,42 @@ from ..classification.contracts import ClassificationConfig
 
 class SetupError(Exception):
     """A setup error safe to show in the terminal."""
+
+
+class ResourceSettings(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True, hide_input_in_errors=True, frozen=True)
+
+    device: str = Field(default="auto", pattern=r"^(?:auto|cpu|cuda(?::(?:0|[1-9][0-9]*))?)$")
+    precision: Literal["auto", "fp32", "fp16", "bf16"] = "auto"
+    batch_size: int = Field(default=1, gt=0)
+    gradient_accumulation: int = Field(default=1, gt=0)
+    workers: int = Field(default=0, ge=0)
+    memory_budget_mib: int | None = Field(default=None, gt=0)
+    time_budget_seconds: int | None = Field(default=None, gt=0)
+
+    @model_validator(mode="after")
+    def check_precision(self) -> "ResourceSettings":
+        if self.device == "cpu" and self.precision in {"fp16", "bf16"}:
+            raise ValueError("CPU requires auto or fp32 precision.")
+        return self
+
+
+class CoreSettings(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True, hide_input_in_errors=True, frozen=True)
+
+    workspace: str | None = None
+    resources: ResourceSettings = ResourceSettings()
+
+    @field_validator("workspace")
+    @classmethod
+    def check_workspace(cls, value: str | None) -> str | None:
+        if value is not None and not is_filesystem_path(value):
+            raise ValueError("Enter a filesystem path.")
+        if value is not None:
+            windows_path = PureWindowsPath(value)
+            if windows_path.drive and not windows_path.root:
+                raise ValueError("Use a path independent of the current drive directory.")
+        return value
 
 
 def is_filesystem_path(value: object) -> bool:
@@ -153,18 +191,23 @@ class Credentials:
             raise SetupError("Set these missing credentials in the environment or .env. " + ", ".join(missing))
 
 
-def merge_settings(
-    local_yaml: str, environ: Mapping[str, str], overrides: Mapping[str, str]
-) -> dict[str, object]:
-    """Apply CLI > process environment > local YAML > packaged defaults."""
+def read_yaml_mapping(content: str) -> dict[str, object]:
     try:
-        local = yaml.safe_load(local_yaml)
+        local = yaml.safe_load(content)
     except (yaml.YAMLError, ValueError, RecursionError):
         raise SetupError("Cannot parse the setup YAML.") from None
     if local is None:
         local = {}
     if not isinstance(local, dict):
         raise SetupError("Setup YAML must contain a mapping of settings.")
+    return local
+
+
+def merge_settings(
+    local_yaml: str, environ: Mapping[str, str], overrides: Mapping[str, str]
+) -> dict[str, object]:
+    """Apply CLI > process environment > local YAML > packaged defaults."""
+    local = read_yaml_mapping(local_yaml)
     if any(key not in Settings.model_fields for key in local):
         raise SetupError("Setup YAML contains unsupported settings. Put credentials in .env.")
 

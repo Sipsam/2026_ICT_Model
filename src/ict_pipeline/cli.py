@@ -16,6 +16,7 @@ from rich.text import Text
 
 from .api.history_commands import history_app
 from .config.settings import SetupError, merge_settings, validate_settings
+from .config.storage import load_core_config
 from .data.commands import data_app, dataset_paths, provider_for, show_download_plan
 from .data.ingestion import Acquisition, has_dataset
 from .data.integrity_commands import integrity_app
@@ -38,6 +39,7 @@ from .pipeline.store import RunState, RunStore
 from .pilot_commands import pilot_app, recommend_command
 from .reporting.commands import compare, report, runs_app, status
 from .runtime.commands import runtime_app
+from .workspace import Workspace
 
 app = typer.Typer(
     name="ict",
@@ -72,6 +74,7 @@ def _show_version(value: bool) -> None:
 
 @app.callback()
 def main(
+    ctx: typer.Context,
     show_version: Annotated[
         bool,
         typer.Option(
@@ -81,8 +84,13 @@ def main(
             help="Show the installed version and exit.",
         ),
     ] = False,
+    workspace: Annotated[str | None, typer.Option(help="External Workspace for doctor.")] = None,
+    config: Annotated[Path | None, typer.Option(help="Core YAML settings for doctor.")] = None,
 ) -> None:
     """Register options shared by the top-level command."""
+    if (workspace is not None or config is not None) and ctx.invoked_subcommand != "doctor":
+        raise typer.BadParameter("Top-level --workspace and --config currently apply to doctor.")
+    ctx.obj = (workspace, config)
 
 
 def _display_value(value: str | int | bool | None) -> str:
@@ -158,13 +166,44 @@ def _print_environment(report: EnvironmentReport) -> None:
 
 @app.command(help="Check the local runtime and PyTorch device readiness.")
 def doctor(
+    ctx: typer.Context,
     json_output: Annotated[bool, typer.Option("--json", help="Print the versioned JSON report.")] = False,
+    device: Annotated[str | None, typer.Option(help="Requested device: auto, cpu, cuda, or cuda:N.")] = None,
+    precision: Annotated[str | None, typer.Option(help="Requested precision: auto, fp32, fp16, or bf16.")] = None,
 ) -> None:
-    report = collect_environment(Path.cwd())
+    workspace, config_path = ctx.obj
+    root = Path.cwd()
+    overrides = {
+        name: value for name, value in (("workspace", workspace), ("device", device), ("precision", precision))
+        if value is not None
+    }
+    core = None
+    if config_path is not None or overrides or any(f"ICT_{name}" in os.environ for name in (
+        "WORKSPACE", "DEVICE", "PRECISION",
+    )):
+        try:
+            settings = load_core_config(root, config_path=config_path, environ=os.environ, overrides=overrides)
+            if settings.workspace is not None:
+                try:
+                    Workspace(root / settings.workspace)
+                except (OSError, ValueError, RuntimeError):
+                    raise SetupError("Workspace must be a valid directory path.") from None
+            core = {
+                "workspace_configured": settings.workspace is not None,
+                "resources": settings.resources.model_dump(),
+            }
+        except SetupError as exc:
+            raise typer.BadParameter(str(exc)) from None
+    report = collect_environment(root)
     if json_output:
-        typer.echo(json.dumps(report.to_dict(), indent=2))
+        payload = report.to_dict()
+        if core is not None:
+            payload["core"] = core
+        typer.echo(json.dumps(payload, indent=2))
     else:
         _print_environment(report)
+        if core is not None:
+            typer.echo("Core settings (requested): " + json.dumps(core))
 
 
 @app.command(help="Configure the pipeline with a wizard or validate and save headless settings.")

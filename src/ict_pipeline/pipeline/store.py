@@ -1,21 +1,23 @@
 """Per-run locking, atomic state snapshots, and artifact fingerprints."""
 
 import errno
-import hashlib
 import json
 import os
-import stat
 from collections.abc import Iterator
 from contextlib import contextmanager
 from datetime import UTC, datetime
 from pathlib import Path
-from tempfile import NamedTemporaryFile
 from time import monotonic, sleep
 from typing import Annotated, BinaryIO, Literal
 
 from pydantic import BaseModel, Field, ValidationError
 
 from ..config.settings import Credentials
+from ..workspace import FingerprintError as FingerprintError
+from ..workspace import atomic_write_json
+from ..workspace import digest_json as digest_json
+from ..workspace import fingerprint_path as fingerprint_path
+from ..workspace import is_link as _is_link
 from .model import PipelineError, valid_id
 
 if os.name == "nt":
@@ -75,12 +77,6 @@ def _try_lock(stream: BinaryIO) -> bool:
             return False
         raise
     return True
-
-
-def _is_link(info: os.stat_result) -> bool:
-    return stat.S_ISLNK(info.st_mode) or bool(
-        getattr(info, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT
-    )
 
 
 def _reject_link(path: Path) -> None:
@@ -169,25 +165,7 @@ class RunStore:
     def write_json(self, name: str, payload: dict[str, object]) -> None:
         target = self.directory / name
         _reject_link(target)
-        with NamedTemporaryFile(dir=self.directory, suffix=".partial", delete=False) as stream:
-            temporary = Path(stream.name)
-            try:
-                stream.write(json.dumps(payload, indent=2, allow_nan=False).encode() + b"\n")
-                stream.flush()
-                os.fsync(stream.fileno())
-                stream.close()
-                # On Windows a concurrent reader can briefly deny replacement.
-                for retry in range(5):
-                    try:
-                        temporary.replace(target)
-                        break
-                    except PermissionError:
-                        if os.name != "nt" or retry == 4:
-                            raise
-                        sleep(0.02 * (retry + 1))
-            finally:
-                stream.close()
-                temporary.unlink(missing_ok=True)
+        atomic_write_json(target, payload)
 
     def log(self, event: dict[str, object]) -> None:
         path = self.directory / "events.jsonl"
@@ -221,43 +199,3 @@ def mark_interrupted(state: RunState) -> None:
         if record.status == "running":
             record.status = "interrupted"
             record.error = "Execution stopped before committing the stage. Resume to retry it."
-
-
-class FingerprintError(OSError):
-    """A file tree is unreadable, changing, or contains unsupported entries."""
-
-
-def digest_json(value: object) -> str:
-    return hashlib.sha256(json.dumps(value, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
-
-
-def fingerprint_path(path: Path) -> str:
-    digest = hashlib.sha256()
-
-    def visit(entry: Path, relative: str) -> None:
-        before = entry.lstat()
-        if _is_link(before):
-            raise FingerprintError
-        if stat.S_ISDIR(before.st_mode):
-            digest.update(json.dumps(["directory", relative]).encode())
-            for child in sorted(entry.iterdir(), key=lambda p: p.name):
-                visit(child, f"{relative}/{child.name}")
-        elif stat.S_ISREG(before.st_mode):
-            with entry.open("rb") as stream:
-                content = hashlib.file_digest(stream, "sha256").hexdigest()
-            digest.update(json.dumps(["file", relative, content]).encode())
-        else:
-            raise FingerprintError
-        after = entry.lstat()
-        if (
-            before.st_ino, before.st_size, before.st_mtime_ns, before.st_ctime_ns
-        ) != (
-            after.st_ino, after.st_size, after.st_mtime_ns, after.st_ctime_ns
-        ):
-            raise FingerprintError
-
-    try:
-        visit(path, ".")
-    except (OSError, ValueError, RecursionError):
-        raise FingerprintError from None
-    return digest.hexdigest()

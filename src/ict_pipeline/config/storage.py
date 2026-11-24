@@ -8,9 +8,9 @@ from pathlib import Path
 from tempfile import NamedTemporaryFile
 
 from dotenv.parser import parse_stream
-from pydantic import SecretStr
+from pydantic import SecretStr, ValidationError
 
-from .settings import Credentials, Settings, SetupError, merge_settings, validate_settings
+from .settings import CoreSettings, Credentials, Settings, SetupError, merge_settings, read_yaml_mapping, validate_settings
 
 
 @dataclass(frozen=True)
@@ -87,6 +87,46 @@ def load_config(
     )
     credentials.require(settings)
     return settings, credentials
+
+
+def load_core_config(
+    root: Path,
+    *,
+    config_path: Path | None = None,
+    environ: Mapping[str, str],
+    overrides: Mapping[str, str],
+) -> CoreSettings:
+    values: dict[str, object] = {}
+    if config_path is not None:
+        content = _read(root / config_path, "the selected YAML file")
+        if content is None:
+            raise SetupError("The selected YAML file does not exist.")
+        values = read_yaml_mapping(_decode(content, "setup YAML"))
+    resources = values.get("resources", {})
+    if not isinstance(resources, dict):
+        raise SetupError("Invalid core configuration. resources must be a mapping.")
+    resources = dict(resources)
+    for name in ("workspace", "device", "precision"):
+        value = overrides.get(name, environ.get(f"ICT_{name.upper()}"))
+        if value is not None:
+            target = values if name == "workspace" else resources
+            target[name] = value
+    values["resources"] = resources
+    try:
+        return CoreSettings.model_validate(values)
+    except ValidationError as exc:
+        issues = []
+        for error in exc.errors(include_input=False, include_context=False, include_url=False):
+            location = error["loc"]
+            if error["type"] == "extra_forbidden":
+                issues.append("unsupported setting")
+            elif location == ("resources",):
+                issues.append("resources.device and resources.precision are incompatible")
+            elif all(isinstance(part, str) for part in location):
+                issues.append(".".join(location) + " is invalid")
+            else:
+                issues.append("invalid setting")
+        raise SetupError("Invalid core configuration. " + ". ".join(issues) + ".") from None
 
 
 def _read(path: Path, label: str) -> bytes | None:

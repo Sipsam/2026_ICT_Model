@@ -7,8 +7,11 @@ from pathlib import Path
 
 import yaml
 
-from ..pipeline.store import digest_json
+from ..workspace import digest_json
 from .naming import DEFECTS
+
+Box = tuple[float, float, float, float]
+ImageSize = tuple[int, int]  # width, height
 
 
 class DataError(Exception):

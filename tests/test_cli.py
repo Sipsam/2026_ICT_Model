@@ -1,9 +1,11 @@
+import json
 import subprocess
 import sys
 from importlib.metadata import version
 from pathlib import Path
 from textwrap import dedent
 
+import pytest
 from typer.testing import CliRunner
 
 from ict_pipeline.cli import app
@@ -25,6 +27,38 @@ COMMANDS = (
 )
 
 runner = CliRunner()
+
+
+def test_doctor_core_options(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from ict_pipeline import cli
+
+    class Report:
+        def to_dict(self) -> dict[str, object]:
+            return {"schema_version": 1}
+
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(cli, "collect_environment", lambda root: Report())
+    monkeypatch.setenv("ICT_DEVICE", "cpu")
+    monkeypatch.delenv("ICT_WORKSPACE", raising=False)
+    monkeypatch.delenv("ICT_PRECISION", raising=False)
+    (tmp_path / "core.yaml").write_text("resources: {device: cuda, batch_size: 3}\n", encoding="utf-8")
+    result = runner.invoke(app, [
+        "--workspace", "external", "--config", "core.yaml", "doctor", "--json", "--device", "cuda:2",
+    ])
+
+    assert result.exit_code == 0, result.output
+    core = json.loads(result.stdout)["core"]
+    assert core["workspace_configured"]
+    assert core["resources"]["device"] == "cuda:2"
+    assert core["resources"]["batch_size"] == 3
+    assert not (tmp_path / "external").exists()
+
+    result = runner.invoke(app, ["doctor", "--precision", "fp16"])
+    assert result.exit_code == 2
+    assert "incompatible" in result.stderr
+    result = runner.invoke(app, ["--workspace", "external", "setup", "--dry-run"])
+    assert result.exit_code == 2
+    assert "currently apply to doctor" in result.stderr
 
 
 def test_help_lists_all_commands() -> None:

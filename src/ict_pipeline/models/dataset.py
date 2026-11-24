@@ -10,12 +10,12 @@ from pathlib import Path
 import yaml
 
 from ..config.settings import Credentials
+from ..data.model import Box as Box
 from ..data.preprocessing.common import safe_component
 from ..data.preprocessing.policy import NAMES
 from ..pipeline.store import digest_json, fingerprint_path
 from .contracts import DataFormat, Progress, TrainingError
 
-Box = tuple[float, float, float, float]
 SPLITS = ("train", "val")
 
 

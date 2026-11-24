@@ -8,9 +8,10 @@ from typing import Literal, Protocol
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from ..data.model import Box as Box, ImageSize
 from ..data.preprocessing.policy import NAMES
 from ..models.contracts import ModelName
-from ..models.dataset import Box, Sample
+from ..models.dataset import Sample
 
 CLASSES = dict(enumerate(NAMES, 1))
 MAX_DETECTIONS = 100  # COCO bbox AP, per image and category
@@ -40,8 +41,8 @@ class EvaluationConfig(BaseModel):
 
 @dataclass(frozen=True)
 class Preprocessing:
-    original_size: tuple[int, int]  # width, height
-    input_size: tuple[int, int]     # transformed tensor width, height
+    original_size: ImageSize
+    input_size: ImageSize
     resize: Literal["letterbox", "aspect_ratio", "stretch"]
 
 
