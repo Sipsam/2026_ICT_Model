@@ -14,7 +14,7 @@ from pydantic import ValidationError
 from ..workspace import Workspace, digest_json, is_link
 from .grouping import decoded_signature
 from .image_contracts import DatasetPolicy, Groups, ImageRecord, Region, SampleReview, Scope, Source, Status, Targets
-from .model import DataError, ImageSize, xywh_to_xyxy
+from .model import Box, DataError, ImageSize, xywh_to_xyxy
 from .naming import MAIN_SOLDERING_TYPES, PREFIXES, translated
 
 FOLDER = re.compile(r"^(train|validation|test)_(images|annotations)_soldering_(normal|defect)_(.+)$")
@@ -150,17 +150,22 @@ def _read_targets(
         raw_box = ann.get("bbox")
         if raw_box is None:
             continue
-        if not isinstance(raw_box, list) or len(raw_box) != 4 or any(type(v) not in (int, float) for v in raw_box):
-            raise ValueError("invalid_bbox")
-        try:
-            coords = xywh_to_xyxy(tuple(map(float, raw_box)), size)
-        except OverflowError:
-            raise ValueError("invalid_bbox") from None
-        if coords[2] <= coords[0] or coords[3] <= coords[1]:
-            raise ValueError("invalid_bbox")
+        coords = annotation_box(raw_box, size)
         if category not in policy.normal_categories:
             boxes.append(Region(source_category=category, target=policy.defect_categories.get(str(category)), xyxy=coords))
     return tuple(sorted(categories)), tuple(boxes)
+
+
+def annotation_box(raw_box: object, size: ImageSize) -> Box:
+    if not isinstance(raw_box, list) or len(raw_box) != 4 or any(type(v) not in (int, float) for v in raw_box):
+        raise ValueError("invalid_bbox")
+    try:
+        coords = xywh_to_xyxy(tuple(map(float, raw_box)), size)
+    except OverflowError:
+        raise ValueError("invalid_bbox") from None
+    if coords[2] <= coords[0] or coords[3] <= coords[1]:
+        raise ValueError("invalid_bbox")
+    return coords
 
 
 def _read_category_table(categories: object) -> set[int]:

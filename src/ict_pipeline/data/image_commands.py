@@ -14,12 +14,14 @@ from ..workspace import Workspace
 from .image_contracts import DatasetPolicy
 from .image_dataset import audit_images, prepare_images
 from .model import DataError
+from .object_dataset import prepare_objects
 
-IMAGE_COMMANDS = {"audit", "prepare"}
+IMAGE_COMMANDS = {"audit", "prepare", "prepare-objects"}
 PolicyPath = Annotated[Path, typer.Option(help="JSON source, label review and split policy.")]
 
 
-def _run(ctx: typer.Context, path: Path, *, prepare: bool, dry_run: bool = False) -> None:
+def _run(ctx: typer.Context, path: Path, *, prepare: bool = False, dry_run: bool = False,
+         object_draft: tuple[str, float] | None = None) -> None:
     workspace_option, config = ctx.find_root().obj
     root = Path.cwd()
     try:
@@ -35,11 +37,14 @@ def _run(ctx: typer.Context, path: Path, *, prepare: bool, dry_run: bool = False
         typer.echo(f"Invalid image dataset configuration. {message}", err=True)
         raise typer.Exit(code=2) from None
     try:
-        audit = audit_images(workspace, policy)
-        if audit.report["publication_blockers"]:
-            typer.echo(json.dumps(audit.report, indent=2, allow_nan=False))
-            raise DataError("Resolve the publication blockers in the audit result.")
-        payload = prepare_images(workspace, audit, dry_run=dry_run) if prepare else audit.report
+        if object_draft is not None:
+            payload = prepare_objects(workspace, policy, *object_draft)
+        else:
+            audit = audit_images(workspace, policy)
+            if audit.report["publication_blockers"]:
+                typer.echo(json.dumps(audit.report, indent=2, allow_nan=False))
+                raise DataError("Resolve the publication blockers in the audit result.")
+            payload = prepare_images(workspace, audit, dry_run=dry_run) if prepare else audit.report
         typer.echo(json.dumps(payload, indent=2, allow_nan=False))
     except DataError as exc:
         typer.echo(f"Image dataset operation failed. {exc}", err=True)
@@ -67,3 +72,12 @@ def image_audit(ctx: typer.Context, policy: PolicyPath) -> None:
 def image_prepare(ctx: typer.Context, policy: PolicyPath, dry_run: bool = False) -> None:
     """Validate and publish an immutable V2 image dataset revision."""
     _run(ctx, policy, prepare=True, dry_run=dry_run)
+
+
+def object_prepare(
+    ctx: typer.Context, policy: PolicyPath,
+    out: Annotated[str, typer.Option(help="Fresh Workspace-relative directory under data/interim/.")],
+    validation_fraction: Annotated[float, typer.Option(help="Requested research validation fraction.")] = 0.2,
+) -> None:
+    """Prepare component crops and an experimental group-isolated split."""
+    _run(ctx, policy, object_draft=(out, validation_fraction))

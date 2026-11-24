@@ -13,6 +13,7 @@ from ict_pipeline.data.aihub_images import _decode
 from ict_pipeline.data.image_contracts import DatasetPolicy
 from ict_pipeline.data.image_dataset import audit_images, prepare_images, read_image_revision
 from ict_pipeline.data.model import DataError
+from ict_pipeline.data.object_dataset import ObjectSample
 from ict_pipeline.data.preprocessing.common import raw_file_sha256
 from ict_pipeline.workspace import Workspace, digest_json, fingerprint_path
 
@@ -72,6 +73,45 @@ def review(config, item, **decision):
 
 def audit(workspace, config):
     return audit_images(workspace, DatasetPolicy.model_validate_json(json.dumps(config)))
+
+
+def test_component_crop_draft_cli_keeps_mixed_objects_and_near_images_together(tmp_path):
+    mixed = sample(tmp_path, "SD_NOR_CC_A_20251125-120000_00001", (20, 20, 20), (7, 23, 17, 1), state="normal")
+    near = sample(tmp_path, "near", (21, 21, 21), (23,))
+    separate = sample(tmp_path, "separate", (125, 100, 130), (24, 8, 24))
+    doc = json.loads(separate[2].read_bytes())
+    doc["annotations"][2]["bbox"] = [500, 0, 10, 10]
+    separate[2].write_text(json.dumps(doc), encoding="utf-8")
+    config = policy()
+    config["near_mae"] = 2
+    path = tmp_path / "policy.json"
+    path.write_text(json.dumps(config), encoding="utf-8")
+    raw = tmp_path / "data" / "raw"
+    before = fingerprint_path(raw)
+    result = CliRunner().invoke(app, ["--workspace", str(tmp_path), "data", "prepare-objects",
+                                       "--policy", str(path), "--out", "data/interim/draft"])
+    assert result.exit_code == 0, result.output
+    draft = tmp_path / "data" / "interim" / "draft"
+    summary = json.loads(result.stdout)
+    assert summary["disposition"] == {"target": 5, "ignored": 2, "review": 1}
+    assert summary["review_reasons"] == {"invalid_bbox": 1}
+    records = [ObjectSample.model_validate_json(line) for line in (draft / "objects.jsonl").read_bytes().splitlines()]
+    local = [r for r in records if r.image_id == mixed[0]]
+    assert len(local) == 4
+    assert {r.binary_target for r in local} == {None, 0, 1}
+    assert {r.object_state for r in local if r.disposition == "ignored"} == {"normal", "defect"}
+    assert {r.filename_date for r in local} == {"20251125"}
+    assert len({(r.group_id, r.draft_split) for r in records if r.image_id in {mixed[0], near[0]}}) == 1
+    assert len({r.draft_split for r in records}) == 2
+    for record in records:
+        if record.disposition == "review":
+            assert record.crop is None and record.binary_target is None
+        else:
+            with Image.open(draft / record.crop) as crop:
+                assert crop.mode == "RGB" and crop.size == (8, 6)
+            assert raw_file_sha256(draft / record.crop) == record.crop_sha256
+    assert fingerprint_path(raw) == before
+    assert not (tmp_path / "data" / "prepared").exists()
 
 
 @pytest.mark.parametrize("format", ["JPEG", "PNG"])
