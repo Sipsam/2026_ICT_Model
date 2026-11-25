@@ -19,7 +19,7 @@ from ...pipeline.store import RunStore, timestamp
 from ...workspace import Workspace, digest_json, fingerprint_path, new_run_id
 from ..checkpoint import tensor_bytes
 from ..contracts import Progress, TrainingError
-from ..registry import ClassificationModel, failure_message, resolve_torch_device
+from ..registry import ClassificationModel, failure_message, prepared_resume_contract, resolve_torch_device
 from .adapter import resolve_initialization
 from .checkpoint import backend_for, copy_verified, load_verified, model_record, publish, read_run
 from .config import ClassificationConfig, Stage
@@ -216,6 +216,14 @@ def _fit(request: Request, store: RunStore, metadata: dict, progress: Progress, 
         "initialization": initialization, "runtime": runtime, "code": _code_record(),
         "resources": resources.model_dump(exclude={"time_budget_seconds", "memory_budget_mib"}),
     }
+    if saved is not None:
+        matched = prepared_resume_contract(contract, saved["contract"], "models/roi/training.py", (
+            "a4ccc92f395440c1e2e6fa040b07219a1a509741024b3ae50bcb3fae1913e761",
+            "293c3e2a3103c557d0c1aa9bfd3176c9d31b871b49756613b7bb45dc3a06783e",
+        ))
+        if matched is not contract:
+            metadata["resume_execution_code"] = contract["code"]
+            contract = matched
     metadata.update(
         contract=contract, contract_fingerprint=digest_json(contract),
         parameters=parameters, requested_resources=resources.model_dump(),

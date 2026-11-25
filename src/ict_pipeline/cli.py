@@ -31,7 +31,7 @@ from .evaluation.domain_commands import domain_app
 from .inspection.commands import inspect_command
 from .models.contracts import ModelName, Progress, TrainingError
 from .models.optimization.commands import training_data_app
-from .models.registry import ClassificationModel, DetectionModel
+from .models.registry import AnomalyModel, ClassificationModel, DetectionModel
 from .models.roi.config import Stage
 from .multimodal.commands import multimodal_app
 from .pipeline import PipelineError, StageRunner
@@ -512,7 +512,7 @@ def resume(
 @app.command(help="Train on an Architecture D PreparedDataset or legacy generated detection data.")
 def train(
     ctx: typer.Context,
-    model: Annotated[str | None, typer.Option(help="Select one model: " + ", ".join([*ModelName, *ClassificationModel, *DetectionModel]))] = None,
+    model: Annotated[str | None, typer.Option(help="Select one model: " + ", ".join([*ModelName, *ClassificationModel, *DetectionModel, *AnomalyModel]))] = None,
     all_models: Annotated[bool, typer.Option("--all", help="Train all legacy detectors sequentially.")] = False,
     dataset: Annotated[Path, typer.Option(help="Prepared object draft or legacy generated detection directory.")] = Path(
         "data/processed/detection"
@@ -549,12 +549,12 @@ def train(
             timings[stage] = (started, now)
 
     try:
-        if model in {*ClassificationModel, *DetectionModel}:
+        prepared_models = {name: name for family in (ClassificationModel, DetectionModel, AnomalyModel) for name in family}
+        if model in prepared_models:
             if config_dir is not None or group_verification is not None:
                 raise TrainingError("For PreparedDataset training use --profile and a PreparedDataset identity.")
-            name = DetectionModel(model) if model in set(DetectionModel) else ClassificationModel(model)
             _train_prepared(
-                ctx, name, dataset, runs_dir, profile, expected_id, stage or "smoke",
+                ctx, prepared_models[model], dataset, runs_dir, profile, expected_id, stage or "smoke",
                 resume_from, stop_after_epoch, approve_train, dry_run, progress,
             )
             return
@@ -588,14 +588,15 @@ def train(
 
 
 def _train_prepared(
-    ctx: typer.Context, model: ClassificationModel | DetectionModel, dataset: Path, runs_dir: Path, profile: Path | None,
+    ctx: typer.Context, model: ClassificationModel | DetectionModel | AnomalyModel, dataset: Path, runs_dir: Path, profile: Path | None,
     expected_id: str | None, stage: Stage, resume_from: Path | None, stop_after_epoch: int | None,
     approve_train: bool, dry_run: bool, progress: Progress,
 ) -> None:
     from .data.preprocessing.common import require_separate_output
     from .models.registry import REGISTRY
     detection = isinstance(model, DetectionModel)
-    kind = "Detection" if detection else "Classification"
+    anomaly = isinstance(model, AnomalyModel)
+    kind = "Anomaly" if anomaly else "Detection" if detection else "Classification"
     if profile is None or expected_id is None or len(expected_id) != 64 or any(c not in "0123456789abcdef" for c in expected_id):
         raise TrainingError(f"{kind} requires --profile and a 64-character --expected-id from ict data inspect-views.")
     if (stage == "resume") != (resume_from is not None):
@@ -624,7 +625,15 @@ def _train_prepared(
     require_separate_output(inputs, runs)
     require_separate_output(workspace.path("data/interim"), runs)
     source = workspace.path(relative(resume_from)) if resume_from is not None else None
-    if detection:
+    if anomaly:
+        from .models.anomaly.config import read_profile
+
+        config = read_profile(profile).resolved(model)
+        if not REGISTRY[model].supports_resume and (stage == "resume" or stop_after_epoch is not None):
+            raise TrainingError("PatchCore has one complete fit and no epoch stop or partial fit recovery.")
+        if stage != "resume":
+            config.limits(stage)
+    elif detection:
         from .models.detection.config import read_profile
 
         config = read_profile(profile).resolved(model)
@@ -640,7 +649,7 @@ def _train_prepared(
         for value in config.checkpoint.model_dump().values():
             if isinstance(value, str):
                 credentials.protect_path(value, f"{kind} checkpoint profile")
-    if stop_after_epoch is not None and stop_after_epoch > config.epochs:
+    if stop_after_epoch is not None and (config.epochs is None or stop_after_epoch > config.epochs):
         raise TrainingError("--stop-after-epoch must be within the planned training horizon.")
     typer.echo(credentials.redact_text(json.dumps({
         "model": model, "backend_id": REGISTRY[model].architecture.format(scale=getattr(config, "scale", "")), "stage": stage,
@@ -652,7 +661,9 @@ def _train_prepared(
     if not approve_train:
         raise TrainingError("Training requires explicit approval. Review the scope above, then pass --approve-train.")
 
-    if detection:
+    if anomaly:
+        from .models.anomaly.training import Request, execute
+    elif detection:
         from .models.detection.training import Request, execute
     else:
         from .models.roi.training import Request, execute
@@ -703,6 +714,45 @@ def detect(
         raise typer.Exit(code=1) from None
     except (ImportError, OSError, ValueError, RuntimeError):
         typer.echo("Detection failed. Check the local image, checkpoint, and backend dependencies.", err=True)
+        raise typer.Exit(code=1) from None
+
+
+@app.command(help="Predict a raw anomaly score and heatmap for one RGB object crop.")
+def anomaly(
+    ctx: typer.Context,
+    image: Annotated[Path, typer.Argument(help="RGB object crop.")],
+    run: Annotated[Path, typer.Option(help="Published local anomaly run.")],
+    roi_id: Annotated[str, typer.Option(help="Identifier to return with the prediction.")],
+    expected_sha256: Annotated[str | None, typer.Option(help="Optional independent artifact SHA-256 pin.")] = None,
+) -> None:
+    try:
+        from PIL import Image
+
+        from .models.anomaly.prediction import load_predictor
+
+        root = Path.cwd()
+        workspace_option, config_path = ctx.obj
+        overrides = {"workspace": workspace_option} if workspace_option is not None else {}
+        core = load_core_config(root, config_path=config_path, environ=os.environ, overrides=overrides)
+        workspace = Workspace(root / core.workspace if core.workspace else root)
+        credentials = SetupFiles.read(root, None).credentials(os.environ)
+        source, model_run = [path if path.is_absolute() else workspace.path(path.as_posix()) for path in (image, run)]
+        for value in (str(source), str(model_run), roi_id):
+            credentials.protect_path(value, "Anomaly input")
+        with redirect_stdout(sys.stderr):
+            predictor = load_predictor(model_run, expected_sha256=expected_sha256, device=core.resources.device)
+            with Image.open(source) as pixels:
+                prediction = predictor.predict(pixels, roi_id)
+        typer.echo(json.dumps({
+            "roi_id": prediction.roi_id, "model_id": prediction.model_id, "raw_score": prediction.raw_score,
+            "raw_map": prediction.raw_map.tolist(), "map_size": prediction.map_size,
+            "transform": {**asdict(prediction.transform), "scale_xy": prediction.transform.scale_xy},
+        }, allow_nan=False))
+    except (TrainingError, PipelineError, SetupError) as exc:
+        typer.echo(f"Anomaly prediction failed. {exc}", err=True)
+        raise typer.Exit(code=1) from None
+    except (ImportError, OSError, ValueError, RuntimeError):
+        typer.echo("Anomaly prediction failed. Check the RGB crop, checkpoint, and backend dependencies.", err=True)
         raise typer.Exit(code=1) from None
 
 

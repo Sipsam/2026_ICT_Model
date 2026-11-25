@@ -1,5 +1,6 @@
 # ICT Pipeline 문서
 
+- [V2 ROI 이상 탐지 학습·체크포인트·추론](models.md#v2-anomaly-detection-training)
 - [V2 Object Detection 학습·체크포인트·추론](models.md#v2-object-detection-training)
 
 - V2 Architecture D · [Prepared Dataset](data-access.md#architecture-d-prepared-dataset) · [Model candidates](models.md#architecture-d-candidates)

@@ -19,7 +19,7 @@ from ...pipeline.store import RunStore, timestamp
 from ...workspace import Workspace, digest_json, fingerprint_path, new_run_id
 from ..checkpoint import copy_verified, load_verified, publish, tensor_bytes
 from ..contracts import Progress, TrainingError
-from ..registry import DetectionModel, failure_message, resolve_torch_device
+from ..registry import DetectionModel, failure_message, prepared_resume_contract, resolve_torch_device
 from .config import DetectionConfig, backend_for
 from .data import DATA_CONTRACT, Cohort, export_coco, select_cohort
 from .prediction import Predictor, read_run, validate
@@ -159,6 +159,14 @@ def _fit(request: Request, store: RunStore, metadata: dict, progress: Progress, 
         "resources": resources.model_dump(exclude={"time_budget_seconds", "memory_budget_mib"}),
         "code": {path.relative_to(root).as_posix(): fingerprint_path(path) for path in code},
     }
+    if saved is not None:
+        matched = prepared_resume_contract(contract, saved["contract"], "models/detection/training.py", (
+            "276dfdb3da998c80edb3b7788c6a81fecb4608946beec867725ba980dae9a3d3",
+            "9d28dfdff27df1c59fadd6e4398d5cfc0412117d65a69f4cf6d6057a1b9b7451",
+        ))
+        if matched is not contract:
+            metadata["resume_execution_code"] = contract["code"]
+            contract = matched
     metadata.update(model=model_record, contract=contract, contract_fingerprint=digest_json(contract),
                     requested_resources=resources.model_dump(), selection={"metric": cfg.select_by, "ties": "earliest"},
                     eligibility={

@@ -2,7 +2,7 @@
 
 ## Architecture D candidates
 
-The V2 baseline combines region detection, ROI classification, and ROI anomaly detection. The shared registry serves the three Architecture D detectors and three ROI classifiers, plus the historical YOLO11, Faster R-CNN MobileNetV3-FPN and RT-DETR R18 paths. Anomaly models remain Step 3.3 candidates. [Prepared Dataset and views](data-access.md#architecture-d-prepared-dataset), [Object Detection training](#v2-object-detection-training), [ROI classification training](#v2-roi-classification-training)
+The V2 baseline combines region detection, ROI classification, and ROI anomaly detection. The shared registry serves three adapters for each Architecture D model family, plus the historical YOLO11, Faster R-CNN MobileNetV3-FPN and RT-DETR R18 paths. [Prepared Dataset and views](data-access.md#architecture-d-prepared-dataset), [Object Detection training](#v2-object-detection-training), [ROI classification training](#v2-roi-classification-training), [Anomaly Detection training](#v2-anomaly-detection-training)
 
 ### Candidate IDs, weights and terms
 
@@ -17,7 +17,7 @@ Review date: 2026-11-25. The eligibility columns describe upstream terms for the
 | Classification · ConvNeXt V2-Tiny | timm `convnextv2_tiny.fcmae_ft_in1k`, Tiny, FCMAE and ImageNet-1K fine-tuned weights | timm code Apache-2.0, Meta upstream code MIT. Selected weights CC BY-NC 4.0. [timm code](https://github.com/huggingface/pytorch-image-models) · [Meta repository](https://github.com/facebookresearch/ConvNeXt-V2) · [Weight card](https://huggingface.co/timm/convnextv2_tiny.fcmae_ft_in1k) | Conditional on noncommercial purpose and attribution | Blocked for commercial use of these weights absent separate rights |
 | Classification · EfficientNetV2-S | TorchVision `torchvision.models.efficientnet_v2_s`, S, `EfficientNet_V2_S_Weights.IMAGENET1K_V1` | BSD-3-Clause code. Separate checkpoint and training-data terms may apply. [Model and transforms](https://docs.pytorch.org/vision/stable/models/generated/torchvision.models.efficientnet_v2_s.html) · [Weights terms note](https://github.com/pytorch/vision/blob/main/docs/source/models.rst) | Conditional for the named weights | Unverified for the weights and their redistribution |
 | Anomaly · PatchCore | `anomalib.models.Patchcore`, Wide ResNet-50-2 with `layer2`, `layer3`. Explicit encoder weight candidate `wide_resnet50_2.tv2_in1k`. ICT fits a PCB memory bank. | Anomalib and timm code Apache-2.0. The timm encoder card declares BSD-3-Clause and traces to TorchVision. Verify upstream asset terms for the intended redistribution. [Pinned PatchCore reference](https://anomalib.readthedocs.io/en/lib-v2.7.1/markdown/guides/reference/models/image/patchcore.html) · [Encoder card](https://huggingface.co/timm/wide_resnet50_2.tv2_in1k) | Research eligible under the encoder card terms | Conditional on exact encoder and downstream asset review |
-| Anomaly · EfficientAD | `anomalib.models.EfficientAd`, `model_size="s"` / `"m"`, release archive `efficientad_pretrained_weights.zip` with `pretrained_teacher_small.pth` / `pretrained_teacher_medium.pth` | Anomalib code Apache-2.0. Maintainers are clarifying a separate grant for teacher checkpoints. Auxiliary Imagenette data also requires its own terms review. [Pinned API](https://anomalib.readthedocs.io/en/lib-v2.7.1/markdown/guides/reference/models/image/efficient_ad.html) · [Teacher release](https://github.com/open-edge-platform/anomalib/releases/tag/efficientad_pretrained_weights) · [License clarification](https://github.com/open-edge-platform/anomalib/issues/3710) | Unverified for published teacher and auxiliary data | Unverified for published teacher and auxiliary data |
+| Anomaly · EfficientAD | `anomalib.models.EfficientAd`, `model_size="small"` / `"medium"` in 2.6.2. The pinned API expects `pretrained_teacher_small.pth` / `pretrained_teacher_medium.pth`. | Anomalib code Apache-2.0. The published teacher grant and the auxiliary image terms require separate review. [Pinned API](https://anomalib.readthedocs.io/en/lib-v2.6.2/markdown/guides/reference/models/image/efficient_ad.html) · [Teacher release](https://github.com/open-edge-platform/anomalib/releases/tag/efficientad_pretrained_weights) · [License clarification](https://github.com/open-edge-platform/anomalib/issues/3710) | Unverified for published teacher and auxiliary data | Unverified for published teacher and auxiliary data |
 | Anomaly · Dinomaly | `anomalib.models.Dinomaly`, default `encoder_name="vit_base_patch14_reg4_dinov2"`, encoder weight `vit_base_patch14_reg4_dinov2.lvd142m`. DINOv2 small and large variants are also supported with their corresponding feature layers. | Anomalib and timm code Apache-2.0. Selected DINOv2 register encoder card declares Apache-2.0. [Pinned Dinomaly reference](https://anomalib.readthedocs.io/en/lib-v2.7.1/markdown/guides/reference/models/image/dinomaly.html) · [Encoder card](https://huggingface.co/timm/vit_base_patch14_reg4_dinov2.lvd142m) | Research eligible | Deployment eligible under the selected encoder's published terms |
 
 ### Stable versions and runtime compatibility
@@ -254,3 +254,65 @@ evidence through their existing evaluation interfaces. The final FPN
 Image-only and Sensor Concat training, checkpoint selection and same-source
 holdout results are documented in the research report. Calibration remains
 outside that evaluation. [Architecture and model interfaces](multimodal-architecture.md) · [Final research report](final-report.md)
+
+## V2 Anomaly Detection training
+
+Install the `train-anomaly` extra in the existing V2 environment with the existing Torch CPU or CUDA build. Anomalib 2.6.2 supports the PyTorch 2.9.1 and TorchVision 0.24.1 pairing. Anomalib 2.7.1 raises the documented CPU requirement to PyTorch 2.10 and TorchVision 0.25. The three adapters were exercised on Windows with Python 3.11.9, Torch 2.9.1+cpu, TorchVision 0.24.1+cpu, timm 1.0.26, Lightning 2.6.6, and scikit-learn 1.9.1. ICT uses the base Anomalib dependencies and the APIs in the pinned release. [Anomalib 2.6.2 package](https://pypi.org/project/anomalib/2.6.2/) · [Anomalib 2.7.1 package](https://pypi.org/project/anomalib/2.7.1/)
+
+```powershell
+.venv/Scripts/python -m pip install -e ".[train-anomaly]"
+ict --workspace <workspace> data inspect-views --draft <draft-relative-to-workspace>
+ict --workspace <workspace> --config <core.yaml> train --model patchcore --dataset <draft> --expected-id <id> --profile <profile.yaml> --runs-dir runs/anomaly --stage smoke --approve-train
+ict --workspace <workspace> --config <core.yaml> anomaly <rgb-crop.png> --run <published-run> --roi-id <roi-id> --expected-sha256 <artifact-sha256>
+```
+
+Use a synthetic PreparedDataset for a functional smoke. For example, a PatchCore profile with a small spatial grid and coreset is:
+
+```yaml
+normal_cohort: supplier_normal_research_training
+image_size: 64
+feature_layers: [layer2, layer3]
+coreset_ratio: 0.25
+neighbors: 3
+seed: 42
+```
+
+The shared core profile defines `resources.device`, `precision`, `batch_size`, `workers`, `gradient_accumulation`, and optional memory and time budgets. PatchCore requires FP32 and accumulation 1. EfficientAD requires batch size 1. Training resolves the device using existing ICT resource checks. Gradient training uses the official optimizer and scheduler classes, steps the scheduler after each optimizer step and saves the effective settings. Windows CPU uses FP32. Explicit CUDA and CUDA mixed precision have no Step 3.3 execution evidence.
+
+| Registry ID | Official backend | Default input | Fit or training | Published model state |
+| --- | --- | --- | --- | --- |
+| `patchcore` | `anomalib.models.Patchcore` | 224 × 224 RGB, ImageNet normalization | Wide ResNet-50-2 `layer2` and `layer3`, normal embeddings, k-center coreset, nearest neighbors. Coreset ratio defaults to 0.1 and neighbors to 9. | Feature encoder and fitted memory bank. The run records embedding dimension, candidate rows, bank size and bytes. Completed fit reloads for prediction. Interrupted partial fits restart from Train. |
+| `efficientad` | `anomalib.models.EfficientAd` | 256 × 256 RGB in [0,1], internal normalization | Small or medium PDN teacher, student and autoencoder. Teacher channel statistics come from Train. The three official losses include the independent auxiliary-image penalty. Adam and StepLR are configured by the backend. | Teacher, student, autoencoder, Train channel statistics and epoch training state. Maps are emitted with the backend quantile normalization disabled. |
+| `dinomaly` | `anomalib.models.Dinomaly` | 252 × 252 RGB, ImageNet normalization, side divisible by patch size 14 | Registered DINOv2 ViT-B/14 or ViT-S/14, blocks 2–9, official bottleneck and 8-layer decoder, reconstruction loss with step-dependent hard mining, StableAdamW and warm cosine schedule. | Frozen DINOv2 encoder, bottleneck and decoder, plus epoch training state. The verified encoder is staged in a private timm `local-dir` bundle during construction. |
+
+ROI preprocessing uses a direct bilinear resize, with padding `[0, 0, 0, 0]`, and retains the original and model dimensions. The resize can change aspect ratio and preserves the entire crop. Prediction returns a raw score and a raw map with its own dimensions, which can differ from the input grid. PatchCore uses the official nearest-neighbor score and map. EfficientAD takes a maximum over its combined student–teacher and autoencoder map. Dinomaly scores the top 1% of its smoothed reconstruction-error map and returns the backend's separate unsmoothed map. Python callers use `ict_pipeline.models.anomaly.prediction.load_predictor`, then `predict(rgb_image, roi_id)` and `map_in_original_roi()`. The affine metadata maps ROI pixel-edge coordinates to the input grid and back. Map values are model-specific scores. Anomaly maps have no pixel-level defect mask contract. Research Validation reports pooled, known-vs-normal and other-vs-normal AUROC and AUPR (average precision), counts, and raw score quantiles per cohort. A comparison missing either class is recorded as undefined. Calibration and operating policy are Step 4 work.
+
+Smoke defaults to four Train samples and four samples per Validation cohort. Set `train_limit` explicitly for Pilot and omit both limits for Full. Only Smoke accepts random PatchCore and Dinomaly encoders. EfficientAD requires both a local teacher checkpoint and a local auxiliary ImageFolder in all stages. No backend asset is fetched at runtime. Local assets can be named relative to the YAML profile. A weight SHA-256 is the digest of the checkpoint file. The auxiliary SHA-256 is the directory fingerprint returned by the existing `ict_pipeline.workspace.fingerprint_path(Path(...))` API for the exact ImageFolder root. Supply the digest of the already staged assets and the applicable provenance and license. The auxiliary loader consumes the existing directory structure and ignores ImageFolder class IDs.
+
+```yaml
+normal_cohort: supplier_normal_research_training
+scale: small
+epochs: 2
+checkpoint:
+  source: <local-teacher.pth>
+  origin: <source-identifier>
+  revision: <pinned-release>
+  sha256: <file-sha256>
+  license: <reviewed-license>
+  architecture: pretrained_teacher_small
+  library_version: '2.6.2'
+  format: state_dict
+auxiliary:
+  source: <local-imagenette-imagefolder>
+  sha256: <directory-fingerprint>
+  provenance: <reviewed-corpus-and-revision>
+  license: <reviewed-data-terms>
+```
+
+For a local PatchCore or Dinomaly initialization, use the exact timm name as `checkpoint.architecture`, `library_version: '1.0.26'`, and `format: safetensors` for the published timm safetensors. PatchCore expects the whole timm backbone state. Dinomaly uses the register-token DINOv2 encoder. Anomalib's code license is Apache-2.0. The PatchCore encoder card lists BSD-3-Clause, with redistribution conditional on review of the exact encoder and upstream assets. The Dinomaly implementation here comes from Anomalib and the selected DINOv2 register weight cards separately list Apache-2.0. The published EfficientAD teacher and auxiliary data terms remain unverified for deployment. PCB model deployment also depends on the applicable PCB data terms and downstream review. [Anomalib license](https://github.com/open-edge-platform/anomalib/blob/v2.6.2/LICENSE) · [PatchCore encoder card](https://huggingface.co/timm/wide_resnet50_2.tv2_in1k) · [DINOv2 encoder card](https://huggingface.co/timm/vit_base_patch14_reg4_dinov2.lvd142m) · [Teacher license discussion](https://github.com/open-edge-platform/anomalib/issues/3710) · [Imagenette source](https://github.com/fastai/imagenette)
+
+Pretrained evaluation requires approval to acquire the exact local assets. PatchCore's `model.safetensors` is 275,835,296 bytes. The same filename for Dinomaly Base and Small is 346,344,168 and 88,245,200 bytes, respectively. EfficientAD requires the `efficientad_pretrained_weights.zip` archive (39,960,466 bytes) and an approved auxiliary corpus. The upstream example uses `imagenette2.tgz` (1,557,161,267 bytes). Pin the extracted teacher file and the auxiliary ImageFolder separately. [PatchCore files](https://huggingface.co/timm/wide_resnet50_2.tv2_in1k/tree/main) · [DINOv2 Base files](https://huggingface.co/timm/vit_base_patch14_reg4_dinov2.lvd142m/tree/main) · [DINOv2 Small files](https://huggingface.co/timm/vit_small_patch14_reg4_dinov2.lvd142m/tree/main) · [Teacher archive](https://github.com/open-edge-platform/anomalib/releases/tag/efficientad_pretrained_weights) · [Auxiliary download definition](https://github.com/open-edge-platform/anomalib/blob/v2.6.2/src/anomalib/models/image/efficient_ad/lightning_model.py)
+
+The shared RunStore publishes `run.json` and the `last` tensor-only artifact atomically and records SHA-256, dataset and cohort identities, resolved configuration, raw metrics, and research eligibility. EfficientAD and Dinomaly store model, optimizer, scheduler, scaler and optimizer step. The Train sampler and auxiliary iteration restart from an epoch-derived seed. To interrupt at a planned boundary, pass `--stop-after-epoch N`. Then use the same profile, planned horizon, dataset and runtime with `--stage resume --resume-from <prior-run>`. Resume creates a new run and verifies the previous artifact SHA-256 and immutable contract. Incomplete batches are repeated from the latest published epoch. PatchCore has no gradient Resume. At 224 pixels, the 19,019 normal crops would yield about 92 GB of FP32 embeddings before coreset temporaries and nearest-neighbor buffers. Use a bounded Pilot to measure this cost before considering a Full fit.
+
+The Windows CPU tests used official model code with a randomly initialized PatchCore encoder, a synthetic EfficientAD teacher tensor fixture and synthetic auxiliary images, and a randomly initialized DINOv2 Small encoder for Dinomaly. They check fit or optimizer training, raw outputs, checkpoint reload and both gradient epoch resumes. The real PreparedDataset was opened read-only for cohort and sampled input checks. Those checks establish data and execution contracts. Actual PCB performance, published teacher or encoder training states, Verified Normal fit, CUDA, production thresholds and predicted-ROI heatmap composition remain unverified.

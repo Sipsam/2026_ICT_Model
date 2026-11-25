@@ -2,7 +2,7 @@
 
 ## V2 Architecture D
 
-V2는 RGB 이미지로 PCB를 검사한다. 탐지 모델이 원본 이미지에서 검사 영역을 찾고, 분류 모델은 ROI의 정상 여부와 대표 불량 5종을 판정한다. 이상 탐지 모델은 ROI의 이상 점수와 히트맵을 제공할 예정이다. 세 모델 계열은 하나의 객체 데이터 초안을 공유한다.
+V2는 RGB 이미지로 PCB를 검사한다. 탐지 모델이 원본 이미지에서 검사 영역을 찾고, 분류 모델은 ROI의 정상 여부와 대표 불량 5종을 판정한다. 이상 탐지 모델은 ROI의 원시 이상 점수와 히트맵을 제공한다. 세 모델 계열은 하나의 객체 데이터 초안을 공유한다.
 
 ```text
 ict --workspace <workspace> data inspect-views --draft data/interim/aihub-71900-v1.1-full-object-draft
@@ -10,7 +10,9 @@ ict --workspace <workspace> data inspect-views --draft data/interim/aihub-71900-
 
 V2 ROI 분류 학습은 `ict train`에서 DINOv3 ViT-S/16, ConvNeXt V2-Tiny, EfficientNetV2-S를 지원한다. 기존 PreparedDataset의 연구용 Train과 Validation을 사용하며, 체크포인트에서 단일 RGB ROI의 logits와 Softmax 점수를 얻을 수 있다. [설치, 학습 및 재개](docs/models.md#v2-roi-classification-training)
 
-데이터 CLI는 기존 데이터의 참조와 분할을 검증하고 계열별 적격 통계를 출력한다. V2 탐지·이상 탐지 어댑터와 예측 ROI 통합, 보정, 퓨전 및 REST 연동은 후속 단계에서 구현한다. [공통 데이터와 View](docs/data-access.md#architecture-d-prepared-dataset) · [모델 후보 9종](docs/models.md#architecture-d-candidates)
+V2 ROI 이상 탐지는 `ict train`의 `patchcore`, `efficientad`, `dinomaly`로 실행한다. 게시된 아티팩트에서 단일 RGB ROI의 점수와 맵을 얻으려면 `ict anomaly`를 사용한다. [입력, 실행 및 로컬 가중치 계약](docs/models.md#v2-anomaly-detection-training)
+
+데이터 CLI는 기존 데이터의 참조와 분할을 검증하고 계열별 적격 통계를 출력한다. 보정과 운영 임계값은 Step 4, 예측 ROI와 원본 이미지 히트맵 통합은 Step 5 범위다. [공통 데이터와 View](docs/data-access.md#architecture-d-prepared-dataset) · [모델 9종](docs/models.md#architecture-d-candidates)
 
 ## 기존 연구와 실행 기능
 

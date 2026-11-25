@@ -15,7 +15,7 @@ from ict_pipeline.data.model import DataError
 from ict_pipeline.data.object_dataset import prepare_objects
 from ict_pipeline.data.prepared_dataset import CLASSIFICATION_CLASSES, PreparedDataset
 from ict_pipeline.models.contracts import ModelName, TrainingError
-from ict_pipeline.models.registry import REGISTRY, ClassificationModel, DetectionModel
+from ict_pipeline.models.registry import REGISTRY, AnomalyModel, ClassificationModel, DetectionModel
 from ict_pipeline.workspace import Workspace, fingerprint_path
 
 from test_image_dataset import policy, sample
@@ -68,11 +68,12 @@ def prepared(tmp_path):
     return PreparedDataset(workspace, DRAFT)
 
 
-def run_cli(prepared, model, profile, *, stage="smoke", runs="runs/roi", extra=(), accumulation=2, workers=0):
+def run_cli(prepared, model, profile, *, stage="smoke", runs="runs/roi", extra=(), accumulation=2, workers=0,
+            batch_size=3):
     folder = prepared.workspace.root
     core = folder / "core.yaml"
     core.write_text(
-        f"resources:\n  device: cpu\n  batch_size: 3\n  gradient_accumulation: {accumulation}\n  workers: {workers}\n",
+        f"resources:\n  device: cpu\n  batch_size: {batch_size}\n  gradient_accumulation: {accumulation}\n  workers: {workers}\n",
         encoding="utf-8",
     )
     config = folder / "profile.yaml"
@@ -324,8 +325,9 @@ def test_input_contract_and_failure_status(prepared, cpu):
 def test_registry_and_missing_class_metrics():
     from ict_pipeline.models.roi.metrics import summarize
 
-    assert set(REGISTRY) == {*ModelName, *ClassificationModel, *DetectionModel}
+    assert set(REGISTRY) == {*ModelName, *ClassificationModel, *DetectionModel, *AnomalyModel}
     assert [REGISTRY[name].data_format for name in ModelName] == ["yolo", "coco", "coco"]
+    assert {REGISTRY[name].data_format for name in AnomalyModel} == {"anomaly_view"}
     confusion = [[0] * 6 for _ in range(6)]
     confusion[0][:2] = [3, 1]
     metrics = summarize(confusion, 0.4)

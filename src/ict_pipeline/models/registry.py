@@ -7,7 +7,7 @@ from importlib.metadata import PackageNotFoundError, version
 from types import ModuleType
 from typing import TYPE_CHECKING, Generic, Literal, TypeVar
 
-from .contracts import DataFormat, ModelAdapter, ModelName, TrainConfig, TrainingError
+from .contracts import DataFormat, ModelName, TrainConfig, TrainingError
 
 if TYPE_CHECKING:
     from .roi.adapter import ClassificationAdapter
@@ -25,6 +25,12 @@ class DetectionModel(StrEnum):
     RF_DETR = "rf_detr"
 
 
+class AnomalyModel(StrEnum):
+    PATCHCORE = "patchcore"
+    EFFICIENTAD = "efficientad"
+    DINOMALY = "dinomaly"
+
+
 Adapter = TypeVar("Adapter", covariant=True)
 
 
@@ -32,7 +38,7 @@ Adapter = TypeVar("Adapter", covariant=True)
 class Backend(Generic[Adapter]):
     module: str
     adapter: str
-    data_format: DataFormat | Literal["classification_view", "detection_view", "yolo_view", "coco_view"]
+    data_format: DataFormat | Literal["classification_view", "detection_view", "yolo_view", "coco_view", "anomaly_view"]
     extra: str
     libraries: tuple[str, ...]
     license: str
@@ -83,6 +89,30 @@ class DetectionBackend(Backend):
         return versions
 
 
+@dataclass(frozen=True, kw_only=True)
+class AnomalyBackend(Backend):
+    family: str = "anomaly"
+    architecture: str
+    encoder: str
+    fit_contract: str
+    library: str = "anomalib"
+
+    def versions(self) -> dict[str, str]:
+        versions = super().versions()
+        if versions["anomalib"] != "2.6.2" or versions["timm"] != "1.0.26":
+            raise TrainingError("Anomaly adapters require Anomalib 2.6.2 and timm 1.0.26.")
+        return versions
+
+
+def _anomaly(adapter: str, architecture: str, encoder: str, fit: str, resume: bool = False) -> AnomalyBackend:
+    return AnomalyBackend(
+        "anomaly.adapter", adapter, "anomaly_view", "train-anomaly",
+        ("anomalib", "torch", "torchvision", "timm", "lightning", "scikit-learn", "Pillow"),
+        "Apache-2.0", "ict-anomaly-state-v1", "last validated fit or epoch", ("cpu", "cuda"), resume,
+        architecture=architecture, encoder=encoder, fit_contract=fit,
+    )
+
+
 def _classifier(
     adapter: str, family: str, architecture: str, scale: str, library: str,
     weight_id: str, weight_license: str, weight_deployment: str,
@@ -97,7 +127,10 @@ def _classifier(
     )
 
 
-REGISTRY: dict[ModelName | ClassificationModel | DetectionModel, Backend[ModelAdapter] | ClassificationBackend | DetectionBackend] = {
+REGISTRY: dict[ModelName | ClassificationModel | DetectionModel | AnomalyModel, Backend] = {
+    AnomalyModel.PATCHCORE: _anomaly("PatchCore", "anomalib.models.Patchcore", "wide_resnet50_2.tv2_in1k", "memory bank fit"),
+    AnomalyModel.EFFICIENTAD: _anomaly("EfficientAD", "anomalib.models.EfficientAd", "PDN teacher", "gradient training", True),
+    AnomalyModel.DINOMALY: _anomaly("Dinomaly", "anomalib.models.Dinomaly", "vit_base_patch14_reg4_dinov2.lvd142m", "gradient training", True),
     ModelName.YOLO: Backend(
         "yolo", "YoloAdapter", "yolo", "train-yolo",
         ("torch", "torchvision", "ultralytics", "numpy"), "AGPL-3.0 / Ultralytics Enterprise",
@@ -148,6 +181,24 @@ REGISTRY: dict[ModelName | ClassificationModel | DetectionModel, Backend[ModelAd
         "Requires separate verification of weight and training-data terms",
     ),
 }
+
+
+# Exact registry fingerprints before addition of the anomaly entries, for LF and CRLF checkouts.
+PRE_ANOMALY_REGISTRY = (
+    "df7ccd159b4ccb4366e9eb1fa5ce711938607f93b40a9483632332b93115732c",
+    "e7a7d83db209287b5c18b5b73196b86ddeea28ee9c66636afaf4628a9e4ca845",
+)
+
+
+def prepared_resume_contract(current: dict, saved: dict, training_path: str, predecessors: tuple[str, ...]) -> dict:
+    # Preserve the source contract for copied checkpoints only when every
+    # non-migration field, including all other code fingerprints, matches.
+    for registry in PRE_ANOMALY_REGISTRY:
+        for training in predecessors:
+            code = {**current["code"], "models/registry.py": registry, training_path: training}
+            if saved == {**current, "code": code}:
+                return saved
+    return current
 
 
 def resolve_device(torch: ModuleType, config: TrainConfig, backend: Backend) -> str:

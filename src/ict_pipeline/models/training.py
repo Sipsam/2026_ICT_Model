@@ -38,7 +38,7 @@ from ..training_storage import (
 from .contracts import Checkpoints, ModelAdapter, ModelName, Progress, TrainConfig, TrainingError, TrainingRequest
 from .dataset import DetectionData, inspect_data, verify_shared_labels
 from .optimization.sampling import cohort_record, select_train
-from .registry import REGISTRY, failure_message, resolve_device
+from .registry import PRE_ANOMALY_REGISTRY, REGISTRY, failure_message, resolve_device
 from .weights import VerifiedWeights, checkpoint_source, verify_weights, weight_libraries, weight_packages
 
 
@@ -136,15 +136,23 @@ _PRE_ROI_TRAINING = (
 
 
 def compatible_predecessors(config: TrainConfig) -> tuple[dict[str, str], ...]:
+    pre_anomaly = tuple(
+        {"registry.py": registry, "training.py": training}
+        for registry in PRE_ANOMALY_REGISTRY
+        for training in (
+            "8c3225d74edf49abcbf60bf9779523c3d1057eb80129a11f88d22773c499b277",
+            "2e1d21b854cf0d7c9e6f6af8bd61093be38eba8acbb12abc4e115c21adf2ec96",
+        )
+    )
     if config.optimization is not None:
-        return _PRE_ROI_TRAINING
+        return (*pre_anomaly, *_PRE_ROI_TRAINING)
     older = _OPTIMIZATION_PREDECESSORS
     if config.workers == 0 and config.gradient_accumulation == 1:
         older = (*older, *(
             {**dataset_code, **changes} for changes in (*STORAGE_PREDECESSORS, *ADAPTIVE_PREDECESSORS)
             for dataset_code in _PREVIOUS_DATASET_CODES
         ))
-    return (*_PRE_ROI_TRAINING, *(
+    return (*pre_anomaly, *_PRE_ROI_TRAINING, *(
         {**changes, "registry.py": base["registry.py"]} for changes in older for base in _PRE_ROI_TRAINING
     ))
 
