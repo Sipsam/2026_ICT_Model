@@ -59,6 +59,14 @@ Training checks storage during progress and before epoch checkpoint writes. File
 
 DAG publication keeps a separate copy from recovery storage. Best and last in the published attempt can share storage when fingerprints match. Resume uses a private verified input copy within the new run and removes that temporary staging directory at normal exit. Recovery roots, periodic checkpoints requested in a training profile, published reports, and opt-in SMT experiment outputs remain persistent.
 
+## Prepared evaluation artifacts
+
+Architecture D evaluation writes a new attempt under Workspace `outputs/evaluation/prepared/<UUID>/` by default. A completed `evaluation.json` is the publication marker. It records the training Run and checkpoint fingerprints, PreparedDataset identity, population, protocol, prediction reference, metrics and errors. The attempt uses a RunStore lock and publishes the report atomically. Readers use only completed reports for postprocessing. Caught failures publish a failed or interrupted attempt record. If the process is killed before publication, the directory has no usable completed report.
+
+Fresh attempts write one JSON Lines prediction record per sample to `predictions.jsonl`. A reused report refers to the original file, so retain the original attempt while dependent reports, calibration, or policy artifacts are in use. The file is keyed by SHA-256 and the report records its expected row count. The report, `calibration.json`, and `policy.json` carry a SHA-256 over the canonical JSON payload excluding the fingerprint field. Keep these artifacts local or in controlled storage because they contain sample IDs, original image references and derived scores. The fingerprint detects modification and supports reproducibility. Checkpoint trust requires a trusted local Run and an independently retained checkpoint pin.
+
+Commands, comparison requirements and role restrictions are documented in [V2 independent evaluation and calibration](models.md#v2-independent-evaluation-and-calibration).
+
 ## Preview and exact-target cleanup
 
 ```powershell

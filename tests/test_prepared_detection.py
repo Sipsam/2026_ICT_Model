@@ -8,7 +8,7 @@ from ict_pipeline.models.contracts import TrainingError
 from ict_pipeline.models.registry import DetectionModel
 from ict_pipeline.workspace import fingerprint_path
 
-from test_roi_classification import cpu, prepared, run_cli, run_record
+from test_roi_classification import cpu, independent_evaluation, prepared, run_cli, run_record
 
 
 @pytest.mark.cpu_backend
@@ -71,6 +71,10 @@ def test_detection_cpu(prepared, cpu, monkeypatch, name, task):
     with pytest.raises(TrainingError, match="different detection task"):
         load_predictor(run, expected_task="defect_aware" if task == "inspection_region" else "inspection_region")
     if name == DetectionModel.FASTER_RCNN and task == "inspection_region":
+        evaluated = independent_evaluation(prepared, run, record, reuse=True)
+        assert evaluated["population"]["samples"] == 1
+        assert evaluated["metrics"]["background_verified"] is False
+        assert evaluated["metrics"]["map50_95"] == record["validation_metrics"]["map50_95"]
         from typer.testing import CliRunner
 
         from ict_pipeline.cli import app

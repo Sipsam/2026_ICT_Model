@@ -12,7 +12,7 @@ V2 ROI 분류 학습은 `ict train`에서 DINOv3 ViT-S/16, ConvNeXt V2-Tiny, Eff
 
 V2 ROI 이상 탐지는 `ict train`의 `patchcore`, `efficientad`, `dinomaly`로 실행한다. 게시된 아티팩트에서 단일 RGB ROI의 점수와 맵을 얻으려면 `ict anomaly`를 사용한다. [입력, 실행 및 로컬 가중치 계약](docs/models.md#v2-anomaly-detection-training)
 
-데이터 CLI는 기존 데이터의 참조와 분할을 검증하고 계열별 적격 통계를 출력한다. 보정과 운영 임계값은 Step 4, 예측 ROI와 원본 이미지 히트맵 통합은 Step 5 범위다. [공통 데이터와 View](docs/data-access.md#architecture-d-prepared-dataset) · [모델 9종](docs/models.md#architecture-d-candidates)
+데이터 CLI는 기존 데이터의 참조와 분할을 검증하고 계열별 적격 통계를 출력한다. Step 4는 완료된 Run의 독립 실행 평가, 예측 재사용, 개발용 보정 및 운영 임계값 탐색을 지원한다. 검증 범위는 합성 모델 Run과 실제 PreparedDataset의 읽기 전용 모집단 점검이다. [공통 데이터와 View](docs/data-access.md#architecture-d-prepared-dataset) · [모델 9종](docs/models.md#architecture-d-candidates) · [평가 및 보정 명령](docs/models.md#v2-independent-evaluation-and-calibration)
 
 ## 기존 연구와 실행 기능
 

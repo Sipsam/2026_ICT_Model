@@ -1,0 +1,242 @@
+"""CLI entry points for independent Architecture D evaluation artifacts."""
+
+import json
+import os
+import sys
+from contextlib import contextmanager, redirect_stdout
+from dataclasses import dataclass
+from pathlib import Path
+from time import monotonic
+from typing import Annotated, Literal
+
+import typer
+import yaml
+from pydantic import ValidationError
+
+from ..config.settings import Credentials, ResourceSettings, SetupError
+from ..config.storage import SetupFiles, load_core_config
+from ..data.model import DataError
+from ..models.contracts import TrainingError
+from ..pipeline.model import PipelineError
+from ..workspace import Workspace
+from .contracts import EvaluationError
+from .prepared_population import Role, Task
+
+evaluation_app = typer.Typer(help="Inspect, calibrate and select policies for prepared evaluations.", no_args_is_help=True)
+DEFAULT_OUTPUT = Path("outputs/evaluation/prepared")
+Artifact = Annotated[Path, typer.Argument(help="Workspace-relative or absolute path to an artifact JSON file.")]
+
+
+@dataclass(frozen=True)
+class Local:
+    workspace: Workspace
+    resources: ResourceSettings
+    credentials: Credentials
+
+    def reference(self, path: Path) -> str:
+        self.credentials.protect_path(str(path), "Evaluation path")
+        if path.is_absolute():
+            if not path.is_relative_to(self.workspace.root):
+                raise EvaluationError("Evaluation references must be inside the Workspace.")
+            path = path.relative_to(self.workspace.root)
+        relative = path.as_posix()
+        self.workspace.path(relative)
+        return relative
+
+
+def local(ctx: typer.Context) -> Local:
+    root = Path.cwd()
+    workspace_option, config = ctx.find_root().obj
+    credentials = SetupFiles.read(root, None).credentials(os.environ)
+    for path in (workspace_option, config):
+        if path is not None:
+            credentials.protect_path(str(path), "Evaluation configuration path")
+    overrides = {"workspace": workspace_option} if workspace_option is not None else {}
+    core = load_core_config(root, config_path=config, environ=os.environ, overrides=overrides)
+    workspace = Workspace(root / core.workspace if core.workspace else root)
+    credentials.protect_path(str(workspace.root), "Evaluation Workspace")
+    return Local(workspace, core.resources, credentials)
+
+
+@contextmanager
+def guarded(ctx: typer.Context):
+    settings = None
+    try:
+        settings = local(ctx)
+        yield settings
+    except ValidationError as exc:
+        fields = ", ".join(".".join(map(str, error["loc"])) for error in exc.errors(include_input=False))
+        typer.echo(f"Invalid evaluation profile or requirements. Check {fields or 'cross-field constraints'}.", err=True)
+        raise typer.Exit(2) from None
+    except (EvaluationError, SetupError, TrainingError, PipelineError, DataError) as exc:
+        message = settings.credentials.redact_text(str(exc)) if settings else str(exc)
+        typer.echo(f"Evaluation failed. {message}", err=True)
+        raise typer.Exit(1) from None
+    except ImportError:
+        typer.echo("Evaluation needs the local model backend and numerical evaluation dependencies.", err=True)
+        raise typer.Exit(1) from None
+    except (OSError, ValueError, RuntimeError, TypeError, KeyError, yaml.YAMLError, RecursionError):
+        typer.echo("Evaluation could not read or write its local inputs. Check paths and artifact contents.", err=True)
+        raise typer.Exit(1) from None
+    except KeyboardInterrupt:
+        typer.echo("Evaluation interrupted.", err=True)
+        raise typer.Exit(130) from None
+
+
+def _yaml(settings: Local, path: Path):
+    settings.credentials.protect_path(str(path), "Evaluation profile path")
+    return yaml.safe_load(path.read_text(encoding="utf-8-sig"))
+
+
+def print_json(body) -> None:
+    typer.echo(json.dumps(body, allow_nan=False))
+
+
+def run_prepared(ctx: typer.Context, runs: list[Path], draft: Path, dataset_id: str | None, role: Role,
+                 artifact_sha256: str | None, profile: Path | None, output_dir: Path,
+                 checkpoint: Literal["best", "last"] | None, reuse: Path | None) -> None:
+    from .prepared import Profile, Request, evaluate
+
+    with guarded(ctx) as settings:
+        if len(runs) != 1 or dataset_id is None or artifact_sha256 is None:
+            raise EvaluationError("Prepared evaluation requires one --run, --expected-id and --artifact-sha256.")
+        config = Profile.model_validate(_yaml(settings, profile)) if profile else Profile()
+        started, last = monotonic(), float("-inf")
+
+        def progress(stage: str, done: int, total: int) -> None:
+            nonlocal last
+            now = monotonic()
+            if done in (0, total) or now - last >= 2:
+                elapsed = now - started
+                eta = f"{elapsed * (total - done) / done:.1f}s" if done else "unknown"
+                typer.echo(f"{stage} {done}/{total}   elapsed {elapsed:.1f}s   ETA {eta}", err=True)
+                last = now
+
+        request = Request(
+            settings.workspace, settings.reference(runs[0]), settings.reference(draft), dataset_id,
+            artifact_sha256, role, config, settings.resources, settings.reference(output_dir), checkpoint,
+            settings.reference(reuse) if reuse else None,
+        )
+        with redirect_stdout(sys.stderr):
+            result = evaluate(request, progress)
+        typer.echo(str(result))
+
+
+def compare_prepared(ctx: typer.Context, reports: list[Path]) -> None:
+    from .prepared import compare
+
+    with guarded(ctx) as settings:
+        print_json(compare(settings.workspace, tuple(settings.reference(path) for path in reports)))
+
+
+@evaluation_app.command()
+def population(
+    ctx: typer.Context,
+    dataset: Annotated[Path, typer.Option()],
+    expected_id: Annotated[str, typer.Option()],
+    task: Annotated[Task, typer.Option()],
+) -> None:
+    """Inspect the research view and potential group partitions without model inference."""
+    from .prepared import read_draft
+    from .prepared_population import eligible, population as build_population
+
+    with guarded(ctx) as settings:
+        prepared = read_draft(settings.workspace, settings.reference(dataset), expected_id)
+        rows, inventory = eligible(prepared, task)
+        print_json({"dataset_identity": prepared.identity, "task": task, **inventory,
+                    "partitions_before_checkpoint_selection_exclusions": {
+                        role.value: build_population(rows, task, role, set())[1] for role in Role
+                    }})
+
+
+@evaluation_app.command()
+def calibrate(
+    ctx: typer.Context,
+    evaluation: Artifact,
+    method: Annotated[Literal["temperature", "logistic", "normal-quantile", "raw"], typer.Option()],
+    bins: Annotated[int, typer.Option(min=2, max=100)] = 10,
+    diagnostic: Annotated[Path | None, typer.Option(help="Optional compatible Selection or Policy report.")] = None,
+    output_dir: Annotated[Path, typer.Option()] = DEFAULT_OUTPUT,
+) -> None:
+    """Fit a calibration artifact from a completed Calibration evaluation."""
+    with guarded(ctx) as settings:
+        from .prepared_calibration import calibrate as fit
+
+        typer.echo(str(fit(settings.workspace, settings.reference(evaluation), method, settings.reference(output_dir),
+                           bins=bins, diagnostic=settings.reference(diagnostic) if diagnostic else None)))
+
+
+@evaluation_app.command()
+def policy(
+    ctx: typer.Context,
+    evaluation: Artifact,
+    requirements: Annotated[Path, typer.Option(help="YAML operating constraints and optional costs.")],
+    calibration: Annotated[Path | None, typer.Option()] = None,
+    output_dir: Annotated[Path, typer.Option()] = DEFAULT_OUTPUT,
+) -> None:
+    """Search operating thresholds on a completed Policy evaluation."""
+    with guarded(ctx) as settings:
+        from .prepared_policy import Requirements, select_policy
+
+        config = Requirements.model_validate(_yaml(settings, requirements))
+        path, status = select_policy(settings.workspace, settings.reference(evaluation), config,
+                                     settings.reference(output_dir),
+                                     settings.reference(calibration) if calibration else None)
+        print_json({"artifact": str(path), "status": status})
+
+
+@evaluation_app.command()
+def inspect(ctx: typer.Context, artifact: Artifact) -> None:
+    """Print a fingerprint-checked evaluation, calibration or policy document."""
+    from .prepared import read_artifact
+
+    with guarded(ctx) as settings:
+        print_json(read_artifact(settings.workspace, settings.reference(artifact)))
+
+
+@evaluation_app.command()
+def verify(
+    ctx: typer.Context,
+    artifact: Artifact,
+    against: Annotated[Path | None, typer.Option(help="Completed evaluation providing the expected score contract.")] = None,
+) -> None:
+    """Verify prediction rows or validate calibration and policy against an evaluation."""
+    from .prepared import prediction_rows, read_artifact, source_evaluation
+
+    with guarded(ctx) as settings:
+        reference = settings.reference(artifact)
+        body = read_artifact(settings.workspace, reference)
+        if body["kind"] == "evaluation":
+            if against is not None:
+                raise EvaluationError("Use --against for calibration and policy artifacts.")
+            count = len(prediction_rows(settings.workspace, body))
+        else:
+            from .prepared_calibration import load_calibration
+            from .prepared_policy import load_policy
+
+            if against is None:
+                raise EvaluationError("Provide --against with the expected model's completed evaluation.")
+            report = read_artifact(settings.workspace, settings.reference(against), "evaluation")
+            count = len(prediction_rows(settings.workspace, report))
+            if body["kind"] == "calibration":
+                fitted = load_calibration(settings.workspace, reference, report["score_contract"])
+                if report["model"]["family"] == "detection" and fitted["target"]["iou"] != report["profile"]["match_iou"]:
+                    raise EvaluationError("Detection calibration uses a different matching IoU.")
+            elif body["kind"] == "policy":
+                calibration = body["calibration_reference"]
+                fingerprint = None
+                if calibration:
+                    fitted = load_calibration(settings.workspace, calibration, report["score_contract"])
+                    if report["model"]["family"] == "detection" and fitted["target"]["iou"] != report["profile"]["match_iou"]:
+                        raise EvaluationError("Detection calibration uses a different matching IoU.")
+                    prediction_rows(settings.workspace, source_evaluation(settings.workspace, fitted))
+                    fingerprint = fitted["artifact_fingerprint"]
+                load_policy(settings.workspace, reference, report["score_contract"], calibration_fingerprint=fingerprint)
+                if (report["model"]["family"] == "detection"
+                        and body["definition"]["matching"] != report["metrics"]["matching"]):
+                    raise EvaluationError("Policy and evaluation detection matching settings differ.")
+            else:
+                raise EvaluationError("Unknown evaluation artifact kind.")
+            prediction_rows(settings.workspace, source_evaluation(settings.workspace, body))
+        print_json({"kind": body["kind"], "id": body["id"], "artifact_fingerprint": body["artifact_fingerprint"],
+                    "verified_prediction_count": count})

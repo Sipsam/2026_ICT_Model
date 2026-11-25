@@ -90,6 +90,58 @@ def run_record(prepared, runs):
     return run, json.loads((run / "run.json").read_bytes())
 
 
+def independent_evaluation(prepared, run, metadata, *, reuse=False):
+    before = (run / "run.json").read_bytes()
+    checkpoint = metadata["checkpoints"].get("best") or metadata["checkpoints"]["last"]
+    options = ["--workspace", str(prepared.workspace.root), "--config", str(prepared.workspace.root / "core.yaml")]
+    args = [*options, "evaluate", "--run", str(run), "--dataset", prepared.draft,
+            "--expected-id", prepared.identity, "--artifact-sha256", checkpoint["sha256"]]
+    runner = CliRunner()
+    result = runner.invoke(app, args)
+    assert result.exit_code == 0, result.output
+    path = Path(result.stdout.strip())
+    report = json.loads(path.read_bytes())
+    verified = runner.invoke(app, [*options, "evaluation", "verify", str(path)])
+    assert verified.exit_code == 0, verified.output
+    assert json.loads(verified.stdout)["verified_prediction_count"] == report["population"]["samples"]
+    assert report["status"] == "completed" and report["research_only"]
+    assert report["population"]["checkpoint_selection_overlap_groups"] > 0
+    assert report["model"]["sha256"] == checkpoint["sha256"]
+    assert report["timing"]["samples"] == report["predictions"]["count"]
+    if reuse:
+        reused = runner.invoke(app, [*args, "--reuse", str(path)])
+        assert reused.exit_code == 0, reused.output
+        copy = Path(reused.stdout.strip())
+        second = json.loads(copy.read_bytes())
+        assert second["timing"]["inference_calls"] == 0
+        assert report["metrics"] == second["metrics"] and report["predictions"] == second["predictions"]
+        comparison = runner.invoke(app, [*options, "compare", "--prepared", str(path), str(copy)])
+        assert comparison.exit_code == 0, comparison.output
+        assert len(json.loads(comparison.stdout)["evaluations"]) == 2
+        isolated = runner.invoke(app, [*args, "--role", "calibration"])
+        assert isolated.exit_code == 1 and "No eligible samples" in isolated.output
+        assert len(list(path.parent.parent.glob("*/predictions.jsonl"))) == 1
+        wrong_pin = [*args[:-1], "0" * 64, "--reuse", str(path)]
+        rejected = runner.invoke(app, wrong_pin)
+        assert rejected.exit_code == 1 and "SHA-256 pin" in rejected.output
+        if report["model"]["family"] == "detection":
+            profile = prepared.workspace.root / "evaluation.yaml"
+            profile.write_text("confidence: 0.8\n", encoding="utf-8")
+            new_confidence = runner.invoke(app, [*args, "--reuse", str(path), "--profile", str(profile)])
+            assert new_confidence.exit_code == 0, new_confidence.output
+            recalculated = json.loads(Path(new_confidence.stdout.strip()).read_bytes())
+            assert recalculated["predictions"] == report["predictions"]
+            assert recalculated["metrics"]["matching"]["operating_confidence"] == 0.8
+            profile.write_text("score_floor: 0.01\n", encoding="utf-8")
+            incompatible = runner.invoke(app, [*args, "--reuse", str(path), "--profile", str(profile)])
+            assert incompatible.exit_code == 1 and "Prediction reuse requires" in incompatible.output
+        attempts = [json.loads(item.read_bytes()) for item in path.parent.parent.glob("*/evaluation.json")]
+        assert any(item["status"] == "failed" and item["failure"]["stage"] == "verification" for item in attempts)
+        assert all("predictions" not in item for item in attempts if item["status"] == "failed")
+    assert (run / "run.json").read_bytes() == before
+    return report
+
+
 @pytest.mark.cpu_classification
 @pytest.mark.parametrize("name", tuple(ClassificationModel))
 def test_cli_smoke_with_real_backbone_and_reload(prepared, cpu, monkeypatch, name):
@@ -150,6 +202,10 @@ def test_cli_smoke_with_real_backbone_and_reload(prepared, cpu, monkeypatch, nam
     assert metadata["parameters"] == classifier.parameter_counts()
     assert metadata["contract"]["class_order"] == list(CLASSIFICATION_CLASSES)
     assert metadata["contract"]["cohorts"]["validation"]["objects"] == 7
+    if name == ClassificationModel.EFFICIENTNET:
+        evaluated = independent_evaluation(prepared, run, metadata, reuse=True)
+        assert evaluated["population"]["samples"] == 7
+        assert evaluated["metrics"]["confusion_matrix"] == metadata["history"][0]["validation"]["confusion_matrix"]
     assert sum(map(sum, metadata["validation_metrics"]["confusion_matrix"])) == 7
     assert metadata["train_class_weights"][0] == pytest.approx(7 / 12)
     assert metadata["train_class_weights"][1:] == pytest.approx([7 / 6] * 5)

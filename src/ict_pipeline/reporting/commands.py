@@ -85,10 +85,20 @@ def status(
 
 
 def compare(
+    ctx: typer.Context,
     reports: Annotated[list[Path] | None, typer.Argument(help="Optional completed evaluation reports.")] = None,
     training_root: TrainingRoot = TRAINING_ROOT, evaluation_root: EvaluationRoot = EVALUATION_ROOT,
+    prepared: Annotated[bool, typer.Option(help="Compare compatible Architecture D evaluation reports.")] = False,
 ) -> None:
     """Compare saved evaluations grouped by matching split, code and protocol."""
+    if prepared:
+        from ..evaluation.prepared_commands import compare_prepared
+
+        compare_prepared(ctx, reports or [])
+        return
+    if ctx.find_root().obj and any(ctx.find_root().obj):
+        typer.echo("Top-level --workspace and --config require --prepared for compare.", err=True)
+        raise typer.Exit(2)
     try:
         if reports:
             from ..evaluation.runner import compare_reports

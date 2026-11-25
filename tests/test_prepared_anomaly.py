@@ -11,7 +11,7 @@ from ict_pipeline.models.contracts import TrainingError
 from ict_pipeline.models.registry import AnomalyModel
 from ict_pipeline.workspace import fingerprint_path
 
-from test_roi_classification import cpu, prepared, run_cli, run_record
+from test_roi_classification import cpu, independent_evaluation, prepared, run_cli, run_record
 
 
 def _profile(name, path):
@@ -134,6 +134,10 @@ def test_official_anomaly_cli_reload(prepared, cpu, monkeypatch, name):
     assert not list(run.rglob("*.partial"))
 
     if name == AnomalyModel.PATCHCORE:
+        evaluated = independent_evaluation(prepared, run, metadata)
+        assert evaluated["model"]["checkpoint"] == "last"
+        assert evaluated["metrics"]["all_eligible_vs_normal"]["auroc"] == pytest.approx(
+            metadata["validation_metrics"]["research_pooled"]["auroc"])
         result = CliRunner().invoke(app, ["anomaly", str(crop), "--run", str(run), "--roi-id", "fixture",
                                           "--expected-sha256", pin])
         assert result.exit_code == 0, result.output

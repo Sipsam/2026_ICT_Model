@@ -28,6 +28,8 @@ from .environment.doctor import collect_environment
 from .environment.model import EnvironmentReport
 from .evaluation.contracts import EvaluationConfig, EvaluationError, EvaluationSplit
 from .evaluation.domain_commands import domain_app
+from .evaluation.prepared_commands import DEFAULT_OUTPUT as PREPARED_EVALUATION_OUTPUT, evaluation_app, run_prepared
+from .evaluation.prepared_population import Role
 from .inspection.commands import inspect_command
 from .models.contracts import ModelName, Progress, TrainingError
 from .models.optimization.commands import training_data_app
@@ -63,6 +65,7 @@ app.add_typer(history_app, name="history")
 app.add_typer(training_data_app, name="training-data")
 app.add_typer(multimodal_app, name="multimodal")
 app.add_typer(domain_app)
+app.add_typer(evaluation_app, name="evaluation")
 app.command("recommend")(recommend_command)
 app.command("inspect")(inspect_command)
 app.command()(status)
@@ -88,12 +91,15 @@ def main(
             help="Show the installed version and exit.",
         ),
     ] = False,
-    workspace: Annotated[str | None, typer.Option(help="External Workspace for doctor, V2 data, train and detect.")] = None,
-    config: Annotated[Path | None, typer.Option(help="Core YAML settings for doctor, V2 data, train and detect.")] = None,
+    workspace: Annotated[str | None, typer.Option(help="External Workspace for V2 workflows and doctor.")] = None,
+    config: Annotated[Path | None, typer.Option(help="Core YAML settings for V2 workflows and doctor.")] = None,
 ) -> None:
     """Register options shared by the top-level command."""
-    if (workspace is not None or config is not None) and ctx.invoked_subcommand not in {"doctor", "data", "train", "detect"}:
-        typer.echo("Top-level --workspace and --config apply to doctor, V2 data, train and detect.", err=True)
+    if (workspace is not None or config is not None) and ctx.invoked_subcommand not in {
+        "doctor", "data", "train", "detect", "evaluate", "evaluation", "compare"
+    }:
+        typer.echo("Top-level --workspace and --config apply to doctor, V2 data, train and detect, "
+                   "and prepared evaluation workflows.", err=True)
         raise typer.Exit(code=2)
     ctx.obj = (workspace, config)
 
@@ -756,8 +762,9 @@ def anomaly(
         raise typer.Exit(code=1) from None
 
 
-@app.command(help="Benchmark completed detector runs on one labeled COCO split.")
+@app.command(help="Evaluate a completed Architecture D run or benchmark legacy detectors on COCO.")
 def evaluate(
+    ctx: typer.Context,
     runs: Annotated[list[Path], typer.Option("--run", help="Trusted completed model run directory. Repeat for each model.")],
     dataset: Annotated[Path, typer.Option(help="Directory containing coco/ with images and annotations.")] = Path(
         "data/processed/detection"
@@ -765,7 +772,7 @@ def evaluate(
     split: Annotated[EvaluationSplit, typer.Option(help="Validation (val) or independent Test (test).")] = EvaluationSplit.VALIDATION,
     held_out: Annotated[bool, typer.Option(help="Attest that Test was independently held out and never used for tuning.")] = False,
     reference_dataset: Annotated[Path | None, typer.Option(help="Original Train/Validation COCO dataset for Test overlap checks.")] = None,
-    checkpoint: Annotated[Literal["best", "last"], typer.Option(help="Training checkpoint to evaluate.")] = "best",
+    checkpoint: Annotated[Literal["best", "last"] | None, typer.Option(help="Defaults to best, or last for V2 anomaly.")] = None,
     output_dir: Annotated[Path, typer.Option(help="Parent directory for new evaluation attempts.")] = Path("outputs/evaluation"),
     resume_from: Annotated[Path | None, typer.Option(help="Resume a previous evaluation with the original arguments.")] = None,
     image_size: Annotated[int, typer.Option(help="Model input resize bound, a multiple of 32.")] = 640,
@@ -776,8 +783,33 @@ def evaluate(
     warmup: Annotated[int, typer.Option(help="Number of untimed single-image warmup calls.")] = 3,
     device: Annotated[Literal["cpu", "cuda", "rocm", "mps"], typer.Option()] = "cpu",
     precision: Annotated[Literal["fp32", "fp16"], typer.Option()] = "fp32",
+    expected_id: Annotated[str | None, typer.Option(help="PreparedDataset SHA-256 identity. Selects V2 evaluation.")] = None,
+    artifact_sha256: Annotated[str | None, typer.Option(help="Required SHA-256 pin for a V2 checkpoint.")] = None,
+    role: Annotated[Role | None, typer.Option(help="V2 research role. Defaults to research-validation.")] = None,
+    profile: Annotated[Path | None, typer.Option(help="V2 evaluation profile YAML.")] = None,
+    reuse: Annotated[Path | None, typer.Option(help="Completed V2 evaluation JSON providing cached predictions.")] = None,
 ) -> None:
+    from click.core import ParameterSource
     from pydantic import ValidationError
+
+    if any(value is not None for value in (expected_id, artifact_sha256, role, profile, reuse)):
+        legacy_only = ("split", "held_out", "reference_dataset", "resume_from", "image_size", "score_floor",
+                       "confidence", "match_iou", "nms_iou", "warmup", "device", "precision")
+        if any(ctx.get_parameter_source(name) == ParameterSource.COMMANDLINE for name in legacy_only):
+            typer.echo("V2 evaluation uses --role, --profile and core resource settings in place of legacy flags.",
+                       err=True)
+            raise typer.Exit(2)
+        if ctx.get_parameter_source("dataset") != ParameterSource.COMMANDLINE:
+            typer.echo("V2 evaluation requires an explicit --dataset.", err=True)
+            raise typer.Exit(2)
+        destination = (PREPARED_EVALUATION_OUTPUT if ctx.get_parameter_source("output_dir") == ParameterSource.DEFAULT
+                       else output_dir)
+        run_prepared(ctx, runs, dataset, expected_id, role or Role.RESEARCH, artifact_sha256, profile, destination,
+                     checkpoint, reuse)
+        return
+    if any(ctx.find_root().obj):
+        typer.echo("Top-level --workspace and --config require --expected-id for evaluate.", err=True)
+        raise typer.Exit(2)
 
     from .evaluation.runner import evaluate_runs
 
@@ -802,7 +834,7 @@ def evaluate(
             nms_iou=nms_iou, warmup=warmup, device=device, precision=precision,
         )
         for report_path in evaluate_runs(
-            Path.cwd(), tuple(runs), dataset, split, config, output_dir, checkpoint, held_out,
+            Path.cwd(), tuple(runs), dataset, split, config, output_dir, checkpoint or "best", held_out,
             reference_dataset, resume_from, progress,
         ):
             typer.echo(str(report_path))
