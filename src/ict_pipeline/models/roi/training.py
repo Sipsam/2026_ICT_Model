@@ -22,6 +22,7 @@ from ...pipeline.store import RunStore, timestamp
 from ...workspace import Workspace, digest_json, fingerprint_path, new_run_id
 from ..checkpoint import tensor_bytes
 from ..contracts import Progress, TrainingError
+from ..readiness import step6_resume_candidate
 from ..registry import ClassificationModel, failure_message, prepared_resume_contract, resolve_torch_device
 from .adapter import resolve_initialization
 from .checkpoint import backend_for, copy_verified, load_verified, model_record, publish, read_run
@@ -66,6 +67,7 @@ def _code_record() -> dict[str, str]:
     root = Path(__file__).parents[2]
     files = (
         *Path(__file__).parent.glob("*.py"), root / "models/registry.py", root / "models/checkpoint.py",
+        root / "models/readiness.py",
         root / "data/prepared_dataset.py", root / "data/object_dataset.py",
     )
     return {path.relative_to(root).as_posix(): fingerprint_path(path) for path in files}
@@ -160,7 +162,7 @@ def _resume(
     return epoch + 1, best, stale
 
 
-def _fit(request: Request, store: RunStore, metadata: dict, progress: Progress, started: float) -> str:
+def _fit(request: Request, store: RunStore, metadata: dict, progress: Progress, started: float, *, dry_run: bool = False) -> str:
     backend = backend_for(request.model)
     config, resources = request.config, request.resources
     libraries = backend.versions()
@@ -189,6 +191,12 @@ def _fit(request: Request, store: RunStore, metadata: dict, progress: Progress, 
     if cap is not None and cap < len(train_rows):
         indices = sorted(Random(config.seed).sample(range(len(train_rows)), cap))
         train_rows = tuple(train_rows[index] for index in indices)
+    if not val_rows:
+        raise TrainingError("Classification requires a non-empty Selection role.")
+    if stage == "pilot" and any(
+        len({row.class_index for row in rows}) != len(CLASSIFICATION_CLASSES) for rows in (train_rows, val_rows)
+    ):
+        raise TrainingError("Classification Pilot requires all six classes in Train and Selection.")
     development = protocol.exposure(
         (row.source for row in train_rows), (row.source for row in val_rows), "classification target RGB crops",
     ) if protocol else None
@@ -207,6 +215,11 @@ def _fit(request: Request, store: RunStore, metadata: dict, progress: Progress, 
             and config.image_size == 32 and (resources.batch_size == 1 or len(train) % resources.batch_size == 1)):
         raise TrainingError("EfficientNetV2-S full tuning at 32 pixels needs at least two samples in every batch. Increase image_size.")
     parameters = classifier.parameter_counts()
+    if classifier.source_tensor_count is not None:
+        metadata["weight_transfer"] = {
+            "validated_source_tensors": classifier.source_tensor_count, "target": "encoder",
+            "new_head_outputs": len(CLASSIFICATION_CLASSES),
+        }
     weight = class_weights(train_rows, device) if config.class_weight == "inverse_frequency" else None
     optimizer = make_optimizer(classifier, config)
     scheduler = make_scheduler(optimizer, config)
@@ -234,7 +247,7 @@ def _fit(request: Request, store: RunStore, metadata: dict, progress: Progress, 
         contract["development"] = development
         contract["code"].update(protocol_code())
     if saved is not None:
-        candidate = legacy_resume(contract, saved["contract"])
+        candidate = legacy_resume(step6_resume_candidate(contract, saved["contract"]), saved["contract"])
         matched = prepared_resume_contract(candidate, saved["contract"], "models/roi/training.py", (
             "a4ccc92f395440c1e2e6fa040b07219a1a509741024b3ae50bcb3fae1913e761",
             "293c3e2a3103c557d0c1aa9bfd3176c9d31b871b49756613b7bb45dc3a06783e",
@@ -261,6 +274,13 @@ def _fit(request: Request, store: RunStore, metadata: dict, progress: Progress, 
         start_epoch, best, stale = _resume(
             request.resume_from, store.directory, metadata, saved, model, optimizer, scheduler, scaler, device, end_epoch,
         )
+    if dry_run:
+        metadata["class_support"] = {
+            role: {name: sum(row.class_index == index for row in rows)
+                   for index, name in enumerate(CLASSIFICATION_CLASSES)}
+            for role, rows in (("train", train_rows), ("validation", val_rows))
+        }
+        return "preflight_passed"
     _write_run(store, request, metadata)
     val_batches = loader(val, resources, config.seed, train=False)
     def check_budget() -> None:

@@ -42,6 +42,7 @@ Thumbs.db
 /data/prepared/
 
 # Protected research archive and generated run/report trees (including batch caches)
+/weights/
 /outputs/*
 /outputs/final/
 /runs/

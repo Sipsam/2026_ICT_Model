@@ -47,11 +47,10 @@ class DetectionConfig(BaseModel):
             raise TrainingError("YOLO26 image_size must be a multiple of 32.")
         if name == DetectionModel.RF_DETR and self.optimizer not in (None, "AdamW"):
             raise TrainingError("This RF-DETR profile uses the official AdamW optimizer.")
-        if self.checkpoint is not None and (
-            name != DetectionModel.FASTER_RCNN or self.checkpoint.trusted_pickle
-            or self.checkpoint.format not in ("state_dict", "safetensors")
-        ):
-            raise TrainingError("Local tensor-only initialization is available for Faster R-CNN V2.")
+        if self.checkpoint and self.checkpoint.trusted_pickle and name != DetectionModel.YOLO:
+            raise TrainingError("Native Ultralytics pickle is supported only by YOLO26.")
+        if self.checkpoint and name == DetectionModel.RF_DETR and scale not in ("Small", "Medium"):
+            raise TrainingError("Pinned RF-DETR COCO initialization supports Small and Medium.")
         return self.model_copy(update={"scale": scale})
 
     def limits(self, stage: str) -> tuple[int | None, int | None]:

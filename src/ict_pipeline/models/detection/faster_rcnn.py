@@ -2,8 +2,6 @@
 
 from itertools import islice
 from math import cos, pi
-from pathlib import Path
-from urllib.parse import urlsplit
 
 import torch
 from torch.utils.data import DataLoader, Dataset
@@ -11,12 +9,11 @@ from torchvision.models.detection import fasterrcnn_resnet50_fpn_v2
 from torchvision.models.detection.faster_rcnn import FastRCNNPredictor
 from torchvision.transforms.functional import pil_to_tensor
 
-from ...config.settings import is_filesystem_path
 from ...training_storage import guard_training_write
 from ..coco import FasterRCNNAdapter
 from ..contracts import TrainingError
-from ..weights import VerifiedWeights, _verified_copy
 from .data import read_rgb
+from .initialization import trained_state, transfer
 
 
 class Images(Dataset):
@@ -82,31 +79,9 @@ class FasterRCNN:
         cfg, spec = training.request.config, training.request.config.checkpoint
         if spec is None or training.resume:
             return self.build(cfg, training.device)
-        model_record = training.metadata["model"]
-        if (spec.architecture != model_record["architecture"] or spec.library_version != model_record["backend_version"]
-                or spec.source_classes not in (None, 91) or not is_filesystem_path(spec.source)):
-            raise TrainingError("Faster R-CNN V2 initialization requires the registered TorchVision COCO layout.")
-        origin = urlsplit(spec.origin)
-        if "://" in spec.origin and (origin.scheme != "https" or not origin.hostname or origin.username is not None):
-            raise TrainingError("Use a provider identifier or a public HTTPS checkpoint origin without credentials.")
-        source = Path(spec.source)
-        if source.drive and not source.is_absolute():
-            raise TrainingError("Use a checkpoint path independent of the current drive directory.")
-        source = (training.request.profile_directory / source).resolve()
-        training.request.credentials.protect_path(str(source), "Resolved detection weight path")
-        if not source.is_file():
-            raise TrainingError("The pinned Faster R-CNN V2 checkpoint is missing from the local cache.")
-        guard_training_write(training.store.directory, source.stat().st_size)
-        weights = VerifiedWeights(source, spec, 91)
+        state = trained_state(training, 91)
         model = self._model(cfg.image_size, 91)
-        with _verified_copy(weights, training.store.directory) as path:
-            if spec.format == "safetensors":
-                from safetensors.torch import load_file
-
-                state = load_file(path)
-            else:
-                state = torch.load(path, map_location="cpu", weights_only=True)
-            model.load_state_dict(state, strict=True)
+        transfer(state, model, model, ("roi_heads.box_predictor.",), training.metadata)
         model.roi_heads.box_predictor = FastRCNNPredictor(
             model.roi_heads.box_predictor.cls_score.in_features, len(cfg.classes) + 1,
         )

@@ -49,6 +49,25 @@ class RFDETR:
             load_encoder_weights=False,
         ).to(device).eval()
 
+    def _initialize(self, training, target=None):
+        from .initialization import trained_state, transfer
+
+        cfg = training.request.config
+        if target is None:
+            target = self.build(cfg, "cpu")
+        if cfg.checkpoint and not training.resume:
+            from rfdetr.config import TrainConfig
+            from rfdetr.training import RFDETRModelModule
+
+            state = trained_state(training, 91)
+            source_cfg = self.model_config(cfg, "cpu")
+            source_cfg.num_classes = 90
+            source = RFDETRModelModule(source_cfg, TrainConfig(dataset_dir=".", use_ema=False),
+                                        load_encoder_weights=False)
+            transfer(state, source.model, target.model,
+                     ("class_embed.", "transformer.enc_out_class_embed."), training.metadata)
+        return target
+
     @staticmethod
     def state_model(module):
         return module.model
@@ -99,6 +118,7 @@ class RFDETR:
         model_cfg = self.model_config(cfg, training.device)
         official = TrainConfig(**options)
         module = RFDETRModelModule(model_cfg, official, load_encoder_weights=False)
+        self._initialize(training, module)
         data = RFDETRDataModule(model_cfg, official)
         adapter = self
         pinned = training.request.protocol_identity is not None

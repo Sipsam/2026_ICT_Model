@@ -1,6 +1,7 @@
 # ICT Pipeline 문서
 
 - [V2 integrated visual inspection](models.md#v2-integrated-visual-inspection)
+- [V2 pretrained assets and Pilot profiles](models.md#step-70-official-assets-and-pilot-profiles) · [CPU and Linux CUDA setup](runtime.md#v2-step-70-cpu-and-linux-cuda-setup)
 - [V2 verified bundles and REST API](rest-api.md#v2-visual-inspection-api)
 - [V2 독립 평가, 보정, 운영 임계값](models.md#v2-independent-evaluation-and-calibration)
 

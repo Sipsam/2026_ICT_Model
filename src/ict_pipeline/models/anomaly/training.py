@@ -23,6 +23,7 @@ from ...pipeline.store import RunStore, timestamp
 from ...workspace import Workspace, digest_json, fingerprint_path, new_run_id
 from ..checkpoint import copy_verified, load_verified, publish, tensor_bytes
 from ..contracts import Progress, TrainingError
+from ..readiness import step6_resume_candidate
 from ..registry import AnomalyModel, failure_message, resolve_torch_device
 from .adapter import isolated_seed, read_weights
 from .config import AnomalyConfig, backend_for, encoder_id
@@ -166,7 +167,7 @@ def _gradient_epochs(request, adapter, module, train, auxiliary, device, precisi
         yield epoch, state, effective
 
 
-def _fit(request, store, metadata, progress, started):
+def _fit(request, store, metadata, progress, started, *, dry_run=False):
     cfg, resources = request.config, request.resources
     backend = backend_for(request.model)
     libraries = backend.versions()
@@ -192,6 +193,8 @@ def _fit(request, store, metadata, progress, started):
     dataset = PreparedDataset(request.workspace, request.draft, expected_identity=request.dataset_identity)
     protocol = DevelopmentProtocol.verify(dataset, request.protocol_identity)
     train, val, cohorts = select_cohorts(dataset, cfg.normal_cohort, limits, protocol)
+    if stage == "pilot" and {row.source.object_state for row in val} != {"normal", "defect"}:
+        raise TrainingError("Anomaly Pilot requires eligible normal and defect objects in Selection.")
     development = protocol.exposure(
         (row.source for row in train), (row.source for row in val), f"{cfg.normal_cohort} with conflicting normal crops excluded",
     ) if protocol else None
@@ -245,7 +248,7 @@ def _fit(request, store, metadata, progress, started):
         root = Path(__file__).parents[2]
         files = (*Path(__file__).parent.glob("*.py"), root / "models/checkpoint.py", root / "models/registry.py",
                  root / "data/prepared_dataset.py", root / "data/object_dataset.py", root / "models/roi/data.py",
-                 root / "models/weights.py",
+                 root / "models/weights.py", root / "models/readiness.py",
         )
         contract = {
             "model": model_record, "stage": stage, "dataset_identity": dataset.identity, "cohorts": cohorts,
@@ -265,7 +268,7 @@ def _fit(request, store, metadata, progress, started):
             contract["development"] = development
             contract["code"].update(protocol_code())
         if resume:
-            candidate = legacy_resume(contract, resume["contract"])
+            candidate = legacy_resume(step6_resume_candidate(contract, resume["contract"]), resume["contract"])
             if candidate == resume["contract"] and candidate != contract:
                 metadata["resume_execution_code"] = contract["code"]
                 contract = candidate
@@ -288,7 +291,15 @@ def _fit(request, store, metadata, progress, started):
                 raise TrainingError("No remaining anomaly epochs after the verified checkpoint.")
         weights = read_weights(weight_path, cfg.checkpoint, store.directory) if weight_path and not saved else None
         module = adapter.build(cfg, encoder, weights=weights, saved=saved["model"] if saved else None).to(device)
+        if weights is not None:
+            metadata["weight_transfer"] = {
+                "validated_source_tensors": len(weights), "target": "teacher" if is_efficientad else "encoder",
+            }
         del weights
+        metadata["parameters"] = {
+            "total": sum(p.numel() for p in module.parameters()),
+            "trainable": sum(p.numel() for p in module.parameters() if p.requires_grad),
+        }
         options = {"batch_size": resources.batch_size, "num_workers": resources.workers}
         train_loader = DataLoader(CropDataset(train, dataset.identity, prep), shuffle=not is_patchcore, **options)
         val_loader = DataLoader(CropDataset(val, dataset.identity, prep), **options)
@@ -303,6 +314,8 @@ def _fit(request, store, metadata, progress, started):
                 "eligible_images": len(files), "indexed_population_fingerprint": digest_json(hashes),
                 "source_independence": "declared provenance with production and near-duplicate independence unverified",
             }
+        if dry_run:
+            return "preflight_passed"
         checkpoint_dir = store.directory / "checkpoints"
         checkpoint_dir.mkdir()
         if saved:

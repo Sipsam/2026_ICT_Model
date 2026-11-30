@@ -1,0 +1,5 @@
+# Apply after installing the matching official PyTorch/TorchVision wheels.
+# Optional transitive versions exercised together in the V2 Windows CPU environment.
+transformers==5.24.1
+pytorch-lightning==2.6.6
+safetensors==0.8.0

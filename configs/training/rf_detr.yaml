@@ -1,0 +1,11 @@
+task: inspection_region
+scale: Small
+image_size: 512
+epochs: 2
+train_limit: 2048
+optimizer: AdamW
+lr: 0.0001
+weight_decay: 0.0001
+scheduler: cosine
+warmup_epochs: 0
+select_by: map50_95

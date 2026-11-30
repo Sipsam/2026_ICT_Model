@@ -1,5 +1,51 @@
 # Pipeline runtimes
 
+## V2 Step 7.0 CPU and Linux CUDA setup
+
+Use Python 3.11 in a fresh environment on a provisioned Linux host. Select the wheel index after checking the actual architecture, distribution, NVIDIA driver and wheel support. PyTorch 2.9.1 publishes `cpu`, `cu126`, `cu128` and `cu130` with TorchVision 0.24.1. NVIDIA lists minor-version compatibility floors for CUDA 12.x and 13.x. Check the exact toolkit release and device requirements with the administrator. A driver family or the maximum CUDA version displayed by `nvidia-smi` alone cannot establish wheel and operator compatibility. [PyTorch wheels](https://pytorch.org/get-started/previous-versions/#v291) · [NVIDIA compatibility](https://docs.nvidia.com/deploy/cuda-compatibility/minor-version-compatibility.html)
+
+```bash
+cat /etc/os-release
+uname -m
+python3.11 --version
+nvidia-smi --query-gpu=index,name,driver_version,memory.total,memory.free --format=csv
+df -h "$WORKSPACE"
+python3.11 -m venv .venv
+source .venv/bin/activate
+read -r -p 'Confirmed PyTorch wheel tag (cu126, cu128, cu130 or cpu): ' ICT_WHEEL_TAG
+case "$ICT_WHEEL_TAG" in cu126|cu128|cu130|cpu) ;; *) exit 2 ;; esac
+python -m pip install torch==2.9.1 torchvision==0.24.1 \
+  --index-url "https://download.pytorch.org/whl/$ICT_WHEEL_TAG"
+python -m pip install -c configs/training/v2-constraints.txt \
+  -e '.[preprocess,train-classification,train-yolo26,train-rf-detr,train-anomaly,evaluation,pretrained-safetensors]'
+python -m pip check
+ict --workspace "$WORKSPACE" doctor --device cuda:0 --json
+ict --workspace "$WORKSPACE" doctor --device cuda:1 --json
+ict --workspace "$WORKSPACE" weights list
+ict --workspace "$WORKSPACE" evaluation population --dataset "$DRAFT" --expected-id "$DATASET_ID" --min-support 1
+```
+
+For CPU validation select `cpu` in the wheel step and use `doctor --device cpu`. Windows uses `.venv\Scripts\Activate.ps1`. The validated existing environment uses Python 3.11.9, Torch 2.9.1+cpu and TorchVision 0.24.1+cpu, timm 1.0.26, Ultralytics 8.4.218, RF-DETR 1.12.1, Transformers 5.24.1, Lightning and PyTorch Lightning 2.6.6, Anomalib 2.6.2 and safetensors 0.8.0. The V2 constraints record selected transitive versions and leave platform-specific wheel selection to the PyTorch install step. Review RF-DETR's `train` extra, including native wheel availability for `torch-hungarian`, on the actual target. [RF-DETR package metadata](https://pypi.org/project/rfdetr/1.12.1/) · [Anomalib package metadata](https://pypi.org/project/anomalib/2.6.2/)
+
+Use `.[preprocess]` for lightweight data work, and add `test` for local fixture validation. Install `api` for optional serving and the required model extras for the served artifacts. Use a separate environment for legacy `train-yolo` and `train-rt-detr` because their Ultralytics and Transformers pins differ. The V2 model groups do not require the legacy pins.
+
+Use a local core YAML with one visible GPU per run, or pass an explicit local index in each process. This example starts conservatively.
+
+```yaml
+resources:
+  device: cuda:0
+  precision: fp32
+  batch_size: 1
+  gradient_accumulation: 1
+  workers: 0
+```
+
+For an independently isolated job, set `CUDA_VISIBLE_DEVICES=1` before launching ICT and keep `device: cuda:0` because the visible index is remapped. With both devices visible, use separate core files with `cuda:0` and `cuda:1` and separate run roots. `auto` selects device 0 when supported and falls back to CPU. It does not select a GPU based on free memory. `precision: auto` resolves to FP32 for PreparedDataset training. Check FP16 or native BF16 on the selected device before enabling it. YOLO26 uses FP32 or native BF16 to avoid the upstream FP16 download probe, and PatchCore uses FP32. Existing memory budgets bound execution where supported. The reference dual RTX A5000 server is one execution target.
+
+Stage and verify the approved assets and run the model-specific [Pilot preflight](models.md#staging-and-preview). Confirm source images and RGB crops are visible, and make the separate output volume writable. During an authorized Pilot, retain the ICT contract, progress log and checkpoint records. Use `/usr/bin/time -v` for process RSS and wall time and sample the selected GPU with `nvidia-smi` for device name and memory. Record PyTorch peak allocated/reserved VRAM if available from the run, along with batch and resolution, effective precision, timed Train and Selection counts per epoch or fit, derived throughput and checkpoint bytes. Distinguish sampled GPU usage from allocator peaks. Use measured throughput to set the next horizon. Linux drivers, CUDA execution and actual PCB Pilot timing remain unverified for Step 7.0.
+
+## Existing runtime executors
+
 `ict runtime` runs the same preprocessing stages and model adapters on each target. It accepts existing inputs. It writes job state, structured progress, run metadata, and artifacts below the selected job workspace. Create the workspace first and keep the job directory separate from input data.
 
 | Target | Executor | Scope |

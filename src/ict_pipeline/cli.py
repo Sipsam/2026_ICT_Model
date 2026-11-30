@@ -32,6 +32,7 @@ from .evaluation.prepared_commands import DEFAULT_OUTPUT as PREPARED_EVALUATION_
 from .evaluation.prepared_population import Role
 from .inspection.bundle_commands import bundle_app, export_command, serve_command
 from .inspection.commands import inspect_command
+from .models.asset_commands import app as weights_app
 from .models.contracts import ModelName, Progress, TrainingError
 from .models.optimization.commands import training_data_app
 from .models.registry import AnomalyModel, ClassificationModel, DetectionModel
@@ -68,6 +69,7 @@ app.add_typer(multimodal_app, name="multimodal")
 app.add_typer(domain_app)
 app.add_typer(evaluation_app, name="evaluation")
 app.add_typer(bundle_app, name="bundle")
+app.add_typer(weights_app, name="weights")
 app.command("export")(export_command)
 app.command("serve")(serve_command)
 app.command("recommend")(recommend_command)
@@ -101,10 +103,10 @@ def main(
     """Register options shared by the top-level command."""
     if (workspace is not None or config is not None) and ctx.invoked_subcommand not in {
         "doctor", "data", "train", "detect", "anomaly", "evaluate", "evaluation", "compare", "inspect",
-        "export", "bundle", "serve",
+        "export", "bundle", "serve", "weights",
     }:
         typer.echo("Top-level --workspace and --config apply to doctor, V2 data, train and detect, "
-                   "prepared evaluation, anomaly, visual inspection, export, bundle and serve.", err=True)
+                   "prepared evaluation, anomaly, visual inspection, export, bundle, serve and weights.", err=True)
         raise typer.Exit(code=2)
     ctx.obj = (workspace, config)
 
@@ -532,7 +534,7 @@ def train(
     config_dir: Annotated[Path | None, typer.Option(help="Read the selected model YAML files from this directory.")] = None,
     resume_from: Annotated[Path | None, typer.Option(help="Continue a trusted earlier ICT model run into a new directory.")] = None,
     approve_train: Annotated[bool, typer.Option("--approve-train", help="Authorize training and checkpoint writes.")] = False,
-    dry_run: Annotated[bool, typer.Option(help="Preview the selected configs and output paths.")] = False,
+    dry_run: Annotated[bool, typer.Option(help="Verify PreparedDataset setup without fitting, or preview a legacy run.")] = False,
     group_verification: Annotated[Path | None, typer.Option(help="Passing group verification receipt for scoped Faster R-CNN training.")] = None,
     profile: Annotated[Path | None, typer.Option(help="Architecture D training YAML profile.")] = None,
     expected_id: Annotated[str | None, typer.Option(help="Expected PreparedDataset identity.")] = None,
@@ -588,7 +590,7 @@ def train(
         for name, checkpoints in execute_training(plan, progress):
             typer.echo(f"{name} completed   best {checkpoints.best}   last {checkpoints.last}")
             typer.echo(f"Model run   {plan.destination / name}")
-    except (TrainingError, SetupError, PipelineError) as exc:
+    except (TrainingError, SetupError, PipelineError, DataError) as exc:
         typer.echo(f"Training failed. {exc}", err=True)
         raise typer.Exit(code=1) from None
     except (OSError, ValueError, RuntimeError):
@@ -670,22 +672,36 @@ def _train_prepared(
         "draft": draft, "expected_id": expected_id, "protocol_id": protocol_id, "runs": str(runs),
         "profile": config.model_dump(mode="json"), "resources": core.resources.model_dump(),
     })))
-    if dry_run:
-        return
-    if not approve_train:
+    if not dry_run and not approve_train:
         raise TrainingError("Training requires explicit approval. Review the scope above, then pass --approve-train.")
 
-    if anomaly:
-        from .models.anomaly.training import Request, execute
-    elif detection:
-        from .models.detection.training import Request, execute
-    else:
-        from .models.roi.training import Request, execute
+    if not all(workspace.path(f"{draft}/{name}").is_file() for name in ("draft.json", "objects.jsonl")):
+        raise TrainingError("PreparedDataset metadata or object manifest is missing from the pinned draft.")
+    backend = REGISTRY[model]
+    backend.versions()
+    try:
+        if anomaly:
+            from .models.anomaly.training import Request, execute, _fit
+        elif detection:
+            from .models.detection.training import Request, execute, _fit
+        else:
+            from .models.roi.training import Request, execute, _fit
+    except (ImportError, RuntimeError) as exc:
+        from .models.registry import failure_message
 
-    run = execute(Request(
+        raise TrainingError(failure_message(exc, backend)) from None
+
+    request = Request(
         workspace, model, draft, expected_id, config, profile.resolve().parent, core.resources,
         stage, runs, credentials, source, stop_after_epoch, protocol_id,
-    ), progress)
+    )
+    if dry_run:
+        from .models.readiness import inspect_training
+
+        report = inspect_training(request, _fit, backend)
+        typer.echo(json.dumps(credentials.redact(report)))
+        return
+    run = execute(request, progress)
     metadata = json.loads((run / "run.json").read_bytes())
     typer.echo(f"{model} {metadata['status']}   run {run}")
     for role, record in metadata["checkpoints"].items():

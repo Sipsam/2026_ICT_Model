@@ -1,0 +1,5 @@
+normal_cohort: supplier_normal_research_training
+image_size: 252
+train_limit: 512
+scale: base
+epochs: 2

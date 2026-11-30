@@ -40,17 +40,29 @@ class YOLO26:
                 "padding_value": 114, "pixel_range": [0, 1], "class_offset": 0,
                 "inference_head": "one-to-one (NMS-free)", "max_det": 300}
 
-    def build(self, config, device):
+    def build(self, config, device, *, source_classes=None):
         load_backend()
         from ultralytics.nn.tasks import DetectionModel, yaml_model_load
 
         definition = yaml_model_load(self.architecture(config))
-        definition["nc"] = len(config.classes)
+        definition["nc"] = source_classes or len(config.classes)
         model = DetectionModel(definition, verbose=False)
         model.end2end = True
         if not model.end2end or model.yaml["scale"] != config.scale:
             raise TrainingError("Ultralytics did not initialize the selected YOLO26 end-to-end architecture.")
         return model.to(device).eval()
+
+    def _initialize(self, training):
+        from .initialization import trained_state, transfer
+
+        cfg = training.request.config
+        model = self.build(cfg, "cpu")
+        if cfg.checkpoint and not training.resume:
+            state = trained_state(training, 80)
+            source = self.build(cfg, "cpu", source_classes=80)
+            head = f"model.{len(model.model) - 1}."
+            transfer(state, source, model, (head + "cv3.", head + "one2one_cv3."), training.metadata)
+        return model.to(training.device)
 
     state_model = staticmethod(lambda model: model)
 
@@ -76,10 +88,6 @@ class YOLO26:
 
     def train(self, training):
         cfg, resources = training.request.config, training.request.resources
-        if training.precision == "fp16":
-            raise TrainingError("YOLO26 fp16 uses an upstream pretrained AMP probe. Use fp32 or native BF16.")
-        if training.resume and resources.gradient_accumulation != 1:
-            raise TrainingError("YOLO26 Resume requires gradient_accumulation: 1 for a clean epoch boundary.")
         directory = training.store.directory / "ultralytics"
         directory.mkdir()
         with patch.dict(os.environ, {"YOLO_CONFIG_DIR": str(directory), "YOLO_AUTOINSTALL": "false",
@@ -119,7 +127,7 @@ class YOLO26:
                 return dataset
 
             def get_model(self, cfg=None, weights=None, verbose=True):
-                return adapter.build(training.request.config, training.device)
+                return adapter._initialize(training)
 
             def resume_training(self, checkpoint):
                 if training.resume is None:

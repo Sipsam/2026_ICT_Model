@@ -22,6 +22,7 @@ from ...pipeline.store import RunStore, timestamp
 from ...workspace import Workspace, digest_json, fingerprint_path, new_run_id
 from ..checkpoint import copy_verified, load_verified, publish, tensor_bytes
 from ..contracts import Progress, TrainingError
+from ..readiness import step6_resume_candidate
 from ..registry import DetectionModel, failure_message, prepared_resume_contract, resolve_torch_device
 from .config import DetectionConfig, backend_for
 from .data import DATA_CONTRACT, Cohort, export_coco, select_cohort
@@ -120,7 +121,7 @@ class Training:
         return False
 
 
-def _fit(request: Request, store: RunStore, metadata: dict, progress: Progress, started: float) -> str:
+def _fit(request: Request, store: RunStore, metadata: dict, progress: Progress, started: float, *, dry_run: bool = False) -> str:
     cfg, resources = request.config, request.resources
     backend = backend_for(request.model)
     libraries = backend.versions()
@@ -139,6 +140,16 @@ def _fit(request: Request, store: RunStore, metadata: dict, progress: Progress, 
     dataset = PreparedDataset(request.workspace, request.draft, expected_identity=request.dataset_identity)
     protocol = DevelopmentProtocol.verify(dataset, request.protocol_identity)
     cohort = select_cohort(dataset, cfg.task, cfg.limits(stage), protocol)
+    if stage == "pilot" and any(
+        len({target.category_index for row in rows for target in row.targets}) != len(cfg.classes)
+        for rows in (cohort.train, cohort.validation)
+    ):
+        raise TrainingError("Detection Pilot requires all task classes in Train and Selection.")
+    if request.model == DetectionModel.YOLO:
+        if precision == "fp16":
+            raise TrainingError("YOLO26 fp16 uses an upstream pretrained AMP probe. Use fp32 or native BF16.")
+        if saved and resources.gradient_accumulation != 1:
+            raise TrainingError("YOLO26 Resume requires gradient_accumulation: 1 for a clean epoch boundary.")
     development = protocol.exposure(
         (target.source for row in cohort.train for target in row.targets),
         (target.source for row in cohort.validation for target in row.targets),
@@ -154,7 +165,8 @@ def _fit(request: Request, store: RunStore, metadata: dict, progress: Progress, 
     }
     root = Path(__file__).parents[2]
     code = (*Path(__file__).parent.glob("*.py"), root / "models/registry.py", root / "data/prepared_dataset.py",
-            root / "evaluation/metrics.py", root / "models/checkpoint.py", root / "data/object_dataset.py")
+            root / "evaluation/metrics.py", root / "models/checkpoint.py", root / "data/object_dataset.py",
+            root / "models/readiness.py")
     contract = {
         "model": model_record, "stage": stage, "dataset_identity": dataset.identity, "draft_fingerprints": draft_hashes,
         "cohorts": cohort.record(), "dataset_format": backend.data_format, "dataset_contract": DATA_CONTRACT,
@@ -178,7 +190,7 @@ def _fit(request: Request, store: RunStore, metadata: dict, progress: Progress, 
         contract["development"] = development
         contract["code"].update(protocol_code())
     if saved is not None:
-        candidate = legacy_resume(contract, saved["contract"])
+        candidate = legacy_resume(step6_resume_candidate(contract, saved["contract"]), saved["contract"])
         matched = prepared_resume_contract(candidate, saved["contract"], "models/detection/training.py", (
             "276dfdb3da998c80edb3b7788c6a81fecb4608946beec867725ba980dae9a3d3",
             "9d28dfdff27df1c59fadd6e4398d5cfc0412117d65a69f4cf6d6057a1b9b7451",
@@ -196,22 +208,34 @@ def _fit(request: Request, store: RunStore, metadata: dict, progress: Progress, 
     end_epoch = request.stop_after_epoch or cfg.epochs
     training = Training(request, store, metadata, cohort, device, precision, end_epoch, progress, started)
     training.check_budget()
-    (store.directory / "checkpoints").mkdir()
+    if not dry_run:
+        (store.directory / "checkpoints").mkdir()
     if saved:
         if saved["status"] not in ("completed", "interrupted") or saved["contract"] != contract:
             raise TrainingError("The source detection run is incompatible with the current training contract.")
         records, history = saved["checkpoints"], saved["history"]
         if set(records) != {"best", "last"} or records["last"]["epoch"] != len(history) or len(history) >= end_epoch:
             raise TrainingError("The source detection run has no compatible epoch with remaining training.")
-        for record in {value["path"]: value for value in records.values()}.values():
-            copy_verified(request.resume_from, store.directory, record, artifact_kind="Detection")
+        if not dry_run:
+            for record in {value["path"]: value for value in records.values()}.values():
+                copy_verified(request.resume_from, store.directory, record, artifact_kind="Detection")
         training.resume = load_verified(
-            store.directory, records["last"], backend.checkpoint_format, metadata["contract_fingerprint"],
-            artifact_kind="Detection",
+            request.resume_from if dry_run else store.directory, records["last"], backend.checkpoint_format,
+            metadata["contract_fingerprint"], artifact_kind="Detection",
         )
         if not isinstance(training.resume["training_state"], dict):
             raise TrainingError("The checkpoint does not contain detection training state.")
         metadata.update(history=history, checkpoints=records, validation_metrics=history[-1]["validation"])
+    if dry_run:
+        torch.manual_seed(cfg.seed)
+        model = adapter.state_model(adapter._initialize(training))
+        if training.resume:
+            model.load_state_dict(training.resume["model"], strict=True)
+        metadata["parameters"] = {
+            "total": sum(p.numel() for p in model.parameters()),
+            "trainable": sum(p.numel() for p in model.parameters() if p.requires_grad),
+        }
+        return "preflight_passed"
     if backend.data_format == "coco_view":
         training.dataset_directory = export_coco(
             request.workspace, cohort, dataset.identity, cfg.task, cfg.classes,

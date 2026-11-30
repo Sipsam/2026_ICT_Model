@@ -24,6 +24,7 @@ class Classifier:
     head: nn.Module
     train_modules: tuple[nn.Module, ...]
     full: bool
+    source_tensor_count: int | None = None
 
     def train_mode(self) -> None:
         self.model.train(self.full)
@@ -88,6 +89,7 @@ class ClassificationAdapter:
         self.validate(config)
         model, preprocessing = self.create(backend, config.image_size)
         blocks = self.blocks(model, config)
+        source_tensor_count = None
         if weights is not None:
             assert output is not None
             if not weights.path.is_file():
@@ -110,6 +112,7 @@ class ClassificationAdapter:
                     ):
                         raise ValueError
                     model.load_state_dict(state, strict=True)
+                    source_tensor_count = len(state)
                 except (ValueError, RuntimeError, OSError, EOFError, TypeError, pickle.UnpicklingError):
                     raise TrainingError("Pretrained tensors must match the registered backend's flat state dictionary.") from None
         head = self.replace_head(model)
@@ -118,7 +121,7 @@ class ClassificationAdapter:
         model.requires_grad_(full)
         for module in modules:
             module.requires_grad_(True)
-        return Classifier(model, head, modules, full), preprocessing
+        return Classifier(model, head, modules, full, source_tensor_count), preprocessing
 
     def blocks(self, model: nn.Module, config: ClassificationConfig) -> tuple[nn.Module, ...]:
         return ()
