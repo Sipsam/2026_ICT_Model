@@ -107,10 +107,10 @@ def _decode_image(
 def decode_image(
     data: bytes, *, expected_format: Literal["JPEG", "PNG"] | None = None,
     max_width: int = MAX_IMAGE_PIXELS, max_height: int = MAX_IMAGE_PIXELS,
-    max_pixels: int = MAX_IMAGE_PIXELS, inspection_rgb: bool = False,
+    max_pixels: int = MAX_IMAGE_PIXELS, inspection_rgb: bool = False, detailed_errors: bool = False,
 ):
     try:
-        from PIL import Image
+        from PIL import Image, UnidentifiedImageError
     except ImportError:
         raise InspectionError("Inspection requires Pillow from the existing preprocess or detector extra.") from None
 
@@ -118,8 +118,9 @@ def decode_image(
         with Image.open(BytesIO(data), formats=("JPEG", "PNG")) as image:
             width, height = image.size
             if (not 0 < width <= max_width or not 0 < height <= max_height
-                    or width * height > min(MAX_IMAGE_PIXELS, max_pixels)
-                    or getattr(image, "is_animated", False)
+                    or width * height > min(MAX_IMAGE_PIXELS, max_pixels)):
+                raise ImageError("image_dimensions_exceeded" if detailed_errors else "invalid_image")
+            if (getattr(image, "is_animated", False)
                     or (expected_format is not None and image.format != expected_format)):
                 raise ImageError("invalid_image")
             image_format = cast(Literal["JPEG", "PNG"], image.format)
@@ -134,7 +135,13 @@ def decode_image(
             pixels = image.convert("RGB") if inspection_rgb else None
         source = ImageSource(width=width, height=height, format=image_format, sha256=hashlib.sha256(data).hexdigest())
         return source, pixels
-    except (OSError, ValueError, SyntaxError, Image.DecompressionBombError, Image.DecompressionBombWarning):
+    except (Image.DecompressionBombError, Image.DecompressionBombWarning):
+        raise ImageError("image_dimensions_exceeded" if detailed_errors else "invalid_image") from None
+    except UnidentifiedImageError:
+        if detailed_errors and data and not data.startswith((b"\xff\xd8", b"\x89PNG\r\n\x1a\n")):
+            raise ImageError("unsupported_image_format") from None
+        raise ImageError("invalid_image") from None
+    except (OSError, ValueError, SyntaxError):
         raise ImageError("invalid_image") from None
 
 

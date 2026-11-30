@@ -2,7 +2,7 @@
 
 import asyncio
 from collections.abc import AsyncGenerator
-from typing import Literal
+from typing import Literal, Protocol
 
 from fastapi import Request
 from python_multipart.exceptions import MultipartParseError
@@ -20,8 +20,16 @@ MAX_DETAILS_BYTES = 32 * 1024
 IMAGE_FORMATS: dict[str, Literal["JPEG", "PNG"]] = {"image/jpeg": "JPEG", "image/png": "PNG"}
 
 
+class UploadLimits(Protocol):
+    @property
+    def max_request_bytes(self) -> int: ...
+
+    @property
+    def upload_timeout_seconds(self) -> float: ...
+
+
 class UploadParser(MultiPartParser):
-    def __init__(self, request: Request, settings: APISettings, max_files: int) -> None:
+    def __init__(self, request: Request, settings: UploadLimits, max_files: int) -> None:
         # The total body is bounded before it reaches the parser. Keep private
         # pixels and metadata out of the OS spool directory.
         self.spool_max_size = settings.max_request_bytes
@@ -74,7 +82,7 @@ async def _bounded_stream(request: Request, limit: int) -> AsyncGenerator[bytes,
             yield data[start:start + 64 * 1024]
 
 
-async def read_form(request: Request, settings: APISettings, max_files: int) -> FormData:
+async def read_form(request: Request, settings: UploadLimits, max_files: int) -> FormData:
     length = request.headers.get("content-length")
     if length is not None:
         if not length.isascii() or not length.isdecimal():

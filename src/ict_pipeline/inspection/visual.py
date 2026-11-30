@@ -16,13 +16,30 @@ from ..evaluation.prepared import ANOMALY_SCORE_DETAILS, DETECTOR_CAPTURE, _budg
 from ..evaluation.prepared_population import Task, class_order
 from ..models.contracts import TrainingError
 from ..workspace import Workspace, digest_json
-from .contracts import Identifier, VisualError
+from .contracts import Identifier, MAX_IMAGE_PIXELS, VisualError
 from .service import ImageError, decode_image, read_image_bytes
 from .visual_artifacts import BindingError, ScorePolicy, verify_composition
 from .visual_config import VisualConfig
 from .visual_geometry import check_map, clip_box, coverage, extract_roi, roi_map
 
 IDENTIFIER = TypeAdapter(Identifier)
+
+
+def verify_visual_composition(workspace: Workspace, config: VisualConfig):
+    try:
+        return verify_composition(workspace, config)
+    except BindingError as exc:
+        raise VisualError(exc.kind + "_incompatible", "artifact_verification") from None
+    except (TrainingError, EvaluationError, DataError, ImportError, OSError, ValueError, TypeError, KeyError) as exc:
+        message = str(exc).casefold()
+        code = "incompatible_composition"
+        if "fingerprint" in message or "sha-256" in message:
+            code = "artifact_fingerprint_mismatch"
+        if isinstance(exc, FileNotFoundError) or "checkpoint is missing" in message:
+            code = "artifact_missing"
+        if config.eligibility == "deployment" and "deployment eligibility" in message:
+            code = "deployment_ineligible"
+        raise VisualError(code, "artifact_verification") from None
 
 
 def _failure(stage: str, error: Exception, code: str) -> dict:
@@ -112,24 +129,15 @@ class VisualInspector:
 
     @classmethod
     def load(cls, workspace: Workspace, config: VisualConfig, resources: ResourceSettings):
+        started = perf_counter()
+        return cls.from_verified(config, resources, verify_visual_composition(workspace, config), started=started)
+
+    @classmethod
+    def from_verified(cls, config: VisualConfig, resources: ResourceSettings, verified, *, started: float):
         if (resources.batch_size != 1 or resources.workers != 0 or resources.gradient_accumulation != 1
                 or resources.precision not in ("auto", "fp32")):
             raise VisualError("unsupported_runtime", "configuration")
-        started = perf_counter()
-        try:
-            sources, bindings, exposure = verify_composition(workspace, config)
-        except BindingError as exc:
-            raise VisualError(exc.kind + "_incompatible", "artifact_verification") from None
-        except (TrainingError, EvaluationError, DataError, ImportError, OSError, ValueError, TypeError, KeyError) as exc:
-            message = str(exc).casefold()
-            code = "incompatible_composition"
-            if "fingerprint" in message or "sha-256" in message:
-                code = "artifact_fingerprint_mismatch"
-            if isinstance(exc, FileNotFoundError) or "checkpoint is missing" in message:
-                code = "artifact_missing"
-            if config.eligibility == "deployment" and "deployment eligibility" in message:
-                code = "deployment_ineligible"
-            raise VisualError(code, "artifact_verification") from None
+        sources, bindings, exposure = verified
         predictors, models = {}, {}
         # Torch RNG, Python RNG and NumPy RNG are restored for sequential consumers.
         from ..models.anomaly.adapter import isolated_seed
@@ -158,6 +166,10 @@ class VisualInspector:
                 raise
             except Exception as exc:
                 raise VisualError(_failure(key, exc, "model_initialization_failed")["code"], key) from None
+            try:
+                _budget(resources, runtime["device"], started)
+            except EvaluationError:
+                raise VisualError("resource_exhaustion", key) from None
             models[key] = {
                 "id": str(source.name), "task": source.task, "class_order": class_order(source.task),
                 "run_id": source.run.name, "run_json_sha256": source.run_sha256, "checkpoint": source.checkpoint,
@@ -179,7 +191,8 @@ class VisualInspector:
         return cls(config, resources, predictors, bindings, provenance)
 
     def inspect(self, image: Path | bytes, request_id: str, *, domain: str | None = None,
-                heatmaps: bool = False) -> VisualResult:
+                heatmaps: bool = False, max_dimension: int = MAX_IMAGE_PIXELS,
+                detailed_input_errors: bool = False) -> VisualResult:
         started = perf_counter()
         result = {
             "schema_version": 1, "request_id": None, "source": None, "state": "inference_failed",
@@ -203,9 +216,11 @@ class VisualInspector:
             data = read_image_bytes(image, profile.max_bytes) if isinstance(image, Path) else image
             if not isinstance(data, bytes) or len(data) > profile.max_bytes:
                 return self._failed(result, "input", "invalid_image")
-            source, pixels = decode_image(data, max_pixels=profile.max_pixels, inspection_rgb=True)
+            source, pixels = decode_image(data, max_pixels=profile.max_pixels, inspection_rgb=True,
+                                          max_width=max_dimension, max_height=max_dimension,
+                                          detailed_errors=detailed_input_errors)
         except ImageError as exc:
-            return self._failed(result, "input", "missing_image" if str(exc) == "missing_image" else "invalid_image")
+            return self._failed(result, "input", str(exc))
         except Exception as exc:
             return self._failed(result, **_failure("input", exc, "invalid_image"))
         result["source"] = source.model_dump()

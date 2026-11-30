@@ -19,32 +19,46 @@ from .contracts import VisualError
 from .visual_config import VisualConfig
 
 
-def run_visual(ctx, image: Path, reference: Path, request_id: str | None, domain: str | None,
-               output: str | None, visualize: bool):
+def visual_context(ctx):
+    root = Path.cwd()
+    workspace_option, core_path = ctx.obj
+    core = load_core_config(root, config_path=core_path, environ=os.environ,
+                            overrides={"workspace": workspace_option} if workspace_option else {})
+    return (Workspace(root / core.workspace if core.workspace else root), core.resources,
+            SetupFiles.read(root, None).credentials(os.environ))
+
+
+def read_visual_config(workspace, credentials, reference: Path) -> VisualConfig:
+    path = reference if reference.is_absolute() else workspace.path(reference.as_posix())
+    credentials.protect_path(str(path), "Inspection configuration")
+    config = VisualConfig.model_validate_json(json.dumps(read_yaml_mapping(path.read_text(encoding="utf-8-sig"))))
+    protect_visual_config(credentials, config)
+    return config
+
+
+def protect_visual_config(credentials, config: VisualConfig):
+    credentials.protect_path(config.draft, "Inspection dataset")
+    for value in (config.profile.coverage_reference, config.fusion.threshold_source, *config.profile.accepted_domains):
+        if value is not None:
+            credentials.protect_path(value, "Inspection input")
+    for source in (config.detector, config.classifier, config.anomaly):
+        for item in (source.run, source.calibration.reference if source.calibration else None,
+                     source.policy.reference if source.policy else None):
+            if item is not None:
+                credentials.protect_path(item, "Inspection artifact")
+
+
+def run_visual(ctx, image: Path, reference: Path | None, request_id: str | None, domain: str | None,
+               output: str | None, visualize: bool, *, bundle: str | None = None, expected_id: str | None = None):
     try:
         from .visual import VisualInspector, _failure
 
         if visualize and output is None:
             raise VisualError("visualization_requires_output", "configuration")
-        root = Path.cwd()
-        workspace_option, core_path = ctx.obj
-        core = load_core_config(root, config_path=core_path, environ=os.environ,
-                                overrides={"workspace": workspace_option} if workspace_option else {})
-        workspace = Workspace(root / core.workspace if core.workspace else root)
-        credentials = SetupFiles.read(root, None).credentials(os.environ)
-        path = reference if reference.is_absolute() else workspace.path(reference.as_posix())
-        credentials.protect_path(str(path), "Inspection configuration")
-        config = VisualConfig.model_validate_json(json.dumps(read_yaml_mapping(path.read_text(encoding="utf-8-sig"))))
-        credentials.protect_path(config.draft, "Inspection dataset")
-        for value in (request_id, domain, str(image), config.profile.coverage_reference,
-                      config.fusion.threshold_source, *config.profile.accepted_domains):
+        workspace, resources, credentials = visual_context(ctx)
+        for value in (request_id, domain, str(image), bundle):
             if value is not None:
                 credentials.protect_path(value, "Inspection input")
-        for source in (config.detector, config.classifier, config.anomaly):
-            for item in (source.run, source.calibration.reference if source.calibration else None,
-                         source.policy.reference if source.policy else None):
-                if item is not None:
-                    credentials.protect_path(item, "Inspection artifact")
         try:
             source = image if image.is_absolute() else workspace.path(image.as_posix())
         except (ValueError, OSError, RuntimeError):
@@ -55,12 +69,27 @@ def run_visual(ctx, image: Path, reference: Path, request_id: str | None, domain
                 raise VisualError("invalid_output_path", "publication")
             credentials.protect_path(output, "Inspection output")
             folder = workspace.path(f"{output}/{new_run_id()}", writable=True)
-            for run in (config.detector.run, config.classifier.run, config.anomaly.run):
-                require_separate_output(workspace.path(run), folder)
         with redirect_stdout(sys.stderr):
-            inspector = VisualInspector.load(workspace, config, core.resources)
+            if bundle is None:
+                config = read_visual_config(workspace, credentials, reference)
+                manifest = None
+                inspector = VisualInspector.load(workspace, config, resources)
+            else:
+                from .bundle import verify_bundle
+                from time import perf_counter
+
+                started = perf_counter()
+                manifest, verified = verify_bundle(workspace, bundle, expected_id)
+                config = manifest.config
+                protect_visual_config(credentials, config)
+                inspector = VisualInspector.from_verified(config, resources, verified, started=started)
+            if folder is not None:
+                for run in (config.detector.run, config.classifier.run, config.anomaly.run):
+                    require_separate_output(workspace.path(run), folder)
             result = inspector.inspect(source, new_run_id() if request_id is None else request_id,
                                        domain=domain, heatmaps=visualize)
+            if manifest is not None:
+                result.record["bundle_id"] = manifest.bundle_id
             if folder is not None:
                 try:
                     published = replace(result, record=deepcopy(result.record))

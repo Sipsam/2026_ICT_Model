@@ -30,6 +30,7 @@ from .evaluation.contracts import EvaluationConfig, EvaluationError, EvaluationS
 from .evaluation.domain_commands import domain_app
 from .evaluation.prepared_commands import DEFAULT_OUTPUT as PREPARED_EVALUATION_OUTPUT, evaluation_app, run_prepared
 from .evaluation.prepared_population import Role
+from .inspection.bundle_commands import bundle_app, export_command, serve_command
 from .inspection.commands import inspect_command
 from .models.contracts import ModelName, Progress, TrainingError
 from .models.optimization.commands import training_data_app
@@ -66,6 +67,9 @@ app.add_typer(training_data_app, name="training-data")
 app.add_typer(multimodal_app, name="multimodal")
 app.add_typer(domain_app)
 app.add_typer(evaluation_app, name="evaluation")
+app.add_typer(bundle_app, name="bundle")
+app.command("export")(export_command)
+app.command("serve")(serve_command)
 app.command("recommend")(recommend_command)
 app.command("inspect")(inspect_command)
 app.command()(status)
@@ -96,10 +100,11 @@ def main(
 ) -> None:
     """Register options shared by the top-level command."""
     if (workspace is not None or config is not None) and ctx.invoked_subcommand not in {
-        "doctor", "data", "train", "detect", "anomaly", "evaluate", "evaluation", "compare", "inspect"
+        "doctor", "data", "train", "detect", "anomaly", "evaluate", "evaluation", "compare", "inspect",
+        "export", "bundle", "serve",
     }:
         typer.echo("Top-level --workspace and --config apply to doctor, V2 data, train and detect, "
-                   "prepared evaluation, anomaly, and inspect with --visual-config.", err=True)
+                   "prepared evaluation, anomaly, visual inspection, export, bundle and serve.", err=True)
         raise typer.Exit(code=2)
     ctx.obj = (workspace, config)
 

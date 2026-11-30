@@ -85,7 +85,10 @@ def test_cli_load_and_help_do_not_import_ml_libraries(tmp_path: Path) -> None:
         from importlib.abc import MetaPathFinder
         from types import ModuleType
 
-        blocked = {"torch", "torchvision", "timm", "ultralytics", "rfdetr", "transformers", "cupy", "cuda", "pynvml", "mlflow", "PIL"}
+        blocked = {
+            "torch", "torchvision", "timm", "ultralytics", "rfdetr", "transformers", "cupy", "cuda", "pynvml",
+            "mlflow", "PIL", "fastapi", "starlette", "uvicorn", "python_multipart",
+        }
         attempted: list[str] = []
 
         class BlockMLImports(MetaPathFinder):
@@ -106,6 +109,9 @@ def test_cli_load_and_help_do_not_import_ml_libraries(tmp_path: Path) -> None:
         app(["train", "--help"], standalone_mode=False)
         app(["evaluate", "--help"], standalone_mode=False)
         app(["inspect", "--help"], standalone_mode=False)
+        app(["export", "--help"], standalone_mode=False)
+        app(["bundle", "--help"], standalone_mode=False)
+        app(["serve", "--help"], standalone_mode=False)
         app(["compare", "--help"], standalone_mode=False)
         app(["runs", "--help"], standalone_mode=False)
         app(["report", "--help"], standalone_mode=False)

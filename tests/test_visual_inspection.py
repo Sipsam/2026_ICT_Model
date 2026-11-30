@@ -304,4 +304,150 @@ def test_official_visual_cli(reserved, cpu, monkeypatch):
     with np.load(saved / "image-heatmap.npz", allow_pickle=False) as heatmap:
         assert heatmap["valid_mask"].any()
         assert heatmap["raw_map"].shape == (record["source"]["height"], record["source"]["width"])
+
+    from ict_pipeline.inspection.bundle import export_bundle, verify_bundle
+    from ict_pipeline.inspection import bundle as bundle_module
+
+    settings["fusion"]["max_rois"] = 4
+    config_path.write_text(json.dumps(settings), encoding="utf-8")
+    cli = CliRunner()
+    prefix = ["--workspace", str(workspace.root), "--config", str(core)]
+    exported = cli.invoke(app, [*prefix, "export", "--visual-config", str(config_path)])
+    assert exported.exit_code == 0, (exported.output, exported.exception)
+    bundle = json.loads(exported.stdout)
+    reference, bundle_id = bundle["bundle"], bundle["bundle_id"]
+    bundle_config = VisualConfig.model_validate_json(json.dumps(settings))
+    assert export_bundle(workspace, bundle_config, resources)[0] == reference
+    manifest, _ = verify_bundle(workspace, reference, bundle_id)
+    assert manifest.exposure["shared_protocol_verified"] and not manifest.deployment_eligible
+    assert manifest.exposure["calibration_union"]["groups"] > 0
+    assert manifest.components["anomaly"]["calibration_status"] == "supplied_roi_diagnostic"
+    for command in ("verify", "info"):
+        checked = cli.invoke(app, [*prefix, "bundle", command, reference, "--expected-bundle-id", bundle_id])
+        assert checked.exit_code == 0 and json.loads(checked.stdout)["bundle_id"] == bundle_id, checked.output
+    inspected = cli.invoke(app, [*prefix, "inspect", str(image), "--bundle", reference,
+                                "--expected-bundle-id", bundle_id, "--request-id", "from-cli"])
+    cli_record = json.loads(inspected.stdout)
+    assert cli_record["bundle_id"] == bundle_id and cli_record["objects"]
+
+    for invalid_path in ("../bundle.json", str(workspace.path(reference)), "outputs/bundles/../bundle.json"):
+        with pytest.raises(VisualError):
+            verify_bundle(workspace, invalid_path)
+    with pytest.raises(VisualError, match="bundle_identity_mismatch"):
+        verify_bundle(workspace, reference, "0" * 64)
+    manifest_path = workspace.path(reference)
+    saved_manifest = manifest_path.read_bytes()
+    try:
+        manifest_path.write_text(json.dumps({**json.loads(saved_manifest), "schema_version": 2}), encoding="utf-8")
+        with pytest.raises(VisualError, match="incompatible_bundle"):
+            verify_bundle(workspace, reference)
+    finally:
+        manifest_path.write_bytes(saved_manifest)
+    with pytest.raises(VisualError, match="artifact_fingerprint_mismatch"):
+        export_bundle(workspace, bundle_config.model_copy(update={"classifier": bundle_config.classifier.model_copy(
+            update={"sha256": "0" * 64})}), resources)
+    classifier_run = workspace.path(f"{bundle_config.classifier.run}/run.json")
+    saved_run = classifier_run.read_bytes()
+    try:
+        from ict_pipeline.workspace import digest_json
+
+        altered_run = json.loads(saved_run)
+        altered_run["contract"]["class_order"].reverse()
+        altered_run["contract_fingerprint"] = digest_json(altered_run["contract"])
+        classifier_run.write_text(json.dumps(altered_run), encoding="utf-8")
+        with pytest.raises(VisualError, match="incompatible_composition"):
+            verify_bundle(workspace, reference)
+    finally:
+        classifier_run.write_bytes(saved_run)
+    checkpoint = workspace.path(manifest.components["anomaly"]["reference"])
+    with checkpoint.open("r+b") as stream:
+        first_byte = stream.read(1)
+        stream.seek(0)
+        stream.write(bytes([first_byte[0] ^ 1]))
+    try:
+        with pytest.raises(VisualError, match="artifact_fingerprint_mismatch"):
+            verify_bundle(workspace, reference)
+    finally:
+        with checkpoint.open("r+b") as stream:
+            stream.write(first_byte)
+    moved = checkpoint.with_suffix(".fixture")
+    checkpoint.rename(moved)
+    try:
+        with pytest.raises(VisualError, match="artifact_missing"):
+            verify_bundle(workspace, reference)
+    finally:
+        moved.rename(checkpoint)
+    assert len(list(manifest_path.parent.parent.iterdir())) == 1
+    changed_profile = bundle_config.model_copy(update={
+        "profile": bundle_config.profile.model_copy(update={"min_width": 1}),
+    })
+    with monkeypatch.context() as patch:
+        patch.setattr(VisualInspector, "from_verified", lambda *args, **kwargs: inspector)
+
+        def failed_write(target, payload):
+            assert payload["bundle_id"] != bundle_id
+            target.write_bytes(b"partial")
+            raise OSError("synthetic interrupted publication")
+
+        patch.setattr(bundle_module, "atomic_write_json", failed_write)
+        with pytest.raises(OSError, match="interrupted"):
+            export_bundle(workspace, changed_profile, resources)
+    assert list(manifest_path.parent.parent.iterdir()) == [manifest_path.parent]
+
+    from importlib.util import find_spec
+
+    if all(find_spec(package) for package in ("fastapi", "httpx", "python_multipart")):
+        import socket
+        from ipaddress import ip_address
+
+        from fastapi.testclient import TestClient
+
+        from ict_pipeline.api import visual_app
+
+        real_load = visual_app.load_bundle
+        loads = []
+
+        def counted_load(*args):
+            loads.append(True)
+            return real_load(*args)
+
+        offline_connect = socket.socket.connect
+
+        def loopback_connect(sock, address):
+            # Windows asyncio builds its self-pipe from a loopback socket pair.
+            if isinstance(address, tuple) and ip_address(address[0]).is_loopback:
+                return socket.SocketType.connect(sock, address)
+            return offline_connect(sock, address)
+
+        monkeypatch.setattr(socket.socket, "connect", loopback_connect)
+        monkeypatch.setattr(visual_app, "load_bundle", counted_load)
+        api = visual_app.create_visual_app(workspace, reference, resources, expected_id=bundle_id)
+        with TestClient(api) as client:
+            assert client.get("/health").json() == {"status": "ok"}
+            assert client.get("/ready").json()["bundle_id"] == bundle_id
+            public = client.get("/v1/models").json()
+            assert public["models"]["anomaly"]["id"] == "patchcore"
+            assert "reference" not in json.dumps(public)
+            payload = image.read_bytes()
+            upload = ("../../untouched.png", payload, "application/octet-stream")
+            response = client.post("/v1/predictions", files={"image": upload},
+                                   data={"details": json.dumps({"request_id": "from-cli", "source_id": "camera"})})
+            assert response.status_code == 200, response.text
+            assert response.headers["X-Request-ID"] == "from-cli"
+            http_record = response.json()
+            assert http_record["source_id"] == "camera" and http_record["elapsed_ms"] > 0
+            for key in ("schema_version", "request_id", "bundle_id", "source", "state", "execution", "quality",
+                        "domain", "coverage", "reasons", "failures", "objects", "rejected_candidates", "detector",
+                        "research_only", "deployment_eligible", "research_normal_candidate"):
+                assert http_record[key] == cli_record[key], key
+            mixed = client.post("/v1/predictions/batch", headers={"X-Request-ID": "lot-1"},
+                                files=[("images", upload), ("images", ("empty.png", b"", "image/png"))],
+                                data={"details": json.dumps({"items": [{"request_id": "from-cli"}, {}]})})
+            assert mixed.status_code == 200, mixed.text
+            batch = mixed.json()
+            assert batch["request_id"] == "lot-1"
+            assert [item["status"] for item in batch["items"]] == [200, 422]
+            assert batch["items"][0]["inspection"]["objects"] == http_record["objects"]
+            assert len(loads) == 1
+        assert api.state.active is None and api.state.executor is None
     assert fingerprint_path(workspace.root / "data") == before
