@@ -4,7 +4,7 @@ import hashlib
 import json
 import stat
 from collections import Counter, defaultdict
-from collections.abc import Iterable, Iterator
+from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass
 from itertools import combinations
 from math import ceil, floor, isfinite
@@ -260,9 +260,11 @@ class PreparedDataset:
             targets.append(DetectionTarget(row, index, tuple(ann["bbox"]), ann_id if type(ann_id) in (str, int) else None))
         return DetectionImage(image_id, image, size, tuple(targets), tuple(pending))
 
-    def detection_view(self, split: ResearchSplit, mode: DetectionMode = "inspection_region") -> Iterator[DetectionImage]:
+    def detection_view(self, split: ResearchSplit, mode: DetectionMode = "inspection_region", *,
+                       include_source: Callable[[ObjectSample], bool] | None = None) -> Iterator[DetectionImage]:
         for image_id, rows in self._images.items():
-            if rows[0].draft_split == split and any(row.disposition != "review" for row in rows):
+            if (rows[0].draft_split == split and (include_source is None or include_source(rows[0]))
+                    and any(row.disposition != "review" for row in rows)):
                 yield self.detection_image(image_id, mode)
 
     def classification_view(self, split: ResearchSplit) -> Iterator[ClassificationSample]:
@@ -316,6 +318,12 @@ class PreparedDataset:
                         raise DataError("Prepared dataset crop fingerprint mismatch.")
                     checked["crops"] += 1
         return checked
+
+    def pixel_fingerprints(self) -> set[str]:
+        """Return recorded byte fingerprints without rereading the referenced pixels."""
+        return {row.image_sha256 for row in self._rows.values()} | {
+            row.crop_sha256 for row in self._rows.values() if row.crop_sha256 is not None
+        }
 
     def summary(self) -> dict:
         valid = [row for row in self._rows.values() if row.disposition != "review"]

@@ -182,10 +182,12 @@ def select_policy(workspace: Workspace, evaluation: str, requirements: Requireme
         definition = {"review": "object score meets the threshold", "defect_target": "prepared object defect label",
                       "score": "1 - P(normal)" if task == Task.CLASSIFICATION else "higher anomaly score indicates defect"}
     result = select(totals, events, requirements)
+    protocol_id = report["protocol"].get("development_protocol_identity")
     return publish(workspace, output, {
         "kind": "policy", "schema_version": SCHEMA_VERSION, "created_at": timestamp(), "id": new_run_id(),
         "source_evaluation": evaluation, "evaluation_fingerprint": report["artifact_fingerprint"],
         "dataset_identity": report["dataset_identity"], "role": Role.POLICY, "population": report["population"],
+        **({"development_protocol_identity": protocol_id} if protocol_id is not None else {}),
         "model": report["model"], "score_contract": report["score_contract"], "definition": definition,
         "calibration_reference": calibration_reference,
         "calibration_fingerprint": calibration["artifact_fingerprint"] if calibration else None,

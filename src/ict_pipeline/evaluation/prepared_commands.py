@@ -134,19 +134,34 @@ def population(
     ctx: typer.Context,
     dataset: Annotated[Path, typer.Option()],
     expected_id: Annotated[str, typer.Option()],
-    task: Annotated[Task, typer.Option()],
+    task: Annotated[Task | None, typer.Option(help="Inspect one task. Defaults to all prepared tasks.")] = None,
+    min_support: Annotated[int | None, typer.Option(min=1, help="Require this many objects per class or eligible anomaly cohort in each role.")] = None,
 ) -> None:
     """Inspect the research view and potential group partitions without model inference."""
     from .prepared import read_draft
-    from .prepared_population import eligible, population as build_population
+    from .development_protocol import DevelopmentProtocol
+    from .prepared_population import development_support, eligible, population as build_population
 
     with guarded(ctx) as settings:
         prepared = read_draft(settings.workspace, settings.reference(dataset), expected_id)
-        rows, inventory = eligible(prepared, task)
-        print_json({"dataset_identity": prepared.identity, "task": task, **inventory,
-                    "partitions_before_checkpoint_selection_exclusions": {
-                        role.value: build_population(rows, task, role, set())[1] for role in Role
-                    }})
+        summary = prepared.summary()
+        common = {
+            "dataset_identity": prepared.identity, "development_protocol": DevelopmentProtocol.build(prepared).record,
+            "duplicate_evidence": {key: summary[key] for key in (
+                "exact_duplicate_groups", "near_duplicate_candidates",
+                "near_candidates_crossing_supplier_splits", "draft_groups_with_cross_supplier_near_candidates",
+            )},
+        }
+        inventories = {}
+        for selected in (task,) if task is not None else Task:
+            rows, inventory = eligible(prepared, selected)
+            inventories[selected] = {
+                "task": selected, **inventory, "development_support": development_support(prepared, selected, rows, min_support),
+                "partitions_before_checkpoint_selection_exclusions": {
+                    role.value: build_population(rows, selected, role, set())[1] for role in Role
+                },
+            }
+        print_json({**common, **inventories[task]} if task is not None else {**common, "tasks": inventories})
 
 
 @evaluation_app.command()

@@ -13,6 +13,9 @@ import torch
 from ...config.settings import Credentials, ResourceSettings
 from ...data.model import DataError
 from ...data.prepared_dataset import CLASSIFICATION_CLASSES, PreparedDataset
+from ...evaluation.development_protocol import (
+    DevelopmentProtocol, legacy_resume, protocol_code, verify_resume_exposure, verify_resume_protocol,
+)
 from ...disk import MIB
 from ...environment.monitor import _rss
 from ...pipeline.store import RunStore, timestamp
@@ -41,6 +44,7 @@ class Request:
     credentials: Credentials
     resume_from: Path | None = None
     stop_after_epoch: int | None = None
+    protocol_identity: str | None = None
 
 
 class _TimeBudgetReached(Exception):
@@ -169,8 +173,13 @@ def _fit(request: Request, store: RunStore, metadata: dict, progress: Progress, 
     manifest_paths = [draft_root.path(name) for name in ("draft.json", "objects.jsonl")]
     manifest_before = [fingerprint_path(path) for path in manifest_paths]
     dataset = PreparedDataset(request.workspace, request.draft, expected_identity=request.dataset_identity)
+    protocol = DevelopmentProtocol.verify(dataset, request.protocol_identity)
     train_rows, val_rows = load_views(dataset)
+    if protocol:
+        val_rows = tuple(row for row in val_rows if protocol.selects(row.source))
     saved = read_run(request.resume_from) if request.resume_from else None
+    if saved is not None:
+        verify_resume_protocol(saved["contract"], request.protocol_identity)
     if saved is not None and not saved.get("checkpoints"):
         raise TrainingError("The source run has no published classification checkpoint.")
     stage = saved.get("contract", {}).get("stage") if saved is not None else request.stage
@@ -180,6 +189,11 @@ def _fit(request: Request, store: RunStore, metadata: dict, progress: Progress, 
     if cap is not None and cap < len(train_rows):
         indices = sorted(Random(config.seed).sample(range(len(train_rows)), cap))
         train_rows = tuple(train_rows[index] for index in indices)
+    development = protocol.exposure(
+        (row.source for row in train_rows), (row.source for row in val_rows), "classification target RGB crops",
+    ) if protocol else None
+    if saved is not None:
+        verify_resume_exposure(saved["contract"], development)
     torch.manual_seed(config.seed)
     adapter = backend.load()
     weights = resolve_initialization(
@@ -216,12 +230,16 @@ def _fit(request: Request, store: RunStore, metadata: dict, progress: Progress, 
         "initialization": initialization, "runtime": runtime, "code": _code_record(),
         "resources": resources.model_dump(exclude={"time_budget_seconds", "memory_budget_mib"}),
     }
+    if development is not None:
+        contract["development"] = development
+        contract["code"].update(protocol_code())
     if saved is not None:
-        matched = prepared_resume_contract(contract, saved["contract"], "models/roi/training.py", (
+        candidate = legacy_resume(contract, saved["contract"])
+        matched = prepared_resume_contract(candidate, saved["contract"], "models/roi/training.py", (
             "a4ccc92f395440c1e2e6fa040b07219a1a509741024b3ae50bcb3fae1913e761",
             "293c3e2a3103c557d0c1aa9bfd3176c9d31b871b49756613b7bb45dc3a06783e",
         ))
-        if matched is not contract:
+        if matched == saved["contract"] and matched != contract:
             metadata["resume_execution_code"] = contract["code"]
             contract = matched
     metadata.update(

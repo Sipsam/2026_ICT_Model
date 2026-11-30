@@ -22,6 +22,12 @@ from .data import Preprocessing
 COMPONENTS_DISABLED = dict(pre_processor=False, post_processor=False, evaluator=False, visualizer=False)
 
 
+class IndexedImageFolder(ImageFolder):
+    def __getitem__(self, index: int):
+        pixels, label = super().__getitem__(index)
+        return pixels, label, index
+
+
 @contextmanager
 def isolated_seed(seed: int, device: str = "cpu"):
     python_state, numpy_state = random.getstate(), np.random.get_state()
@@ -164,7 +170,7 @@ class EfficientAD:
             with Image.open(file) as image:
                 return image.convert("RGB")
 
-        data = ImageFolder(path, transform=transform, loader=read_rgb)
+        data = IndexedImageFolder(path, transform=transform, loader=read_rgb)
         return torch.utils.data.DataLoader(data, batch_size=1, shuffle=True)
 
     def optimizer(self, module, steps):

@@ -12,6 +12,7 @@ from PIL import Image
 
 from ...data.model import Box
 from ...data.prepared_dataset import DetectionImage, DetectionMode, PreparedDataset
+from ...evaluation.development_protocol import DevelopmentProtocol
 from ...workspace import Workspace, atomic_write_json, digest_json
 from ..contracts import TrainingError
 
@@ -40,13 +41,18 @@ class Cohort:
         return result
 
 
-def select_cohort(dataset: PreparedDataset, mode: DetectionMode, limits: tuple[int | None, int | None]) -> Cohort:
+def select_cohort(dataset: PreparedDataset, mode: DetectionMode, limits: tuple[int | None, int | None],
+                  protocol: DevelopmentProtocol | None = None) -> Cohort:
+    train_view = dataset.detection_view("train", mode)
+    selection_view = (dataset.detection_view("validation", mode, include_source=protocol.selects)
+                      if protocol else dataset.detection_view("validation", mode))
     train, validation = (
-        tuple(islice((row for row in dataset.detection_view(role, mode) if not row.pending), limit))
-        for role, limit in zip(("train", "validation"), limits, strict=True)
+        tuple(islice((row for row in view if not row.pending), limit))
+        for view, limit in zip((train_view, selection_view), limits, strict=True)
     )
     if not train or not validation:
-        raise TrainingError("Detection requires eligible annotated images in both Train and Validation.")
+        validation_role = "Selection" if protocol else "Validation"
+        raise TrainingError(f"Detection requires eligible annotated images in both Train and {validation_role}.")
     groups = set()
     ids = set()
     for index, rows in enumerate((train, validation)):
@@ -110,8 +116,11 @@ def coco_rows(rows: Iterable[DetectionImage], classes: tuple[str, ...], *, image
 
 
 def export_coco(workspace: Workspace, cohort: Cohort, identity: str, mode: DetectionMode,
-                classes: tuple[str, ...]) -> Path:
-    key = digest_json([DATA_CONTRACT, "rfdetr-coco", identity, mode, classes, cohort.record()])
+                classes: tuple[str, ...], *, protocol_identity: str | None = None) -> Path:
+    inputs = [DATA_CONTRACT, "rfdetr-coco", identity, mode, classes, cohort.record()]
+    if protocol_identity is not None:
+        inputs.append(protocol_identity)
+    key = digest_json(inputs)
     root = workspace.path(f"data/derived/ict-detection/{key}", writable=True)
     for role, rows in (("train", cohort.train), ("valid", cohort.validation)):
         target = workspace.path(f"data/derived/ict-detection/{key}/{role}/_annotations.coco.json", writable=True)

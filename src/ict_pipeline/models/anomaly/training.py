@@ -13,8 +13,12 @@ from torch.utils.data import DataLoader
 from ...config.settings import Credentials, ResourceSettings, is_filesystem_path
 from ...data.model import DataError
 from ...data.prepared_dataset import PreparedDataset
+from ...data.preprocessing.common import raw_file_sha256
 from ...disk import MIB
 from ...environment.monitor import _rss
+from ...evaluation.development_protocol import (
+    DevelopmentProtocol, legacy_resume, protocol_code, verify_resume_exposure, verify_resume_protocol,
+)
 from ...pipeline.store import RunStore, timestamp
 from ...workspace import Workspace, digest_json, fingerprint_path, new_run_id
 from ..checkpoint import copy_verified, load_verified, publish, tensor_bytes
@@ -40,6 +44,7 @@ class Request:
     credentials: Credentials
     resume_from: Path | None = None
     stop_after_epoch: int | None = None
+    protocol_identity: str | None = None
 
 
 class TimeBudgetReached(Exception):
@@ -102,6 +107,8 @@ def _gradient_epochs(request, adapter, module, train, auxiliary, device, precisi
         raise TrainingError("No remaining anomaly epochs after the verified checkpoint.")
     for epoch in range(first, end + 1):
         totals = {}
+        auxiliary_members = set()
+        auxiliary_draws = 0
         module.train()
         optimizer.zero_grad(set_to_none=True)
         stage = f"anomaly Train epoch {epoch}"
@@ -119,6 +126,8 @@ def _gradient_epochs(request, adapter, module, train, auxiliary, device, precisi
                         aux_iterator = iter(auxiliary)
                         item = next(aux_iterator)
                     aux_images = item[0].to(device)
+                    auxiliary_members.update(item[2].tolist())
+                    auxiliary_draws += len(aux_images)
                 images = batch["image"].to(device)
                 group_capacity = accumulation * resources.batch_size
                 group_size = min(group_capacity, len(train.dataset) - index // accumulation * group_capacity)
@@ -147,8 +156,14 @@ def _gradient_epochs(request, adapter, module, train, auxiliary, device, precisi
             "optimizer": optimizer.state_dict(), "scaler": scaler.state_dict(), "step": step,
             "scheduler": scheduler.state_dict(),
         })
-        yield epoch, state, {"loss": {key: value / len(train.dataset) for key, value in totals.items()},
-                             "optimizer_steps": steps_per_epoch, "schedule": schedule}
+        effective = {"loss": {key: value / len(train.dataset) for key, value in totals.items()},
+                     "optimizer_steps": steps_per_epoch, "schedule": schedule}
+        if auxiliary is not None:
+            effective["auxiliary_exposure"] = {
+                "draws": auxiliary_draws, "unique_images": len(auxiliary_members),
+                "membership_fingerprint": digest_json(sorted(auxiliary_members)),
+            }
+        yield epoch, state, effective
 
 
 def _fit(request, store, metadata, progress, started):
@@ -164,6 +179,8 @@ def _fit(request, store, metadata, progress, started):
         raise TrainingError("EfficientAD requires batch_size: 1.")
     device = resolve_torch_device(torch, resources.device, backend.devices, precision=precision)
     resume = read_run(request.resume_from, for_resume=True) if request.resume_from else None
+    if resume:
+        verify_resume_protocol(resume["contract"], request.protocol_identity)
     stage = resume["contract"]["stage"] if resume else request.stage
     limits = cfg.limits(stage)
     if not cfg.checkpoint and (is_efficientad or stage != "smoke"):
@@ -173,7 +190,13 @@ def _fit(request, store, metadata, progress, started):
     paths = [request.workspace.path(f"{request.draft}/{filename}") for filename in ("objects.jsonl", "draft.json")]
     draft_hashes = [fingerprint_path(path) for path in paths]
     dataset = PreparedDataset(request.workspace, request.draft, expected_identity=request.dataset_identity)
-    train, val, cohorts = select_cohorts(dataset, cfg.normal_cohort, limits)
+    protocol = DevelopmentProtocol.verify(dataset, request.protocol_identity)
+    train, val, cohorts = select_cohorts(dataset, cfg.normal_cohort, limits, protocol)
+    development = protocol.exposure(
+        (row.source for row in train), (row.source for row in val), f"{cfg.normal_cohort} with conflicting normal crops excluded",
+    ) if protocol else None
+    if resume:
+        verify_resume_exposure(resume["contract"], development)
     encoder = encoder_id(request.model, cfg)
     weight_path, aux_path = None, None
     if cfg.checkpoint:
@@ -238,6 +261,14 @@ def _fit(request, store, metadata, progress, started):
             "resources": resources.model_dump(exclude={"memory_budget_mib", "time_budget_seconds"}),
             "code": {path.relative_to(root).as_posix(): fingerprint_path(path) for path in files},
         }
+        if development is not None:
+            contract["development"] = development
+            contract["code"].update(protocol_code())
+        if resume:
+            candidate = legacy_resume(contract, resume["contract"])
+            if candidate == resume["contract"] and candidate != contract:
+                metadata["resume_execution_code"] = contract["code"]
+                contract = candidate
         metadata.update(model=model_record, contract=contract, contract_fingerprint=digest_json(contract),
                         eligibility={"research": "functional smoke" if stage == "smoke" else "annotation-level internal research",
                                      "deployment": "unverified",
@@ -262,6 +293,16 @@ def _fit(request, store, metadata, progress, started):
         train_loader = DataLoader(CropDataset(train, dataset.identity, prep), shuffle=not is_patchcore, **options)
         val_loader = DataLoader(CropDataset(val, dataset.identity, prep), **options)
         auxiliary = adapter.auxiliary_loader(aux_path, cfg) if aux_path else None
+        if auxiliary is not None:
+            files = [Path(path) for path, _ in auxiliary.dataset.samples]
+            hashes = [raw_file_sha256(path) for path in files]
+            if protocol and not set(hashes).isdisjoint(dataset.pixel_fingerprints()):
+                raise TrainingError("EfficientAD auxiliary data contains exact PreparedDataset image or crop bytes.")
+            metadata["auxiliary_exposure"] = {
+                "source_fingerprint": cfg.auxiliary.sha256, "provenance": cfg.auxiliary.provenance,
+                "eligible_images": len(files), "indexed_population_fingerprint": digest_json(hashes),
+                "source_independence": "declared provenance with production and near-duplicate independence unverified",
+            }
         checkpoint_dir = store.directory / "checkpoints"
         checkpoint_dir.mkdir()
         if saved:

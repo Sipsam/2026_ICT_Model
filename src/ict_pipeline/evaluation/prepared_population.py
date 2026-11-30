@@ -6,7 +6,9 @@ from enum import StrEnum
 from pathlib import Path
 
 from ..data.object_dataset import ObjectSample
-from ..data.prepared_dataset import CLASSIFICATION_CLASSES, DEFECT_CLASSES, REGION_CLASSES, PreparedDataset
+from ..data.prepared_dataset import (
+    CLASSIFICATION_CLASSES, DEFECT_CLASSES, REGION_CLASSES, PreparedDataset, ResearchSplit, _class_index,
+)
 from ..workspace import digest_json
 from .contracts import EvaluationError
 
@@ -65,12 +67,12 @@ def _size(row: ObjectSample) -> tuple[int, int]:
     return x1 - x0, y1 - y0
 
 
-def eligible(dataset: PreparedDataset, task: Task) -> tuple[list[Member], dict]:
+def eligible(dataset: PreparedDataset, task: Task, split: ResearchSplit = "validation") -> tuple[list[Member], dict]:
     rows = []
     pending = 0
     review_only = 0
     if task == Task.CLASSIFICATION:
-        for item in dataset.classification_view("validation"):
+        for item in dataset.classification_view(split):
             rows.append(Member(item.source, item.crop, (item.source,), (item.class_index,), _size(item.source)))
     elif task == Task.ANOMALY:
         # Reuse the training adapter's eligibility checks and manifest order per cohort.
@@ -83,8 +85,8 @@ def eligible(dataset: PreparedDataset, task: Task) -> tuple[list[Member], dict]:
                                    _size(source), cohort))
     else:
         review_only = sum(all(row.disposition == "review" for row in objects)
-                          for objects in dataset._images.values() if objects[0].draft_split == "validation")
-        for image in dataset.detection_view("validation", task):
+                          for objects in dataset._images.values() if objects[0].draft_split == split)
+        for image in dataset.detection_view(split, task):
             if image.pending:
                 pending += 1
                 continue
@@ -112,6 +114,9 @@ def eligible(dataset: PreparedDataset, task: Task) -> tuple[list[Member], dict]:
 def selection_groups(rows: list[Member], task: Task, contract: dict) -> set[str]:
     """Reconstruct checkpoint-selection exposure from the ordered, fingerprinted training cohorts."""
     records = contract["cohorts"]
+    development = contract.get("development")
+    if development is not None:
+        rows = [row for row in rows if group_role(row.source.group_id) == Role.SELECTION]
 
     def verified(items: list[Member], record: dict, field: str, key) -> list[Member]:
         count = record[field]
@@ -136,6 +141,12 @@ def selection_groups(rows: list[Member], task: Task, contract: dict) -> set[str]
             row.source.image_id, row.source.group_id, "validation", row.source.provider_split,
             [target.object_id for target in row.targets],
         ])
+    if development is not None:
+        from .development_protocol import exposure_record
+
+        record = exposure_record(target for row in selected for target in row.targets)
+        if not selected or record != development["selection"]:
+            raise EvaluationError("Cannot verify the Development Protocol Selection exposure.")
     return {row.source.group_id for row in selected}
 
 
@@ -179,3 +190,67 @@ def statistics(rows: list[Member], task: Task) -> dict:
         )),
         "cohorts": dict(Counter(row.cohort for row in rows if row.cohort is not None)),
     }
+
+
+def development_support(dataset: PreparedDataset, task: Task, validation: list[Member],
+                        minimum: int | None = None) -> dict:
+    """Count eligible inputs before model profile limits and explain exclusions."""
+    from .development_protocol import DevelopmentProtocol
+
+    assigned = {str(role): [] for role in ("train", *DEVELOPMENT_ROLES)}
+    images = {role: [] for role in assigned}
+    for objects in dataset._images.values():
+        images[DevelopmentProtocol.role(objects[0])].append(objects)
+    for row in validation:
+        assigned[DevelopmentProtocol.role(row.source)].append(row)
+    if task == Task.ANOMALY:
+        from ..models.anomaly.data import _samples, conflicting_normals
+
+        normal = _samples(dataset, "supplier_normal_research_training", "train", "normal")
+        conflicts = conflicting_normals(dataset, {row.source.image_id for row in normal})
+        assigned["train"] = [
+            Member(row.source, row.crop, (row.source,), (0,), _size(row.source), row.cohort)
+            for row in normal if row.source.object_id not in conflicts
+        ]
+    else:
+        assigned["train"], _ = eligible(dataset, task, "train")
+
+    result = {}
+    for role, members in assigned.items():
+        stat = statistics(members, task) if role == "train" else population(members, task, Role(role), set())[1]
+        source_images = images[role]
+        objects = [row for image in source_images for row in image]
+        if task == Task.ANOMALY:
+            candidates = Counter()
+            for row in objects:
+                if row.disposition == "review":
+                    candidates["pending_review"] += 1
+                elif row.object_state == "normal":
+                    candidates["supplier_normal"] += 1
+                elif _class_index(row) is not None:
+                    candidates["known_defect"] += 1
+                else:
+                    candidates["other_defect"] += 1
+            stat["candidates"] = {key: candidates[key] for key in (
+                "supplier_normal", "verified_normal", "known_defect", "other_defect", "pending_review",
+            )}
+            stat["conflicting_normal_excluded_from_fit"] = len(conflicts) if role == "train" else 0
+            required = ({"supplier_normal_fit": len(members)} if role == "train" else
+                        {key: stat["cohorts"].get(key, 0) for key in ANOMALY_COHORTS})
+        elif family(task) == "detection":
+            review_only = sum(all(row.disposition == "review" for row in image) for image in source_images)
+            mixed = sum(any(row.disposition == "review" for row in image) for image in source_images) - review_only
+            stat.update(review_only_images_excluded=review_only, mixed_pending_images_excluded=mixed,
+                        detection_view_images_before_pending_exclusion=len(members) + mixed,
+                        detection_view_boxes_before_pending_exclusion=sum(row.disposition != "review" for row in objects))
+            required = stat["target_classes"]
+        else:
+            stat["objects_outside_classification_view"] = len(objects) - stat["objects"]
+            required = stat["target_classes"]
+        stat["missing_required_support"] = [key for key, count in required.items() if not count]
+        if minimum is not None:
+            below = [f"{key}={count}" for key, count in required.items() if count < minimum]
+            if below:
+                raise EvaluationError(f"{task} {role} support below requested minimum {minimum}: {', '.join(below)}.")
+        result[role] = stat
+    return result

@@ -7,6 +7,7 @@ import torch
 from torchvision.transforms import InterpolationMode
 from torchvision.transforms.functional import normalize, pil_to_tensor, resize
 
+from ...evaluation.development_protocol import exposure_record
 from ...training_storage import guard_training_write
 from ..checkpoint import tensor_bytes
 from ..contracts import TrainingError
@@ -100,15 +101,47 @@ class RFDETR:
         module = RFDETRModelModule(model_cfg, official, load_encoder_weights=False)
         data = RFDETRDataModule(model_cfg, official)
         adapter = self
+        pinned = training.request.protocol_identity is not None
+        train_rows, selection_rows = training.cohort.train, training.cohort.validation
 
         class Monitor(ModelCheckpoint):
             start_step = 0
 
+            def on_fit_start(self, trainer, pl_module):
+                if pinned:
+                    for native, rows in ((data._dataset_train, train_rows), (data._dataset_val, selection_rows)):
+                        expected = [(row.image_id, len(row.targets)) for row in rows]
+                        actual = [(native.coco.imgs[key]["source_image_id"], len(native.coco.imgToAnns[key]))
+                                  for key in native.ids]
+                        if actual != expected:
+                            raise TrainingError("RF-DETR native COCO population differs from the reserved input.")
+
             def on_train_epoch_start(self, trainer, pl_module):
                 self.start_step = trainer.global_step
+                self.train_ids = set()
 
             def on_train_batch_start(self, trainer, pl_module, batch, batch_idx):
                 training.check_budget()
+                if pinned:
+                    self.train_ids.update(self.batch_ids(batch, train_rows))
+
+            @staticmethod
+            def batch_ids(batch, rows):
+                ids = {int(target["image_id"].item()) for target in batch[1]}
+                if any(not 1 <= key <= len(rows) for key in ids):
+                    raise TrainingError("RF-DETR batch contains an image outside its reserved input.")
+                return ids
+
+            def on_validation_epoch_start(self, trainer, pl_module):
+                self.selection_ids = set()
+
+            def on_validation_batch_start(self, trainer, pl_module, batch, batch_idx, dataloader_idx=0):
+                if pinned:
+                    self.selection_ids.update(self.batch_ids(batch, selection_rows))
+
+            def on_validation_epoch_end(self, trainer, pl_module):
+                if pinned and self.selection_ids != set(range(1, len(selection_rows) + 1)):
+                    raise TrainingError("RF-DETR Validation did not cover the reserved Selection input.")
 
             def on_before_backward(self, trainer, pl_module, loss):
                 if not loss.isfinite().all().item():
@@ -142,12 +175,16 @@ class RFDETR:
                         metrics[key] = float(number)
                 epoch = trainer.current_epoch + 1
                 was_training = pl_module.model.training
+                backend_train = exposure_record(
+                    target.source for key in self.train_ids for target in train_rows[key - 1].targets
+                ) if pinned else None
                 try:
                     stopped = training.record_epoch(
                         adapter, pl_module, epoch, train_loss=float(trainer.callback_metrics["train/loss"]),
                         optimizer_steps=trainer.global_step - self.start_step,
                         validation_loss=float(trainer.callback_metrics["val/loss"]), backend_metrics=metrics,
                         state={"lightning": native},
+                        backend_train_exposure=backend_train,
                     )
                 finally:
                     pl_module.model.train(was_training)

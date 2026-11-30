@@ -186,7 +186,51 @@ Select `inspection_region`, `defect_aware`, or `anomaly` with `evaluation popula
 
 ### Roles and reuse
 
-The source Run and evaluation require the same PreparedDataset identity. The PreparedDataset validates manifest, provider split, Train and Validation roles, source, group, and recorded duplicate isolation. Supplier split remains a provenance field. `research-validation` evaluates the complete eligible research view and can overlap with training-time checkpoint selection. The versioned group hash assigns each Validation group to one of `selection`, `calibration`, and `policy`. Calibration and Policy additionally exclude entire groups used in the supplied Run's training-time Validation. ICT reconstructs and verifies the actual selection membership using the Run's saved cohort fingerprint. When training consumed the complete Validation view, as the current classifier does, the same Run and Draft cannot provide an isolated Calibration or Policy population. A split planned before training with separately reserved development groups is needed for that workflow. If support remains too small, group-aware cross-fitting can be evaluated in a later protocol.
+Prepare the shared Development Protocol with `evaluation population` before training. The command derives an identity from the pinned PreparedDataset and the existing `sha256-group-mod-3-v1` assignment. This deterministic policy has no configurable seed. Draft Train remains Train. Every Research Validation group is assigned once to Selection, Calibration, or Policy, with its linked images, boxes and crops following the same role across all three families. Supplier split and recorded duplicate evidence stay in the PreparedDataset. Keep `development_protocol.identity` with the experiment configuration and use the same value for each model.
+
+```powershell
+$Population = ict --workspace $Workspace --config $Core evaluation population --dataset $Draft --expected-id $DatasetId --min-support 1 | ConvertFrom-Json
+$ProtocolId = $Population.development_protocol.identity
+ict --workspace $Workspace --config $Core train --model efficientnetv2_s --dataset $Draft --expected-id $DatasetId --protocol-id $ProtocolId --profile $ClassifierProfile --stage smoke --approve-train
+ict --workspace $Workspace --config $Core train --model fasterrcnn_resnet50_fpn_v2 --dataset $Draft --expected-id $DatasetId --protocol-id $ProtocolId --profile $DetectorProfile --stage smoke --approve-train
+ict --workspace $Workspace --config $Core train --model patchcore --dataset $Draft --expected-id $DatasetId --protocol-id $ProtocolId --profile $AnomalyProfile --stage smoke --approve-train
+ict --workspace $Workspace --config $Core evaluate --run $Run --dataset $Draft --expected-id $DatasetId --artifact-sha256 $CheckpointSha --role selection
+```
+
+Use the corresponding profiles and core resources for each adapter. Inspect `tasks.<task>.development_support` for all four tasks before a shared experiment. With `--task`, read `development_support` directly. `--min-support` checks each target class for classification and detection, the eligible supplier-normal fit cohort for anomaly Train, and each supported anomaly evaluation cohort in the three evaluation roles. Choose experiment-specific minima before training. Counts are measured before stage limits. The report includes detection exclusions for mixed pending and review-only images, and anomaly normal fit exclusions for conflicting boxes. Verified Normal remains unavailable.
+
+With `--protocol-id`, the actual loader populations use eligible Train and Selection, with any profile limits applied after role filtering. Classification weights and sampling originate in Train. Detection uses the same bounded sources in TorchVision, native YOLO, and RF-DETR COCO. COCO reuse keys include the protocol and the actual cohort. RF-DETR also records the distinct Train members it sampled each epoch. Anomaly uses eligible Train normals for model fit and gradient training. PatchCore still publishes a complete memory bank in a single fit. EfficientAD records its pinned auxiliary source and per-epoch sampled exposure. A pinned run rejects auxiliary files with exact PreparedDataset image or crop bytes. Record auxiliary source independence separately.
+
+`run.json` records the protocol, eligibility policy, and actual loader input counts and fingerprints in `contract.development`. Resume uses the original `--protocol-id` and requires the same dataset, profile, eligibility and actual Train and Selection populations. A changed protocol or population requires a fresh Run. Existing research-only workflows can omit the pin and continue using their original Research Validation paths.
+
+ICT verifies the Run's protocol and reconstructs its actual Selection membership from its cohort fingerprints. `--role selection` evaluates the full eligible reserved Selection role and reports overlap with checkpoint selection, which can be smaller for bounded training. `research-validation` evaluates the complete eligible research view. Calibration and Policy isolate the Run's selection exposure by source group. Legacy runs that used all Research Validation groups have no remaining eligible Calibration or Policy population in that view and fail. Compare models on matching protocol and population fingerprints. Keep Training, Selection, Calibration and Policy provenance for every constituent Run before combining models in Step 5.
+
+For the AI Hub object draft `c52466dac7f6ed7b08e1a355fc5b6001d973431d9f51c03246e81e8706bdeb96`, the research protocol identity is `10c6c8c52b4f5c7c9faf6be2f621c5c3bed884f2321cfb674a448010cb5ba6ab`. The four role populations retain all 373 recorded near-duplicate links, including 82 supplier-split crossing pairs across 73 groups.
+
+| Role | All images / groups | Classification objects / images / groups | Detection boxes / images / groups | Anomaly eligible objects / images / groups |
+| --- | ---: | ---: | ---: | ---: |
+| Train | 22,282 / 21,976 | 25,682 / 13,106 / 12,930 | 46,044 / 22,267 / 21,963 | 19,019 / 9,631 / 9,487 |
+| Selection | 1,875 / 1,856 | 2,203 / 1,112 / 1,102 | 3,928 / 1,874 / 1,855 | 3,928 / 1,874 / 1,855 |
+| Calibration | 1,857 / 1,838 | 2,161 / 1,095 / 1,083 | 3,836 / 1,857 / 1,838 | 3,836 / 1,857 / 1,838 |
+| Policy | 1,816 / 1,800 | 2,056 / 1,057 / 1,048 | 3,754 / 1,815 / 1,799 | 3,754 / 1,815 / 1,799 |
+
+| Support | Train | Selection | Calibration | Policy |
+| --- | ---: | ---: | ---: | ---: |
+| Classification normal | 10,680 | 904 | 886 | 880 |
+| Cold solder, both views | 2,342 | 184 | 207 | 194 |
+| Classification misalignment | 3,096 | 277 | 273 | 224 |
+| Short, both views | 1,541 | 130 | 145 | 110 |
+| Missing, both views | 4,999 | 446 | 403 | 401 |
+| Tombstone, both views | 3,024 | 262 | 247 | 247 |
+| Defect-aware normal | 19,017 | 1,631 | 1,533 | 1,572 |
+| Defect-aware misalignment | 3,092 | 277 | 273 | 224 |
+| Defect-aware other defect | 12,029 | 998 | 1,028 | 1,006 |
+| Anomaly supplier normal candidates | 19,019 | 1,631 | 1,533 | 1,572 |
+| Anomaly known defect candidates | 15,002 | 1,299 | 1,275 | 1,176 |
+| Anomaly other defect candidates | 12,029 | 998 | 1,028 | 1,006 |
+| Anomaly pending review | 43 | 3 | 0 | 2 |
+
+Both detection tasks have the same eligible box count. Inspection Region maps every eligible box to its single target class. The mixed-pending exclusion removes one Train image and six valid boxes, and review-only exclusion removes 14 Train images and one each from Selection and Policy. The anomaly fit population consists of the 19,019 supplier-normal Train candidates. There were zero conflicting Train normals at the existing overlap cutoff and zero Verified Normal candidates in all roles. These counts establish annotation-level feasibility. Production board and session independence remain unverified, and earlier development access still applies.
 
 The report records group and population fingerprints, checkpoint selection overlap and exclusions, supplier counts, class and cohort counts, dimensions, and bounded error review references. The role labels record activity within ICT. Earlier human access and other research activity outside the supplied Run remain historical exposure. There is no production-independence evidence. This workflow does not accept Train, Internal Test, External Development or External Test as evaluation roles. Official Test access follows the separate [dataset integrity protocol](dataset-integrity.md).
 

@@ -199,16 +199,17 @@ def calibrate(workspace: Workspace, evaluation: str, method: str, output: str, *
         raise EvaluationError("Detection calibration requires a verified backend per-box score contract.")
     scores, labels = _inputs(report, rows)
     parameters, objective = _fit(method, scores, labels)
-    target = {
-        "classification": {"label": "six-class closed-set class; binary probability is 1 - P(normal)"},
-        "anomaly": {"label": "supplier-research normal versus known and other defects",
-                    "cohorts": report["population"]["cohorts"], "verified_normal": False,
-                    "score_output": "normal reference percentile" if method == "normal-quantile" else
-                    "research-label probability" if method == "logistic" else "native score"},
-        "detection": {"label": "retained box matched to a same-class annotation at the fixed IoU, one box per GT",
-                      "iou": report["profile"]["match_iou"], "candidate_cap": report["metrics"]["matching"],
-                      "limitations": "Partial background annotations. Missed GT and image-level defect probability are outside this target."},
-    }[family(task)]
+    if task == Task.CLASSIFICATION:
+        target = {"label": "six-class closed-set class; binary probability is 1 - P(normal)"}
+    elif task == Task.ANOMALY:
+        target = {"label": "supplier-research normal versus known and other defects",
+                  "cohorts": report["population"]["cohorts"], "verified_normal": False,
+                  "score_output": "normal reference percentile" if method == "normal-quantile" else
+                  "research-label probability" if method == "logistic" else "native score"}
+    else:
+        target = {"label": "retained box matched to a same-class annotation at the fixed IoU, one box per GT",
+                  "iou": report["profile"]["match_iou"], "candidate_cap": report["metrics"]["matching"],
+                  "limitations": "Partial background annotations. Missed GT and image-level defect probability are outside this target."}
     body = {
         "schema_version": SCHEMA_VERSION, "kind": "calibration", "id": new_run_id(), "created_at": timestamp(),
         "source_evaluation": evaluation, "evaluation_fingerprint": report["artifact_fingerprint"],
@@ -219,12 +220,16 @@ def calibrate(workspace: Workspace, evaluation: str, method: str, output: str, *
                         "ece": "count-weighted absolute mean score minus observed frequency per bin"},
         "research_only": True,
     }
+    protocol_id = report["protocol"].get("development_protocol_identity")
+    if protocol_id is not None:
+        body["development_protocol_identity"] = protocol_id
     body["fit_diagnostics"] = {"scope": "in-sample", **_diagnostics(report, rows, body, bins)}
     if diagnostic:
         other = read_artifact(workspace, diagnostic, "evaluation")
         role = other["protocol"]["role"]
         if (role not in (Role.SELECTION, Role.POLICY) or other["dataset_identity"] != report["dataset_identity"]
                 or other["score_contract"] != report["score_contract"]
+                or other["protocol"].get("development_protocol_identity") != protocol_id
                 or (family(task) == "detection" and other["profile"]["match_iou"] != target["iou"])):
             raise EvaluationError("Calibration diagnostics require a compatible distinct Selection or Policy evaluation.")
         other_rows = prediction_rows(workspace, other)
@@ -239,4 +244,6 @@ def calibration_population(workspace: Workspace, artifact: dict, report: dict, r
     fit = source_evaluation(workspace, artifact)
     if fit["dataset_identity"] != report["dataset_identity"] or fit["population"]["checkpoint_selection_overlap_groups"]:
         raise EvaluationError("Calibration fit population identity or role differs.")
+    if fit["protocol"].get("development_protocol_identity") != report["protocol"].get("development_protocol_identity"):
+        raise EvaluationError("Calibration and Policy Development Protocol identities differ.")
     _disjoint(prediction_rows(workspace, fit), rows)

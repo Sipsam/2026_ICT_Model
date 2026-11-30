@@ -3,17 +3,18 @@
 from dataclasses import dataclass
 from itertools import chain
 from pathlib import Path
+from typing import TYPE_CHECKING
 
-import torch
 from PIL import Image
-from torchvision.transforms import functional as F
 
 from ...data.model import DataError
 from ...data.object_dataset import ObjectSample
 from ...data.prepared_dataset import AnomalyCohort, PreparedDataset
+from ...evaluation.development_protocol import DevelopmentProtocol
 from ...workspace import digest_json
 from ..contracts import TrainingError
-from ..roi.data import read_crop
+if TYPE_CHECKING:
+    from torch import Tensor
 
 VALIDATION = (
     "normal_research_validation", "known_defect_evaluation", "other_defect_evaluation",
@@ -28,6 +29,8 @@ class Sample:
     cohort: AnomalyCohort
 
     def read(self) -> Image.Image:
+        from ..roi.data import read_crop
+
         assert self.source.crop_xyxy is not None
         x0, y0, x1, y1 = self.source.crop_xyxy
         try:
@@ -48,28 +51,38 @@ def _samples(dataset: PreparedDataset, cohort: AnomalyCohort, role: str, conditi
     return tuple(result)
 
 
-def select_cohorts(dataset: PreparedDataset, normal_cohort: AnomalyCohort, limits: tuple[int | None, int | None]):
+def conflicting_normals(dataset: PreparedDataset, image_ids: set[str]) -> set[str]:
+    conflicts = set()
+    for image_id in image_ids:
+        for left, right, _ in dataset.overlapping_annotations(image_id):
+            if {left.object_state, right.object_state} == {"normal", "defect"}:
+                conflicts.add(left.object_id if left.object_state == "normal" else right.object_id)
+    return conflicts
+
+
+def select_cohorts(dataset: PreparedDataset, normal_cohort: AnomalyCohort, limits: tuple[int | None, int | None],
+                   protocol: DevelopmentProtocol | None = None):
     if normal_cohort not in ("verified_normal_training", "supplier_normal_research_training"):
         raise DataError("Select a normal training cohort.")
     normal = _samples(dataset, normal_cohort, "train", "normal")
     validation = {cohort: _samples(dataset, cohort, "validation",
                                    "normal" if cohort == VALIDATION[0] else "defect" if cohort != VALIDATION[-1] else None)
                   for cohort in VALIDATION}
+    if protocol:
+        validation = {key: tuple(item for item in rows if protocol.selects(item.source))
+                      for key, rows in validation.items()}
     val = tuple(chain.from_iterable(validation.values()))
     for field in ("image_id", "group_id"):
         if {getattr(s.source, field) for s in normal} & {getattr(s.source, field) for s in val}:
             raise DataError("A source image or group crosses anomaly Train and Validation.")
-    conflicts = set()
-    for image_id in {sample.source.image_id for sample in normal}:
-        for left, right, _ in dataset.overlapping_annotations(image_id):
-            if {left.object_state, right.object_state} == {"normal", "defect"}:
-                conflicts.add(left.object_id if left.object_state == "normal" else right.object_id)
+    conflicts = conflicting_normals(dataset, {sample.source.image_id for sample in normal})
     eligible = tuple(sample for sample in normal if sample.source.object_id not in conflicts)
     train = eligible[:limits[0]]
     if not train:
         raise DataError(f"No eligible normal training crops in {normal_cohort}.")
     if not val:
-        raise DataError("Anomaly requires a non-empty Validation population.")
+        role = "Selection" if protocol else "Validation"
+        raise DataError(f"Anomaly requires a non-empty {role} population.")
     selected = {key: rows[:limits[1]] for key, rows in validation.items()}
 
     def record(rows, available):
@@ -93,7 +106,9 @@ class Preprocessing:
                 "padding": [0, 0, 0, 0], "normalization": "ImageNet" if self.imagenet else "backend internal",
                 "augmentation": "none for PreparedDataset crops"}
 
-    def tensor(self, image: Image.Image) -> torch.Tensor:
+    def tensor(self, image: Image.Image) -> "Tensor":
+        from torchvision.transforms import functional as F
+
         if image.mode != "RGB" or min(image.size) < 1:
             raise TrainingError("Expected a non-empty RGB object crop.")
         tensor = F.pil_to_tensor(image.resize((self.size, self.size), Image.Resampling.BILINEAR)).float().div_(255)

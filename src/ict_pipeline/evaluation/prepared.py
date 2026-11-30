@@ -22,6 +22,7 @@ from ..models.registry import AnomalyModel, ClassificationModel, DetectionModel,
 from ..pipeline.store import RunStore, timestamp
 from ..workspace import Workspace, atomic_write_json, digest_json, new_run_id
 from .contracts import EvaluationError
+from .development_protocol import DevelopmentProtocol
 from .prepared_population import Role, Task, class_order, eligible, family, group_role, population, selection_groups
 
 SCHEMA_VERSION = 1
@@ -131,6 +132,7 @@ def source_evaluation(workspace: Workspace, artifact: dict) -> dict:
     if (report["status"] != "completed" or report["artifact_fingerprint"] != artifact["evaluation_fingerprint"]
             or report["dataset_identity"] != artifact["dataset_identity"]
             or report["protocol"]["role"] != artifact["role"] or report["score_contract"] != artifact["score_contract"]
+            or report["protocol"].get("development_protocol_identity") != artifact.get("development_protocol_identity")
             or report["population"] != artifact["population"]):
         raise EvaluationError("The recorded source evaluation differs from the derived artifact contract.")
     return report
@@ -450,11 +452,16 @@ def _compute(request, attempt, base, started, progress, stage) -> dict:
     contract = metadata["contract"]
     stage("population")
     dataset = read_draft(workspace, request.draft, request.dataset_id)
+    development = contract.get("development")
+    if development is not None and DevelopmentProtocol.build(dataset).record != development["protocol"]:
+        raise EvaluationError("Training Development Protocol does not match the PreparedDataset assignment.")
     rows, inventory = eligible(dataset, task)
     exposed = selection_groups(rows, task, contract)
     members, scope = population(rows, task, request.role, exposed)
     if not members:
         raise EvaluationError("No eligible samples for this role after checkpoint-selection group isolation.")
+    if development is not None and scope["checkpoint_selection_groups_excluded"]:
+        raise EvaluationError("Reserved role overlaps the Run's Development Protocol Selection exposure.")
     bases = [_base_record(dataset, member, task, request.role) for member in members]
     runtime = _runtime(name, request.resources)
     check_budget = lambda: _budget(request.resources, runtime["device"], started)
@@ -528,12 +535,16 @@ def _compute(request, attempt, base, started, progress, stage) -> dict:
     return {
         **base, "model": model, "training_run": {"id": run.name, "run_json_sha256": run_sha,
         "dataset_identity": contract["dataset_identity"], "cohorts": contract["cohorts"], "stage": contract["stage"],
-        "selection_group_fingerprint": digest_json(sorted(exposed)), "training_seed": contract["profile"].get("seed")},
+        "selection_group_fingerprint": digest_json(sorted(exposed)), "training_seed": contract["profile"].get("seed"),
+        **({"development": development} if development is not None else {}),
+        **({"auxiliary_exposure": metadata["auxiliary_exposure"]} if "auxiliary_exposure" in metadata else {})},
         "dataset_identity": dataset.identity, "population": scope, "score_contract": score_contract,
         "profile": profile.model_dump(), "requested_resources": request.resources.model_dump(), "runtime": runtime,
         "prediction_key": cache_key, "predictions": predictions, "timing": timing, "metrics": result,
         "cohort_statistics": inventory, "error_review": review, "research_only": True,
         "protocol": {"role": request.role, "task": task, "target_mapping": list(class_order(task)),
+                     **({"development_protocol_identity": development["protocol"]["identity"]}
+                        if development is not None else {}),
                      "partition": scope["partition"], "operating": operating, "metrics_version": metrics.METRICS_VERSION,
                      "metric_code": _code_files(["evaluation/prepared_metrics.py", "evaluation/metrics.py",
                                                   "models/roi/metrics.py"]),

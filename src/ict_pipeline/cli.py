@@ -531,6 +531,7 @@ def train(
     group_verification: Annotated[Path | None, typer.Option(help="Passing group verification receipt for scoped Faster R-CNN training.")] = None,
     profile: Annotated[Path | None, typer.Option(help="Architecture D training YAML profile.")] = None,
     expected_id: Annotated[str | None, typer.Option(help="Expected PreparedDataset identity.")] = None,
+    protocol_id: Annotated[str | None, typer.Option(help="Pin the shared Development Protocol from ict evaluation population.")] = None,
     stage: Annotated[Stage | None, typer.Option(help="Architecture D stage. Default: smoke.")] = None,
     stop_after_epoch: Annotated[int | None, typer.Option(min=1, help="Stop at an epoch boundary, preserving the planned LR schedule.")] = None,
 ) -> None:
@@ -561,11 +562,11 @@ def train(
                 raise TrainingError("For PreparedDataset training use --profile and a PreparedDataset identity.")
             _train_prepared(
                 ctx, prepared_models[model], dataset, runs_dir, profile, expected_id, stage or "smoke",
-                resume_from, stop_after_epoch, approve_train, dry_run, progress,
+                resume_from, stop_after_epoch, approve_train, dry_run, progress, protocol_id,
             )
             return
-        if any(value is not None for value in (*ctx.obj, profile, expected_id, stage, stop_after_epoch)):
-            raise TrainingError("Core Workspace settings, --profile, --expected-id, --stage and --stop-after-epoch apply to PreparedDataset training.")
+        if any(value is not None for value in (*ctx.obj, profile, expected_id, stage, stop_after_epoch, protocol_id)):
+            raise TrainingError("Core Workspace settings, --profile, --expected-id, --protocol-id, --stage and --stop-after-epoch apply to PreparedDataset training.")
         names = tuple(ModelName) if model is None else (ModelName(model),)
         plan = plan_training(Path.cwd(), names, dataset, runs_dir, config_dir, resume_from,
                              group_verification=group_verification)
@@ -596,7 +597,7 @@ def train(
 def _train_prepared(
     ctx: typer.Context, model: ClassificationModel | DetectionModel | AnomalyModel, dataset: Path, runs_dir: Path, profile: Path | None,
     expected_id: str | None, stage: Stage, resume_from: Path | None, stop_after_epoch: int | None,
-    approve_train: bool, dry_run: bool, progress: Progress,
+    approve_train: bool, dry_run: bool, progress: Progress, protocol_id: str | None,
 ) -> None:
     from .data.preprocessing.common import require_separate_output
     from .models.registry import REGISTRY
@@ -607,6 +608,8 @@ def _train_prepared(
         raise TrainingError(f"{kind} requires --profile and a 64-character --expected-id from ict data inspect-views.")
     if (stage == "resume") != (resume_from is not None):
         raise TrainingError("Use --stage resume together with --resume-from.")
+    if protocol_id is not None and (len(protocol_id) != 64 or any(c not in "0123456789abcdef" for c in protocol_id)):
+        raise TrainingError("--protocol-id requires the 64-character Development Protocol identity.")
     root = Path.cwd()
     workspace_option, config_path = ctx.obj
     overrides = {"workspace": workspace_option} if workspace_option is not None else {}
@@ -659,7 +662,7 @@ def _train_prepared(
         raise TrainingError("--stop-after-epoch must be within the planned training horizon.")
     typer.echo(credentials.redact_text(json.dumps({
         "model": model, "backend_id": REGISTRY[model].architecture.format(scale=getattr(config, "scale", "")), "stage": stage,
-        "draft": draft, "expected_id": expected_id, "runs": str(runs),
+        "draft": draft, "expected_id": expected_id, "protocol_id": protocol_id, "runs": str(runs),
         "profile": config.model_dump(mode="json"), "resources": core.resources.model_dump(),
     })))
     if dry_run:
@@ -676,7 +679,7 @@ def _train_prepared(
 
     run = execute(Request(
         workspace, model, draft, expected_id, config, profile.resolve().parent, core.resources,
-        stage, runs, credentials, source, stop_after_epoch,
+        stage, runs, credentials, source, stop_after_epoch, protocol_id,
     ), progress)
     metadata = json.loads((run / "run.json").read_bytes())
     typer.echo(f"{model} {metadata['status']}   run {run}")

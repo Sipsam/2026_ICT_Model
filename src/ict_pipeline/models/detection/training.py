@@ -14,6 +14,9 @@ from ...data.prepared_dataset import PreparedDataset
 from ...disk import MIB
 from ...environment.monitor import _rss
 from ...evaluation.contracts import MAX_DETECTIONS
+from ...evaluation.development_protocol import (
+    DevelopmentProtocol, legacy_resume, protocol_code, verify_resume_exposure, verify_resume_protocol,
+)
 from ...evaluation.metrics import IOU_THRESHOLDS
 from ...pipeline.store import RunStore, timestamp
 from ...workspace import Workspace, digest_json, fingerprint_path, new_run_id
@@ -39,6 +42,7 @@ class Request:
     credentials: Credentials
     resume_from: Path | None = None
     stop_after_epoch: int | None = None
+    protocol_identity: str | None = None
 
 
 class TimeBudgetReached(Exception):
@@ -73,7 +77,7 @@ class Training:
 
     def record_epoch(self, adapter, model, epoch: int, *, train_loss: float, optimizer_steps: int,
                      state: dict | None = None, validation_loss: float | None = None,
-                     backend_metrics: dict | None = None) -> bool:
+                     backend_metrics: dict | None = None, backend_train_exposure: dict | None = None) -> bool:
         if not isfinite(train_loss) or (validation_loss is not None and not isfinite(validation_loss)):
             raise TrainingError("Detection produced a non-finite loss. Review precision and learning rate.")
         if optimizer_steps < 1:
@@ -101,6 +105,7 @@ class Training:
         history.append({
             "epoch": epoch, "train_loss": train_loss, "optimizer_steps": optimizer_steps,
             "validation_loss": validation_loss, "validation": metrics, "backend_metrics": backend_metrics or {},
+            **({"backend_train_exposure": backend_train_exposure} if backend_train_exposure is not None else {}),
         })
         self.metadata["validation_metrics"] = metrics
         self.write()
@@ -124,13 +129,23 @@ def _fit(request: Request, store: RunStore, metadata: dict, progress: Progress, 
     if device.startswith("cuda:"):
         torch.cuda.reset_peak_memory_stats(device)
     saved = read_run(request.resume_from) if request.resume_from else None
+    if saved:
+        verify_resume_protocol(saved["contract"], request.protocol_identity)
     stage = saved["contract"]["stage"] if saved else request.stage
     if stage not in ("smoke", "overfit", "pilot", "full"):
         raise TrainingError("Invalid detection training stage in the source run.")
     paths = [request.workspace.path(f"{request.draft}/{name}") for name in ("draft.json", "objects.jsonl")]
     draft_hashes = [fingerprint_path(path) for path in paths]
     dataset = PreparedDataset(request.workspace, request.draft, expected_identity=request.dataset_identity)
-    cohort = select_cohort(dataset, cfg.task, cfg.limits(stage))
+    protocol = DevelopmentProtocol.verify(dataset, request.protocol_identity)
+    cohort = select_cohort(dataset, cfg.task, cfg.limits(stage), protocol)
+    development = protocol.exposure(
+        (target.source for row in cohort.train for target in row.targets),
+        (target.source for row in cohort.validation for target in row.targets),
+        f"{cfg.task}: images with valid boxes and without pending annotations",
+    ) if protocol else None
+    if saved is not None:
+        verify_resume_exposure(saved["contract"], development)
     adapter = backend.load()
     model_record = {
         "id": request.model, "family": backend.family, "architecture": backend.architecture.format(scale=cfg.scale),
@@ -159,12 +174,16 @@ def _fit(request: Request, store: RunStore, metadata: dict, progress: Progress, 
         "resources": resources.model_dump(exclude={"time_budget_seconds", "memory_budget_mib"}),
         "code": {path.relative_to(root).as_posix(): fingerprint_path(path) for path in code},
     }
+    if development is not None:
+        contract["development"] = development
+        contract["code"].update(protocol_code())
     if saved is not None:
-        matched = prepared_resume_contract(contract, saved["contract"], "models/detection/training.py", (
+        candidate = legacy_resume(contract, saved["contract"])
+        matched = prepared_resume_contract(candidate, saved["contract"], "models/detection/training.py", (
             "276dfdb3da998c80edb3b7788c6a81fecb4608946beec867725ba980dae9a3d3",
             "9d28dfdff27df1c59fadd6e4398d5cfc0412117d65a69f4cf6d6057a1b9b7451",
         ))
-        if matched is not contract:
+        if matched == saved["contract"] and matched != contract:
             metadata["resume_execution_code"] = contract["code"]
             contract = matched
     metadata.update(model=model_record, contract=contract, contract_fingerprint=digest_json(contract),
@@ -194,7 +213,10 @@ def _fit(request: Request, store: RunStore, metadata: dict, progress: Progress, 
             raise TrainingError("The checkpoint does not contain detection training state.")
         metadata.update(history=history, checkpoints=records, validation_metrics=history[-1]["validation"])
     if backend.data_format == "coco_view":
-        training.dataset_directory = export_coco(request.workspace, cohort, dataset.identity, cfg.task, cfg.classes)
+        training.dataset_directory = export_coco(
+            request.workspace, cohort, dataset.identity, cfg.task, cfg.classes,
+            protocol_identity=request.protocol_identity,
+        )
     training.write()
     torch.manual_seed(cfg.seed)
     progress("detection epoch", len(metadata["history"]), cfg.epochs)

@@ -108,9 +108,15 @@ class YOLO26:
                 return data
 
             def build_dataset(self, img_path, mode="train", batch=None):
-                return __getattr__("NativeYOLODataset")(
+                dataset = __getattr__("NativeYOLODataset")(
                     rows[mode], batch, self.args, data, max(int(self.stride), 32),
                 )
+                if training.request.protocol_identity is not None and (
+                    dataset.im_files != [str(row.image) for row in rows[mode]]
+                    or [len(label["cls"]) for label in dataset.labels] != [len(row.targets) for row in rows[mode]]
+                ):
+                    raise TrainingError("YOLO native dataset differs from the reserved input.")
+                return dataset
 
             def get_model(self, cfg=None, weights=None, verbose=True):
                 return adapter.build(training.request.config, training.device)
