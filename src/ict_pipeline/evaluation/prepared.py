@@ -10,7 +10,8 @@ from importlib.metadata import version
 from math import exp, isclose, isfinite
 from pathlib import Path
 from time import perf_counter
-from typing import Literal
+from types import ModuleType
+from typing import Literal, NamedTuple
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
@@ -138,11 +139,24 @@ def source_evaluation(workspace: Workspace, artifact: dict) -> dict:
     return report
 
 
-def _model_source(request: Request):
+class ModelSource(NamedTuple):
+    run: Path
+    name: AnomalyModel | ClassificationModel | DetectionModel
+    task: Task
+    module: str
+    factory: ModuleType
+    metadata: dict
+    checkpoint: str
+    run_sha256: str
+    checkpoint_record: dict
+
+
+def verify_model_source(workspace: Workspace, reference: str, dataset_id: str, artifact_sha256: str,
+                        checkpoint: Literal["best", "last"] | None) -> ModelSource:
     from ..models.checkpoint import _path, _verify
 
-    run = request.workspace.path(request.run)
-    raw = request.workspace.path(f"{request.run}/run.json").read_bytes()
+    run = workspace.path(reference)
+    raw = workspace.path(f"{reference}/run.json").read_bytes()
     try:
         model = json.loads(raw)["model"]["id"]
         if model in ClassificationModel._value2member_map_:
@@ -158,7 +172,7 @@ def _model_source(request: Request):
                 or any(contract["model"].get(key) != value for key, value in metadata["model"].items())
                 or digest_json(contract) != metadata["contract_fingerprint"]):
             raise EvaluationError("Evaluation requires a verified completed Architecture D run.")
-        if metadata["dataset_identity"] != contract["dataset_identity"] or contract["dataset_identity"] != request.dataset_id:
+        if metadata["dataset_identity"] != contract["dataset_identity"] or contract["dataset_identity"] != dataset_id:
             raise EvaluationError("Evaluation requires the run's PreparedDataset identity to verify Train isolation.")
         if task is None:
             task = Task(contract["task"])
@@ -166,17 +180,50 @@ def _model_source(request: Request):
                 raise ValueError
         if task != Task.ANOMALY and contract["class_order"] != list(class_order(task)):
             raise EvaluationError("The run's class order is incompatible with the evaluation task.")
-        checkpoint = request.checkpoint or ("last" if task == Task.ANOMALY else "best")
+        checkpoint = checkpoint or ("last" if task == Task.ANOMALY else "best")
         record = metadata["checkpoints"][checkpoint]
-        if not _hash(request.artifact_sha256) or record["sha256"] != request.artifact_sha256:
+        if not _hash(artifact_sha256) or record["sha256"] != artifact_sha256:
             raise EvaluationError("Checkpoint does not match the required SHA-256 pin.")
         with _path(run, record).open("rb") as stream:
             _verify(stream, record, family(task).title())
-        if request.workspace.path(f"{request.run}/run.json").read_bytes() != raw:
+        if workspace.path(f"{reference}/run.json").read_bytes() != raw:
             raise EvaluationError("The training run changed during verification.")
+    except FileNotFoundError:
+        raise EvaluationError("The prepared model checkpoint is missing.") from None
     except (KeyError, TypeError, ValueError, OSError):
         raise EvaluationError("Unusable prepared model run or checkpoint reference.") from None
-    return run, name, task, module, predictor_module, metadata, checkpoint, sha256(raw), record
+    return ModelSource(run, name, task, module, predictor_module, metadata, checkpoint, sha256(raw), record)
+
+
+def model_score_contract(source: ModelSource, reference: str, score_floor: float) -> tuple[dict, dict]:
+    """Build the score identity shared by prepared evaluation and online inspection."""
+    _, name, task, module, _, metadata, checkpoint, _, artifact = source
+    contract = metadata["contract"]
+    backend_path = REGISTRY[name].module.replace(".", "/")
+    prediction_code = _code_files([
+        "evaluation/prepared.py", "evaluation/prepared_population.py", "data/prepared_dataset.py",
+        "models/registry.py", "models/checkpoint.py", f"models/{backend_path}.py", f"models/{module}/prediction.py",
+        f"models/{module}/data.py",
+    ])
+    capture = {"score_floor": score_floor, "postprocessing": DETECTOR_CAPTURE[name]
+               } if family(task) == "detection" else {}
+    model = {"id": str(name), "family": family(task), "checkpoint": checkpoint, "sha256": artifact["sha256"],
+             "reference": f"{reference}/{artifact['path']}", "format": metadata["checkpoint_format"],
+             "contract_fingerprint": metadata["contract_fingerprint"]}
+    score_contract = {
+        "prediction_version": PREDICTION_VERSION, "model": {k: v for k, v in model.items() if k != "reference"},
+        "task": task, "class_order": list(class_order(task)), "preprocessing": contract["preprocessing"],
+        "backend_model": contract["model"], "backend_settings": contract.get("model_settings"),
+        "capture": capture, "code": prediction_code,
+        "score": {
+            "classification": "raw logits and softmax in class order",
+            "detection": "backend per-box confidence in [0,1] after native candidate filtering",
+            "anomaly": "native raw score, higher indicates more anomalous, no common probability or range",
+        }[family(task)],
+    }
+    if task == Task.ANOMALY:
+        score_contract["anomaly_score_definition"] = ANOMALY_SCORE_DETAILS[name]
+    return model, score_contract
 
 
 def _runtime(name, resources: ResourceSettings) -> dict:
@@ -447,7 +494,7 @@ def _compute(request, attempt, base, started, progress, stage) -> dict:
     from . import prepared_metrics as metrics
 
     workspace, profile = request.workspace, request.profile
-    source = _model_source(request)
+    source = verify_model_source(workspace, request.run, request.dataset_id, request.artifact_sha256, request.checkpoint)
     run, name, task, module, _, metadata, checkpoint, run_sha, artifact = source
     contract = metadata["contract"]
     stage("population")
@@ -466,30 +513,7 @@ def _compute(request, attempt, base, started, progress, stage) -> dict:
     runtime = _runtime(name, request.resources)
     check_budget = lambda: _budget(request.resources, runtime["device"], started)
     check_budget()
-    backend_path = REGISTRY[name].module.replace(".", "/")
-    prediction_code = _code_files([
-        "evaluation/prepared.py", "evaluation/prepared_population.py", "data/prepared_dataset.py",
-        "models/registry.py", "models/checkpoint.py", f"models/{backend_path}.py", f"models/{module}/prediction.py",
-        f"models/{module}/data.py",
-    ])
-    capture = {"score_floor": profile.score_floor, "postprocessing": DETECTOR_CAPTURE[name]
-               } if family(task) == "detection" else {}
-    model = {"id": str(name), "family": family(task), "checkpoint": checkpoint, "sha256": artifact["sha256"],
-             "reference": f"{request.run}/{artifact['path']}", "format": metadata["checkpoint_format"],
-             "contract_fingerprint": metadata["contract_fingerprint"]}
-    score_contract = {
-        "prediction_version": PREDICTION_VERSION, "model": {k: v for k, v in model.items() if k != "reference"},
-        "task": task, "class_order": list(class_order(task)), "preprocessing": contract["preprocessing"],
-        "backend_model": contract["model"], "backend_settings": contract.get("model_settings"),
-        "capture": capture, "code": prediction_code,
-        "score": {
-            "classification": "raw logits and softmax in class order",
-            "detection": "backend per-box confidence in [0,1] after native candidate filtering",
-            "anomaly": "native raw score, higher indicates more anomalous, no common probability or range",
-        }[family(task)],
-    }
-    if task == Task.ANOMALY:
-        score_contract["anomaly_score_definition"] = ANOMALY_SCORE_DETAILS[name]
+    model, score_contract = model_score_contract(source, request.run, profile.score_floor)
     cache_key = digest_json({
         "score_contract": score_contract, "dataset_identity": dataset.identity, "role": request.role,
         "population": scope["fingerprint"], "inputs": digest_json(bases), "runtime": runtime,

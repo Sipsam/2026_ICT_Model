@@ -1,6 +1,7 @@
 """Load one local model and inspect images through the shared predictors."""
 
 import hashlib
+import os
 import re
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager, redirect_stderr, redirect_stdout
@@ -98,6 +99,16 @@ def _decode_image(
     max_width: int = MAX_IMAGE_PIXELS, max_height: int = MAX_IMAGE_PIXELS,
     max_pixels: int = MAX_IMAGE_PIXELS,
 ) -> ImageSource:
+    source, _ = decode_image(data, expected_format=expected_format, max_width=max_width,
+                             max_height=max_height, max_pixels=max_pixels)
+    return source
+
+
+def decode_image(
+    data: bytes, *, expected_format: Literal["JPEG", "PNG"] | None = None,
+    max_width: int = MAX_IMAGE_PIXELS, max_height: int = MAX_IMAGE_PIXELS,
+    max_pixels: int = MAX_IMAGE_PIXELS, inspection_rgb: bool = False,
+):
     try:
         from PIL import Image
     except ImportError:
@@ -114,23 +125,39 @@ def _decode_image(
             image_format = cast(Literal["JPEG", "PNG"], image.format)
             image.verify()
         with Image.open(BytesIO(data), formats=("JPEG", "PNG")) as image:
+            if inspection_rgb and (
+                image.getexif().get(274, 1) != 1 or image.mode not in ("RGB", "L", "P")
+                or "transparency" in image.info
+            ):
+                raise ImageError("invalid_image")
             image.load()
-        return ImageSource(width=width, height=height, format=image_format, sha256=hashlib.sha256(data).hexdigest())
+            pixels = image.convert("RGB") if inspection_rgb else None
+        source = ImageSource(width=width, height=height, format=image_format, sha256=hashlib.sha256(data).hexdigest())
+        return source, pixels
     except (OSError, ValueError, SyntaxError, Image.DecompressionBombError, Image.DecompressionBombWarning):
         raise ImageError("invalid_image") from None
 
 
 def _read_image(path: Path) -> tuple[ImageSource, bytes]:
+    data = read_image_bytes(path)
+    return _decode_image(data), data
+
+
+def read_image_bytes(path: Path, max_bytes: int | None = None) -> bytes:
+    limit = MAX_IMAGE_BYTES if max_bytes is None else min(MAX_IMAGE_BYTES, max_bytes)
     try:
         if not path.exists():
             raise ImageError("missing_image")
-        if not path.is_file() or path.stat().st_size > MAX_IMAGE_BYTES:
+        if not path.is_file():
             raise ImageError("invalid_image")
         with path.open("rb") as stream:
-            data = stream.read(MAX_IMAGE_BYTES + 1)
-        if len(data) > MAX_IMAGE_BYTES:
+            size = os.fstat(stream.fileno()).st_size
+            if not 0 < size <= limit:
+                raise ImageError("invalid_image")
+            data = stream.read(size + 1)
+        if len(data) != size:
             raise ImageError("invalid_image")
-        return _decode_image(data), data
+        return data
     except FileNotFoundError:
         raise ImageError("missing_image") from None
     except (OSError, ValueError):

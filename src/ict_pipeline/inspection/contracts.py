@@ -49,6 +49,15 @@ class InspectionError(Exception):
     """An actionable inspection error safe to display."""
 
 
+class VisualError(InspectionError):
+    """A structured Architecture D failure with display-safe fields."""
+
+    def __init__(self, code: str, stage: str):
+        self.code = code
+        self.stage = stage
+        super().__init__(code)
+
+
 class TransientInspectionError(InspectionError):
     """A predictor may raise this when it can safely retry an operation."""
 

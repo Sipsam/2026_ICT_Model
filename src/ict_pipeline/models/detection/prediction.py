@@ -1,6 +1,7 @@
 """Original-image prediction and validation shared by all prepared detectors."""
 
 import json
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from math import isfinite
 from pathlib import Path
@@ -62,16 +63,23 @@ class Predictor:
     _lock: Lock = field(default_factory=Lock, repr=False, compare=False)
 
     @torch.inference_mode()
-    def predict(self, image: Image.Image, request_id: str, *, score_floor: float = 0.001) -> Prediction:
+    def capture(self, image: Image.Image, request_id: str, *, score_floor: float = 0.001
+                ) -> tuple[tuple[tuple[Sequence[float], float, float], ...], Transform]:
+        """Return native candidates in original-image coordinates before ICT clips or drops boxes."""
         if image.mode != "RGB" or not isinstance(request_id, str) or not request_id.strip():
             raise TrainingError("Detection prediction requires an original RGB image and request ID.")
         if not 0.001 <= score_floor <= 1:
             raise TrainingError("Detection score_floor must be between 0.001 and 1.")
-        width, height = image.size
         with self._lock:
             rows, resized, input_size, pad = self.adapter.predict(
                 self.model, image, self.config, self.device, score_floor,
             )
+            rows = tuple(rows)
+        return rows, Transform(image.size, resized, input_size, pad, self.adapter.resize)
+
+    def predict(self, image: Image.Image, request_id: str, *, score_floor: float = 0.001) -> Prediction:
+        rows, preprocessing = self.capture(image, request_id, score_floor=score_floor)
+        width, height = image.size
         detections = []
         for box, category, score in rows:
             if (int(category) != category or not 0 <= category < len(self.config.classes)
@@ -85,7 +93,6 @@ class Predictor:
             if x2 > x1 and y2 > y1 and score >= score_floor:
                 category = int(category)
                 detections.append(Detection((x1, y1, x2, y2), category, self.config.classes[category], score))
-        preprocessing = Transform(image.size, resized, input_size, pad, self.adapter.resize)
         return Prediction(request_id, self.name, self.config.task, self.config.classes, tuple(detections), preprocessing)
 
 

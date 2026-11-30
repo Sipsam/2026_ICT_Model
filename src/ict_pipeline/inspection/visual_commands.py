@@ -1,0 +1,135 @@
+"""CLI boundary and opt-in publication for original-image visual inspection."""
+
+import json
+import os
+import sys
+from contextlib import redirect_stdout
+from copy import deepcopy
+from dataclasses import replace
+from pathlib import Path
+
+import typer
+
+from ..config.settings import read_yaml_mapping
+from ..config.storage import SetupFiles, load_core_config
+from ..data.preprocessing.common import require_separate_output
+from ..data.preprocessing.console import fresh_output
+from ..workspace import Workspace, atomic_write_json, new_run_id
+from .contracts import VisualError
+from .visual_config import VisualConfig
+
+
+def run_visual(ctx, image: Path, reference: Path, request_id: str | None, domain: str | None,
+               output: str | None, visualize: bool):
+    try:
+        from .visual import VisualInspector, _failure
+
+        if visualize and output is None:
+            raise VisualError("visualization_requires_output", "configuration")
+        root = Path.cwd()
+        workspace_option, core_path = ctx.obj
+        core = load_core_config(root, config_path=core_path, environ=os.environ,
+                                overrides={"workspace": workspace_option} if workspace_option else {})
+        workspace = Workspace(root / core.workspace if core.workspace else root)
+        credentials = SetupFiles.read(root, None).credentials(os.environ)
+        path = reference if reference.is_absolute() else workspace.path(reference.as_posix())
+        credentials.protect_path(str(path), "Inspection configuration")
+        config = VisualConfig.model_validate_json(json.dumps(read_yaml_mapping(path.read_text(encoding="utf-8-sig"))))
+        credentials.protect_path(config.draft, "Inspection dataset")
+        for value in (request_id, domain, str(image), config.profile.coverage_reference,
+                      config.fusion.threshold_source, *config.profile.accepted_domains):
+            if value is not None:
+                credentials.protect_path(value, "Inspection input")
+        for source in (config.detector, config.classifier, config.anomaly):
+            for item in (source.run, source.calibration.reference if source.calibration else None,
+                         source.policy.reference if source.policy else None):
+                if item is not None:
+                    credentials.protect_path(item, "Inspection artifact")
+        try:
+            source = image if image.is_absolute() else workspace.path(image.as_posix())
+        except (ValueError, OSError, RuntimeError):
+            raise VisualError("invalid_image_path", "input") from None
+        folder = None
+        if output is not None:
+            if not output.startswith("outputs/"):
+                raise VisualError("invalid_output_path", "publication")
+            credentials.protect_path(output, "Inspection output")
+            folder = workspace.path(f"{output}/{new_run_id()}", writable=True)
+            for run in (config.detector.run, config.classifier.run, config.anomaly.run):
+                require_separate_output(workspace.path(run), folder)
+        with redirect_stdout(sys.stderr):
+            inspector = VisualInspector.load(workspace, config, core.resources)
+            result = inspector.inspect(source, new_run_id() if request_id is None else request_id,
+                                       domain=domain, heatmaps=visualize)
+            if folder is not None:
+                try:
+                    published = replace(result, record=deepcopy(result.record))
+                    with fresh_output(folder, source) as working:
+                        if visualize and published.pixels is not None:
+                            _visualizations(published, working)
+                        atomic_write_json(working / "inspection.json", published.record)
+                except Exception as exc:
+                    result.record["failures"].append(_failure("publication", exc, "publication_failed"))
+                    if result.record["execution"] == "complete":
+                        result.record["execution"] = "incomplete"
+                else:
+                    result = published
+                    typer.echo(f"Inspection artifacts published under {folder.relative_to(workspace.root).as_posix()}.",
+                               err=True)
+        typer.echo(json.dumps(result.record, allow_nan=False))
+        return int(result.record["execution"] != "complete")
+    except VisualError as exc:
+        failure = {"stage": exc.stage, "code": exc.code}
+    except ImportError:
+        failure = {"stage": "configuration", "code": "required_runtime_unavailable"}
+    except KeyboardInterrupt:
+        return 130
+    except Exception:
+        failure = {"stage": "configuration_or_publication", "code": "inspection_setup_failed"}
+    typer.echo(json.dumps({"schema_version": 1, "state": "inference_failed", "execution": "failed",
+                           "failures": [failure]}))
+    return 1
+
+
+def _visualizations(result, folder: Path):
+    import numpy as np
+    from PIL import Image, ImageDraw
+
+    from .visual_geometry import place_map
+
+    pixels, record = result.pixels, result.record
+    overlay = pixels.copy()
+    draw = ImageDraw.Draw(overlay)
+    for item in record["objects"]:
+        state = item["decision"]["state"]
+        box = item["roi"]["validated_box"]
+        color = {"normal": "green", "defective": "red", "review_required": "orange", "inference_failed": "magenta"}[state]
+        draw.rectangle(box, outline=color, width=2)
+        draw.text((box[0], box[1]), item["decision"]["defect_type"] or state, fill=color)
+    overlay.save(folder / "boxes.png")
+    record["visualizations"] = {"boxes": "boxes.png"}
+    if not result.maps:
+        return
+    shape = (pixels.height, pixels.width)
+    canvas, valid = np.zeros(shape, dtype=np.float32), np.zeros(shape, dtype=bool)
+    for item in record["objects"]:
+        identifier = item["roi"]["roi_id"]
+        if identifier not in result.maps:
+            continue
+        raw, mapped, bounds = result.maps[identifier]
+        reference = f"roi-{identifier}.npz"
+        np.savez_compressed(folder / reference, raw_map=raw, roi_map=mapped)
+        item["anomaly"]["heatmap_reference"] = reference
+        place_map(canvas, valid, bounds, mapped)
+    np.savez_compressed(folder / "image-heatmap.npz", raw_map=canvas, valid_mask=valid)
+    display = np.zeros(shape, dtype=np.uint8)
+    values = canvas[valid].astype(np.float64)
+    low, high = values.min(), values.max()
+    if high > low:
+        display[valid] = ((values - low) / (high - low) * 255).astype(np.uint8)
+    heat = Image.merge("LA", (Image.fromarray(display), Image.fromarray(valid.astype(np.uint8) * 255)))
+    heat.save(folder / "image-heatmap.png")
+    record["visualizations"].update(
+        image_heatmap="image-heatmap.npz", display_heatmap="image-heatmap.png", composition="max_raw_response",
+        interpretation="model anomaly response; uncovered pixels indicated by valid_mask",
+    )

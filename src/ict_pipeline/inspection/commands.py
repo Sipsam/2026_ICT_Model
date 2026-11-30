@@ -21,6 +21,7 @@ from .service import InspectionService, local_path
 
 
 def inspect_command(
+    ctx: typer.Context,
     image: Annotated[Path | None, typer.Argument(help="Local JPEG or PNG image.")] = None,
     batch: Annotated[Path | None, typer.Option(help="UTF-8 JSON Lines of version 1 inspection requests.")] = None,
     request_id: Annotated[str | None, typer.Option(help="Optional single-image request identifier.")] = None,
@@ -38,8 +39,26 @@ def inspect_command(
     resume_from: Annotated[Path | None, typer.Option(help="Resume an unpublished batch attempt.")] = None,
     product_model: Annotated[Path | None, typer.Option(help="Local product model settings JSON.")] = None,
     product_request: Annotated[Path | None, typer.Option(help="Local product request JSON with optional sensor evidence.")] = None,
+    visual_config: Annotated[Path | None, typer.Option(help="Architecture D composition and inspection YAML.")] = None,
+    domain: Annotated[str | None, typer.Option(help="Declared domain for the visual inspection profile.")] = None,
+    visual_output: Annotated[str | None, typer.Option(help="Workspace outputs/ directory for visual inspection results.")] = None,
+    visualize: Annotated[bool, typer.Option(help="Save box overlay and anomaly heatmaps with --visual-output.")] = False,
 ) -> None:
     """Inspect images or product evidence with a local model or explicit simulation."""
+    if visual_config is not None:
+        from .visual_commands import run_visual
+
+        if image is None or any(ctx.get_parameter_source(name).name == "COMMANDLINE" for name in (
+            "batch", "source_id", "mock", "run", "trust_run", "checkpoint", "expected_fingerprint", "confidence",
+            "nms_iou", "device", "image_size", "output_dir", "resume_from", "product_model", "product_request",
+        )):
+            raise typer.BadParameter("--visual-config requires IMAGE and accepts only visual inspection options.")
+        code = run_visual(ctx, image, visual_config, request_id, domain, visual_output, visualize)
+        if code:
+            raise typer.Exit(code)
+        return
+    if domain is not None or visual_output is not None or visualize or any(value is not None for value in ctx.obj):
+        raise typer.BadParameter("These settings require --visual-config.")
     if product_model is not None or product_request is not None:
         if (product_model is None or product_request is None or batch is not None or mock is not None
                 or request_id is not None or source_id is not None):

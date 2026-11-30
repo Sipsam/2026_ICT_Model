@@ -251,6 +251,8 @@ def test_torch_probe_reads_only_framed_output(monkeypatch: pytest.MonkeyPatch) -
 
 @pytest.mark.usefixtures("mock_host")
 def test_doctor_cli_and_json_contract(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    for setting in ("WORKSPACE", "DEVICE", "PRECISION"):
+        monkeypatch.delenv(f"ICT_{setting}", raising=False)
     monkeypatch.setattr(probes, "_platform_identity", lambda: ("Linux", "6.8.0", "x86_64"))
     mock_commands(monkeypatch, {}, {})
     monkeypatch.chdir(tmp_path)

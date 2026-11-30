@@ -1,5 +1,6 @@
 # ICT Pipeline 문서
 
+- [V2 integrated visual inspection](models.md#v2-integrated-visual-inspection)
 - [V2 독립 평가, 보정, 운영 임계값](models.md#v2-independent-evaluation-and-calibration)
 
 - [V2 ROI 이상 탐지 학습·체크포인트·추론](models.md#v2-anomaly-detection-training)

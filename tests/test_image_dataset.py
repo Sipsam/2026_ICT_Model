@@ -290,7 +290,8 @@ def test_native_folder_issues_block_publication(tmp_path):
     assert not inspected.report["exclusion_count"]
 
 
-def test_image_only_cli_label_contract_and_revision(tmp_path):
+def test_image_only_cli_label_contract_and_revision(tmp_path, monkeypatch):
+    monkeypatch.delenv("ICT_WORKSPACE", raising=False)
     workspace = Workspace(tmp_path)
     config = policy()
     normal = sample(tmp_path, "normal", "black", (7,), state="normal")

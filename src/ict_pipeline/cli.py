@@ -96,10 +96,10 @@ def main(
 ) -> None:
     """Register options shared by the top-level command."""
     if (workspace is not None or config is not None) and ctx.invoked_subcommand not in {
-        "doctor", "data", "train", "detect", "evaluate", "evaluation", "compare"
+        "doctor", "data", "train", "detect", "anomaly", "evaluate", "evaluation", "compare", "inspect"
     }:
         typer.echo("Top-level --workspace and --config apply to doctor, V2 data, train and detect, "
-                   "and prepared evaluation workflows.", err=True)
+                   "prepared evaluation, anomaly, and inspect with --visual-config.", err=True)
         raise typer.Exit(code=2)
     ctx.obj = (workspace, config)
 

@@ -414,3 +414,45 @@ Pretrained evaluation requires approval to acquire the exact local assets. Patch
 The shared RunStore publishes `run.json` and the `last` tensor-only artifact atomically and records SHA-256, dataset and cohort identities, resolved configuration, raw metrics, and research eligibility. EfficientAD and Dinomaly store model, optimizer, scheduler, scaler and optimizer step. The Train sampler and auxiliary iteration restart from an epoch-derived seed. To interrupt at a planned boundary, pass `--stop-after-epoch N`. Then use the same profile, planned horizon, dataset and runtime with `--stage resume --resume-from <prior-run>`. Resume creates a new run and verifies the previous artifact SHA-256 and immutable contract. Incomplete batches are repeated from the latest published epoch. PatchCore has no gradient Resume. At 224 pixels, the 19,019 normal crops would yield about 92 GB of FP32 embeddings before coreset temporaries and nearest-neighbor buffers. Use a bounded Pilot to measure this cost before considering a Full fit.
 
 The Windows CPU tests used official model code with a randomly initialized PatchCore encoder, a synthetic EfficientAD teacher tensor fixture and synthetic auxiliary images, and a randomly initialized DINOv2 Small encoder for Dinomaly. They check fit or optimizer training, raw outputs, checkpoint reload and both gradient epoch resumes. The real PreparedDataset was opened read-only for cohort and sampled input checks. Those checks establish data and execution contracts. Actual PCB performance, published teacher or encoder training states, Verified Normal fit, CUDA, production thresholds and predicted-ROI heatmap composition remain unverified.
+
+## V2 integrated visual inspection
+
+`ict inspect IMAGE --visual-config CONFIG` runs Architecture D2 on one original image. It loads one registered model from each family, verifies the selected local checkpoints against independent SHA-256 pins, and reuses the predictors across ROIs. The Python entry points are `VisualInspector.load` and `VisualInspector.inspect` in `ict_pipeline.inspection.visual`. They also support repeated sequential images and bounded encoded JPEG or PNG input. Use the existing core YAML or `ICT_DEVICE` to select the runtime. Integrated prediction uses FP32, batch size one, and zero workers. The Windows CPU fixture uses Python 3.11.9, PyTorch 2.9.1+cpu, TorchVision 0.24.1+cpu, timm 1.0.26, and Anomalib 2.6.2.
+
+```yaml
+schema_version: 1
+draft: data/interim/<prepared-draft>
+dataset_identity: "<prepared-dataset-sha256>"
+detector:
+  run: runs/<detector-run-uuid>
+  sha256: "<detector-best-checkpoint-sha256>"
+  task: inspection_region
+classifier:
+  run: runs/<classifier-run-uuid>
+  sha256: "<classifier-best-checkpoint-sha256>"
+anomaly:
+  run: runs/<anomaly-run-uuid>
+  sha256: "<anomaly-last-checkpoint-sha256>"
+fusion:
+  detection_raw_floor: 0.001
+  max_rois: 20
+```
+
+```text
+ict --workspace <workspace> --config <cpu-core.yaml> inspect board.png --visual-config visual.yaml --request-id board-42
+ict --workspace <workspace> --config <cpu-core.yaml> inspect board.png --visual-config visual.yaml --request-id board-42 --visual-output outputs/visual --visualize
+```
+
+Run, draft, and derived artifact references are Workspace-relative. The image and visual config may also be explicit absolute paths. Detection supports `inspection_region` and `defect_aware`. Detection and classification default to `best`, and anomaly uses `last`. Set `checkpoint` explicitly to pick a published checkpoint. The example leaves the decision thresholds absent and returns review when there is insufficient evidence. Research thresholds can be set with `detection_defect_raw_threshold`, `classification_defect_raw_threshold` (on 1 − P(normal)), and `anomaly_raw_threshold`, with a nonempty `threshold_source`. Each model can use a pinned policy or an explicit raw threshold.
+
+JPEG and PNG inputs have byte and pixel limits. The pipeline rejects damaged images, animation, transparency, and EXIF orientations that would change the pixel coordinate system. Detector candidates are already in source pixel coordinates. Boxes are processed by descending raw score with native order breaking ties. `box_boundary` selects clip or reject, `minimum_roi_side` checks the clipped box before context, and `context_margin_pixels` defaults to zero. The record keeps original and validated boxes, integer pixel-edge bounds, the source dimensions, and a stable ROI ID bound to the request, image bytes, detector checkpoint and crop. Overlapping ROIs carry references to earlier high-overlap candidates. Both ROI predictors receive the same RGB crop and apply their own preprocessing.
+
+For derived scores, pin `development_protocol_identity` and add `calibration` or `policy` under each model with `reference` and `sha256` (the JSON `artifact_fingerprint`). Verification reconstructs Train and Selection membership and checks each fit population against their system-wide union. It also checks source evaluation rows, roles, score and preprocessing contracts, policy feasibility, and cross-model Calibration versus Policy overlap. Legacy Validation-exposed runs can run as raw research diagnostics. Auxiliary source membership and draw fingerprints are recorded when available. Cross-source group independence remains unverified for auxiliary data, so derived artifacts require a composition without that unresolved exposure.
+
+Current classification and anomaly artifacts were fitted on supplied ground-truth crops. `allow_supplied_roi_diagnostics: true` explicitly permits reporting their mapped scores and diagnostic policy signals for predicted crops. Those signals are excluded from fusion. Detection logistic scores are conditional on the retained candidate and its matching target. The anomaly empirical normal quantile is stored separately from logistic probability. Raw methods preserve the native score.
+
+Each object lists detector evidence, classification logits and class scores, anomaly response, model failures and the applied decision rule. Valid known-defect evidence produces a defect candidate even when the anomaly score is low. Different known types, or a detector defect with an accepted classifier-normal signal, retain both signals and default to review. `conflict: defective` retains a defect decision for conflicts with known evidence. Detector `other_defect` and an anomaly above threshold without a supported type require review. The latter has no verified unseen-defect label. Missing evidence can never close a normal decision. The image decision preserves defective objects when other ROIs fail and separately records incomplete execution. Missing detections, candidate limits, and unknown coverage are visible in JSON. Exit status 1 indicates failed or incomplete execution. A complete research review can exit 0.
+
+`profile.min_width` and `min_height` optionally constrain input geometry. `accepted_domains` compares with the caller’s `--domain` declaration. `expected_regions`, `coverage_iou`, and `coverage_reference` allow explicit source-coordinate expectations with distinct localization matches. The available research evidence cannot qualify an image for production auto-normal. An explicit `eligibility: deployment` is rejected until deployment evidence is supported. A research normal candidate is reported separately when the raw research thresholds support it.
+
+The single-process sequential interface is the boundary for Step 6 Model Bundle and REST lifecycle work. Real predicted-ROI calibration, operating threshold selection, cross-product and imaging-condition evaluation, CUDA/AMP and concurrent requests require later validation. Step 8 should compare candidate combinations and ablations on common cohorts and count missed detector targets in end-to-end metrics.

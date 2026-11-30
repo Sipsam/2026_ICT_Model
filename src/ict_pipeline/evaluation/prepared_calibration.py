@@ -183,6 +183,20 @@ def _disjoint(left, right) -> None:
             raise EvaluationError("Calibration and downstream development populations overlap by group or source image.")
 
 
+def calibration_target(report: dict, method: str) -> dict:
+    task = Task(report["protocol"]["task"])
+    if task == Task.CLASSIFICATION:
+        return {"label": "six-class closed-set class; binary probability is 1 - P(normal)"}
+    if task == Task.ANOMALY:
+        return {"label": "supplier-research normal versus known and other defects",
+                "cohorts": report["population"]["cohorts"], "verified_normal": False,
+                "score_output": "normal reference percentile" if method == "normal-quantile" else
+                "research-label probability" if method == "logistic" else "native score"}
+    return {"label": "retained box matched to a same-class annotation at the fixed IoU, one box per GT",
+            "iou": report["profile"]["match_iou"], "candidate_cap": report["metrics"]["matching"],
+            "limitations": "Partial background annotations. Missed GT and image-level defect probability are outside this target."}
+
+
 def calibrate(workspace: Workspace, evaluation: str, method: str, output: str, *, bins: int = 10,
               diagnostic: str | None = None):
     report = read_artifact(workspace, evaluation, "evaluation")
@@ -199,17 +213,7 @@ def calibrate(workspace: Workspace, evaluation: str, method: str, output: str, *
         raise EvaluationError("Detection calibration requires a verified backend per-box score contract.")
     scores, labels = _inputs(report, rows)
     parameters, objective = _fit(method, scores, labels)
-    if task == Task.CLASSIFICATION:
-        target = {"label": "six-class closed-set class; binary probability is 1 - P(normal)"}
-    elif task == Task.ANOMALY:
-        target = {"label": "supplier-research normal versus known and other defects",
-                  "cohorts": report["population"]["cohorts"], "verified_normal": False,
-                  "score_output": "normal reference percentile" if method == "normal-quantile" else
-                  "research-label probability" if method == "logistic" else "native score"}
-    else:
-        target = {"label": "retained box matched to a same-class annotation at the fixed IoU, one box per GT",
-                  "iou": report["profile"]["match_iou"], "candidate_cap": report["metrics"]["matching"],
-                  "limitations": "Partial background annotations. Missed GT and image-level defect probability are outside this target."}
+    target = calibration_target(report, method)
     body = {
         "schema_version": SCHEMA_VERSION, "kind": "calibration", "id": new_run_id(), "created_at": timestamp(),
         "source_evaluation": evaluation, "evaluation_fingerprint": report["artifact_fingerprint"],

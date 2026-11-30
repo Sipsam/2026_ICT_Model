@@ -14,6 +14,8 @@ V2 ROI 이상 탐지는 `ict train`의 `patchcore`, `efficientad`, `dinomaly`로
 
 데이터 CLI는 기존 데이터의 참조와 분할을 검증하고 계열별 적격 통계를 출력한다. Step 4는 완료된 Run의 독립 실행 평가, 예측 재사용, 개발용 보정 및 운영 임계값 탐색을 지원한다. 검증 범위는 합성 모델 Run과 실제 PreparedDataset의 읽기 전용 모집단 점검이다. [공통 데이터와 View](docs/data-access.md#architecture-d-prepared-dataset) · [모델 9종](docs/models.md#architecture-d-candidates) · [평가 및 보정 명령](docs/models.md#v2-independent-evaluation-and-calibration)
 
+V2 supports original-image inspection with `ict inspect IMAGE --visual-config CONFIG`. It runs a pinned detector, classifier and anomaly predictor and reports object and image decisions. [V2 integrated visual inspection](docs/models.md#v2-integrated-visual-inspection)
+
 ## 기존 연구와 실행 기능
 
 
