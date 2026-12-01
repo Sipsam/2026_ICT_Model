@@ -328,7 +328,9 @@ def _fit(request, store, metadata, progress, started, *, dry_run=False):
 
         def phases():
             if is_patchcore:
-                yield 1, None, adapter.fit(module, train_loader, device, budget, progress)
+                yield 1, None, adapter.fit(
+                    module, train_loader, device, budget, progress, shard_batches=cfg.coreset_shard_batches,
+                )
             else:
                 yield from _gradient_epochs(request, adapter, module, train_loader, auxiliary, device, precision,
                                             saved, budget, progress)

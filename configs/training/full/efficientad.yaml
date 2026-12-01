@@ -1,0 +1,4 @@
+normal_cohort: supplier_normal_research_training
+image_size: 256
+scale: small
+epochs: 2

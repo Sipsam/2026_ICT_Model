@@ -4,6 +4,7 @@ import json
 import pickle
 import random
 from contextlib import contextmanager
+from math import ceil
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
@@ -90,13 +91,22 @@ class PatchCore:
         return module
 
     def settings(self, config):
-        return {"layers": config.feature_layers, "coreset_ratio": config.coreset_ratio, "neighbors": config.neighbors}
+        settings = {"layers": config.feature_layers, "coreset_ratio": config.coreset_ratio, "neighbors": config.neighbors}
+        if config.coreset_shard_batches is not None:
+            settings["coreset_shard_batches"] = config.coreset_shard_batches
+        return settings
 
     @torch.no_grad()
-    def fit(self, module, train, device, budget, progress):
+    def fit(self, module, train, device, budget, progress, *, shard_batches=None):
         model = module.model.train()
         model.feature_extractor.eval()
         progress("PatchCore feature extraction", 0, len(train))
+        # Balance contiguous shards so the final shard receives a comparable
+        # batch count. The uncapped default keeps the original global coreset.
+        shard_count = ceil(len(train) / shard_batches) if shard_batches else 1
+        shard_index = 1
+        shard_end = ceil(len(train) / shard_count)
+        banks = []
         feature_rows = 0
         for index, batch in enumerate(train, 1):
             budget()
@@ -104,20 +114,36 @@ class PatchCore:
             feature_rows += len(embedding)
             if index == 1:
                 per_image = tensor_bytes(embedding) // len(batch["image"])
-                # The backend retains all batches and then stacks them for coreset sampling.
-                budget(2 * per_image * len(train.dataset) - tensor_bytes(embedding))
+                max_images = min(len(train.dataset), shard_end * train.batch_size)
+                # Native sampling stacks the retained embeddings before projection.
+                budget(2 * per_image * max_images - tensor_bytes(embedding))
+            del embedding
             progress("PatchCore feature extraction", index, len(train))
-        if int(feature_rows * module.coreset_sampling_ratio) < model.num_neighbors:
-            raise TrainingError("PatchCore coreset is too small for the requested neighbors. Increase coreset_ratio or Train size.")
-        progress("PatchCore coreset fit", 0, 1)
-        module.fit()
+            if index == shard_end:
+                progress("PatchCore coreset fit", shard_index - 1, shard_count)
+                shard_rows = sum(len(tensor) for tensor in model.embedding_store)
+                if int(shard_rows * module.coreset_sampling_ratio) < 1:
+                    raise TrainingError("PatchCore coreset shard is too small. Increase coreset_ratio or shard size.")
+                module.fit()
+                if shard_count > 1:
+                    banks.append(model.memory_bank.cpu())
+                    model.memory_bank = model.memory_bank.new_empty((0, model.memory_bank.shape[1]))
+                budget()
+                progress("PatchCore coreset fit", shard_index, shard_count)
+                shard_index += 1
+                shard_end = ceil(shard_index * len(train) / shard_count)
+        if banks:
+            budget(sum(tensor_bytes(bank) for bank in banks))
+            model.memory_bank = torch.cat(banks).to(device)
         budget()
         bank = model.memory_bank
-        if bank.ndim != 2 or len(bank) < model.num_neighbors or not torch.isfinite(bank).all():
+        if len(bank) < model.num_neighbors:
+            raise TrainingError("PatchCore coreset is too small for the requested neighbors. Increase coreset_ratio or Train size.")
+        if bank.ndim != 2 or not torch.isfinite(bank).all():
             raise TrainingError("PatchCore produced an invalid memory bank.")
-        progress("PatchCore coreset fit", 1, 1)
         return {"feature_rows": feature_rows, "feature_dimensions": bank.shape[1], "memory_bank_size": len(bank),
                 "memory_bank_bytes": tensor_bytes(bank),
+                "coreset_shards": shard_count,
                 "uncompressed_embedding_bytes": feature_rows * bank.shape[1] * bank.element_size()}
 
     @staticmethod

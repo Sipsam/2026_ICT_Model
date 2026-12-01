@@ -29,6 +29,7 @@ class AnomalyConfig(BaseModel):
     train_limit: int | None = Field(default=None, ge=1)
     validation_limit: int | None = Field(default=None, ge=1)
     coreset_ratio: float | None = Field(default=None, gt=0, le=1)
+    coreset_shard_batches: int | None = Field(default=None, ge=1)
     neighbors: int | None = Field(default=None, ge=1)
     feature_layers: list[Literal["layer1", "layer2", "layer3", "layer4"]] | None = Field(default=None, min_length=1)
     scale: str | None = None
@@ -48,8 +49,10 @@ class AnomalyConfig(BaseModel):
                 raise TrainingError("PatchCore feature_layers must be unique and in backbone order.")
             return self.model_copy(update={"image_size": size, "coreset_ratio": self.coreset_ratio or 0.1,
                                            "neighbors": self.neighbors or 9, "feature_layers": layers})
-        if any(value is not None for value in (self.coreset_ratio, self.neighbors, self.feature_layers)):
-            raise TrainingError("coreset_ratio, neighbors and feature_layers apply only to PatchCore.")
+        if any(value is not None for value in (
+            self.coreset_ratio, self.coreset_shard_batches, self.neighbors, self.feature_layers,
+        )):
+            raise TrainingError("Coreset settings, neighbors and feature_layers apply only to PatchCore.")
         if model == AnomalyModel.EFFICIENTAD:
             scale = self.scale or "small"
             if scale not in ("small", "medium") or size != 256:

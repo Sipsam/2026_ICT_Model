@@ -184,6 +184,30 @@ def test_anomaly_cohorts_and_failed_run(prepared, cpu):
 
 
 @pytest.mark.cpu_anomaly
+def test_patchcore_bounded_coreset_keeps_every_shard(cpu):
+    pytest.importorskip("anomalib")
+    from ict_pipeline.models.anomaly.adapter import PatchCore, isolated_seed
+    from ict_pipeline.models.anomaly.config import AnomalyConfig, encoder_id
+
+    model = AnomalyModel.PATCHCORE
+    config = AnomalyConfig(image_size=64, coreset_ratio=0.25, coreset_shard_batches=2, neighbors=3).resolved(model)
+    adapter = PatchCore()
+    loader = cpu.utils.data.DataLoader([{"image": cpu.rand(3, 64, 64)} for _ in range(5)], batch_size=1)
+    with isolated_seed(42):
+        module = adapter.build(config, encoder_id(model, config))
+        progress = []
+        result = adapter.fit(module, loader, "cpu", lambda *args: None, lambda *args: progress.append(args),
+                             shard_batches=config.coreset_shard_batches)
+
+    assert result["coreset_shards"] == 3
+    assert result["feature_rows"] == 320
+    assert result["memory_bank_size"] == 80
+    assert not module.model.embedding_store
+    assert progress[-1] == ("PatchCore coreset fit", 3, 3)
+    assert cpu.isfinite(adapter.predict(module.eval(), next(iter(loader))["image"]).pred_score).all()
+
+
+@pytest.mark.cpu_anomaly
 @pytest.mark.parametrize("order", [("anomaly", "yolo"), ("yolo", "anomaly")])
 def test_backend_import_order_in_fresh_process(order):
     import importlib.util

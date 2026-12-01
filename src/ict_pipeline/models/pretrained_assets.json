@@ -27,7 +27,7 @@
     "license": "AGPL-3.0 / Ultralytics Enterprise",
     "format": "ultralytics_pickle",
     "license_reference": "https://www.ultralytics.com/license",
-    "research_review": "Step 7.2 held. Ultralytics' published R&D guidance calls for AGPL-3.0 licensing of the project or an Enterprise license. Neither path was established for ICT."
+    "research_review": "Step 7.3 acquisition pending. Ultralytics' published R&D guidance calls for AGPL-3.0 licensing of the project or an Enterprise license. ICT has no recorded basis under either option."
   },
   {
     "id": "yolo26-m",
@@ -84,7 +84,7 @@
     "license": "DINOv3 License",
     "format": "safetensors",
     "license_reference": "https://github.com/facebookresearch/dinov3/blob/main/LICENSE.md",
-    "research_review": "Step 7.2 held. The public timm conversion carries Meta's DINOv3 agreement. Meta directs licensees to accept the agreement before obtaining DINOv3."
+    "research_review": "Step 7.3 acquisition pending authorized acceptance of Meta's DINOv3 agreement and access confirmation. The catalog pins the official timm conversion."
   },
   {
     "id": "convnextv2-tiny",

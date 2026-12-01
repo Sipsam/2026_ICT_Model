@@ -1,0 +1,6 @@
+normal_cohort: supplier_normal_research_training
+image_size: 224
+feature_layers: [layer2, layer3]
+coreset_ratio: 0.01
+neighbors: 9
+coreset_shard_batches: 64
