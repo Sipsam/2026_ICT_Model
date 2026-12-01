@@ -390,6 +390,60 @@ The composition verifier accepted all three new pinned bindings and their common
 
 The model-scale implementation was committed and pushed as `e3a62b7` on `refactor/image-only-v2`. The initial Dinomaly Base and RF-DETR Medium 576 px runs used the existing supported adapters. Run-level code fingerprints distinguish the successive source snapshots used during the comparison. The report and 512 px Large Full profile follow in a docs and configuration commit. Only tracked source, profiles, tests and documentation were included in the Git changes.
 
+### Step 7.3 YOLO26 and DINOv3 follow-up
+
+The follow-up used the same Step 7.3 PreparedDataset and Development Protocol pins, Train membership and Selection scoring. YOLO26 used the three pinned Ultralytics v8.4.0 release checkpoints. DINOv3 used the three pinned timm safetensors conversions of the LVD-1689M encoders. All six payloads matched the catalog SHA-256 before loading. The YOLO26 release files retain both training heads while their runtime end-to-end inference flags are off. ICT validates the declared architecture and the complete source tensor layout, then enables the one-to-one head in the model it builds. The adapter drops native candidates with nonpositive box area before mapping them back to image coordinates.
+
+CUDA Smoke used 32 Train inputs, finite losses, optimizer steps and a pinned checkpoint reload. A fixed 32-input Overfit run required the best loss of its last three epochs to be at least 20% below its first-epoch loss. Pilots used seed 42, two epochs, BF16, two workers and accumulation 1. YOLO26 used 512 px, batch 4 and the same 2,048 Train images and 1,874 Selection images as the other detection Pilots. DINOv3 used 224 px, batch 8 and the same 4,096 Train crops and 2,203 Selection crops as the other classification Pilots. The best frozen DINOv3 variant also ran a partial-tuning Pilot with its last four blocks trainable at a backbone LR of 0.00005 and head LR of 0.001.
+
+| Classification Pilot | Macro F1 | Defect recall | Normal FPR | Misalignment recall | FP32 latency | Selection evaluation ID |
+| --- | ---: | ---: | ---: | ---: | ---: | --- |
+| DINOv3 ViT-S/16 frozen | 0.8627 | 0.9484 | 0.1128 | 0.7942 | 4.01 ms | `da0afeec-a094-412a-9b73-902d8d727356` |
+| DINOv3 ViT-B/16 frozen | 0.8825 | 0.9615 | 0.0896 | 0.8267 | 6.55 ms | `0ae5e5e9-e97c-4d21-8c05-3e38e0ea6b66` |
+| DINOv3 ViT-L/16 frozen | 0.9032 | 0.9584 | 0.0708 | 0.8051 | 16.21 ms | `bfb28618-9c4b-4e06-b809-270f526e7f7a` |
+| DINOv3 ViT-L/16 partial | 0.9391 | 0.9692 | 0.0332 | 0.8773 | 16.26 ms | `43a15276-febe-4659-9e64-e0c5669a608c` |
+
+Partial tuning gained 3.59 points in macro F1 over the frozen Large encoder. Its Pilot macro F1 was 0.0007 below EfficientNetV2-M. It had higher misalignment recall (0.8773 vs. 0.8448) and higher latency (16.26 vs. 9.47 ms).
+
+| Detection Pilot | mAP50:95 | Localization recall | Missed regions | Small-region hits | FP32 latency | Selection evaluation ID |
+| --- | ---: | ---: | ---: | ---: | ---: | --- |
+| YOLO26s | 0.5224 | 0.6767 | 1,270 | 759 / 1,139 | 8.33 ms | `a2c22f16-4fbd-428a-b42b-f974ea3e10a6` |
+| YOLO26m | 0.2541 | 0.3898 | 2,397 | 505 / 1,139 | 8.59 ms | `3705ca11-bf79-4e07-bff8-d6ce23cc75e4` |
+| YOLO26l | 0.2685 | 0.4084 | 2,324 | 503 / 1,139 | 11.22 ms | `8ada7d29-a110-4c39-839f-add80ef92b07` |
+
+YOLO26l's first 12-epoch Overfit reduced Train loss from 24.5300 to 21.1600. A fresh 24-epoch run on the same 32 Train images reached 14.6507 and cleared the original 20% gate. Its two-epoch Pilot retained the same settings and Train population as s and m. YOLO26s led within its family. The strongest common-resolution detection Pilot remained RF-DETR Large at mAP50:95 0.8501 with 1,061 small-region hits.
+
+#### Follow-up Full Selection
+
+DINOv3 ViT-L/16 used the partial-tuning profile on all 25,682 Train crops. It stopped after three epochs and 9,633 optimizer steps under patience 2. The epoch-one checkpoint completed independent Selection on all 2,203 crops. ICT fit took 557.4 s with 2,595 MiB peak sampled VRAM.
+
+| Classification Full | Macro F1 | Defect recall | Normal FPR | Misalignment recall | FP32 latency |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| DINOv3 ViT-L/16 partial | 0.9536 | 0.9831 | 0.0310 | 0.9025 | 16.22 ms |
+| EfficientNetV2-S | 0.9682 | 0.9815 | 0.0155 | 0.9206 | 7.05 ms |
+| ConvNeXt V2-Tiny | 0.9689 | 0.9831 | 0.0210 | 0.9314 | 3.83 ms |
+
+DINOv3 and ConvNeXt V2-Tiny both detected 1,277 of 1,299 known defects. DINOv3 flagged 28 of 904 supplier normals compared with 19 for Tiny. Tiny retained the highest macro F1. The DINOv3 Full run ID is `6bb39343-9473-44dc-a816-6bfce87e0148` and its evaluation ID is `b1bad682-d0b6-473f-b0ba-f7e29295f985`. The selected checkpoint SHA-256 is `009d42a60bd5080e1d3dabcae854f56b971d3e5ac3fcbcbf1eabd70e53e26990`.
+
+YOLO26s completed six epochs and 33,402 optimizer steps on all 22,267 Train images. ICT fit took 2,832.7 s with 1,378 MiB peak sampled VRAM. The epoch-six checkpoint completed independent Selection on 1,874 images containing 3,928 annotated regions.
+
+| Detection Full | mAP50:95 | Localization recall | Missed regions | Small-region hits | FP32 latency |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| YOLO26s | 0.8533 | 0.9445 | 218 | 1,045 / 1,139 | 7.53 ms |
+| RF-DETR Small | 0.9188 | 0.9723 | 109 | 1,077 / 1,139 | 15.14 ms |
+| RF-DETR Large 512 | 0.9080 | 0.9789 | 83 | 1,088 / 1,139 | 15.96 ms |
+| Faster R-CNN ResNet50-FPN V2 | 0.8887 | 0.9824 | 69 | 1,096 / 1,139 | 21.01 ms |
+
+YOLO26s cut the mean predictor latency to about half that of RF-DETR Small and missed twice as many annotated regions. RF-DETR Small retained the highest AP, and Faster R-CNN retained the highest localization recall. The YOLO26s Full run ID is `ec9314f0-b6ac-46af-a6e1-3bb199425e18` and its evaluation ID is `16388034-667f-4581-bde5-847253fd9af3`. The selected checkpoint SHA-256 is `79e724ad06bdcf66e1a12028e84896a26f78705eb5b47bd67fc745be3558192d`. The run and evaluation artifacts are under `outputs/step73-yolo-dino.yaeKe3/` on the training Workspace.
+
+Independent Selection uses FP32 batch 1 and one warmup. Detection localization and small-region counts use confidence 0.25, IoU 0.50 and a shorter original-image box side below 128 px for small regions. These are same-source, single-seed development measurements. Calibration, Policy and Final Test are outside this follow-up.
+
+#### Follow-up verification
+
+**Passed** for 35 Windows PreparedDataset detection, classification and evaluation checks, 13 Linux prepared detection checks, and 10 Linux prepared evaluation checks. The six assets and all Smoke checkpoint reloads verified on the CUDA host. The independent Pilot and Full artifacts passed verification and the family comparisons matched the historical Train and Selection fingerprints.
+
+**Failed** for the Linux CPU classification worker fixture, which timed out and passed on Windows. Two legacy pretrained tests also failed on the existing backend versions. The same two failures reproduced on the original Linux source because those legacy adapters pin older Ultralytics and Transformers versions.
+
 ## Hardware-adaptive detector pilots
 
 Run hardware checks in the Python environment that will execute the models. Use the local shell on Windows, Linux, WSL2 or macOS, an SSH session on a remote host, or a shell inside a provisioned container. Use paths visible there and mount input bundles and weight caches read-only where possible. The commands use existing packages, data, and weights. [Runtime guide](runtime.md)

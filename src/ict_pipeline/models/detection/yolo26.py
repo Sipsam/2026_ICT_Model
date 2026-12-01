@@ -77,7 +77,10 @@ class YOLO26:
         output, _ = model.eval()(tensor.unsqueeze(0))
         if output.ndim != 3 or output.shape[0] != 1 or output.shape[-1] != 6 or not output.isfinite().all():
             raise TrainingError("The YOLO26 end-to-end head did not return finite xyxy/score/class rows.")
-        detected = output[0, output[0, :, 4] >= score]
+        candidates = output[0]
+        # The native head can emit inverted distances during early training.
+        positive_area = (candidates[:, 2:4] > candidates[:, :2]).all(dim=1)
+        detected = candidates[positive_area & (candidates[:, 4] >= score)]
         boxes = scale_boxes(data.shape[:2], detected[:, :4].clone(), (image.height, image.width))
         rows = zip(boxes.tolist(), detected[:, 5].tolist(), detected[:, 4].tolist())
         w, h = data.shape[1], data.shape[0]

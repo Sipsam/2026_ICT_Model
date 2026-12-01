@@ -50,8 +50,10 @@ def trained_state(training, classes: int) -> dict:
                 native = checkpoint.get("ema")
                 if native is None:
                     native = checkpoint.get("model")
+                # Release weights can disable end-to-end inference while retaining both training heads.
+                # Strict tensor transfer below checks both heads against the selected architecture.
                 if (type(native) is not NativeYOLO or native.yaml.get("scale") != request.config.scale
-                        or native.yaml.get("nc") != classes or not native.end2end):
+                        or native.yaml.get("nc") != classes or native.yaml.get("end2end") is not True):
                     raise TrainingError("Expected the official end-to-end YOLO26 detection layout.")
                 state = native.state_dict()
             elif request.model == DetectionModel.RF_DETR:

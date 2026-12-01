@@ -200,7 +200,11 @@ def test_yolo_odd_rectangular_coordinate_round_trip(cpu, monkeypatch):
             assert tensor.shape == (1, 3, 64, 64)
             # The official letterbox scales 53 x 29 to 64 x 35 with 14 pixels of top padding.
             x, y = 64 / 53, 35 / 29
-            return cpu.tensor([[[3 * x, 4 * y + 14, 47 * x, 27 * y + 14, 0.75, 0]]]), None
+            return cpu.tensor([[
+                [3 * x, 4 * y + 14, 47 * x, 27 * y + 14, 0.75, 0],
+                [40, 20, 10, 40, 0.9, 0],
+                [10, 40, 40, 20, 0.9, 0],
+            ]]), None
 
     adapter = YOLO26()
     config = DetectionConfig(image_size=64)
@@ -209,6 +213,7 @@ def test_yolo_odd_rectangular_coordinate_round_trip(cpu, monkeypatch):
     )
     assert prediction.preprocessing.resized_size == (64, 35)
     assert prediction.preprocessing.pad_left_top == (0, 14)
+    assert len(prediction.detections) == 1
     assert prediction.detections[0].box == pytest.approx((3, 4, 47, 27))
     with pytest.raises(Image.UnidentifiedImageError):
         Image.open(BytesIO(b"broken JPEG"))
