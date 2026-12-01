@@ -79,7 +79,10 @@ class Predictor:
 
     def predict(self, image: Image.Image, request_id: str, *, score_floor: float = 0.001) -> Prediction:
         rows, preprocessing = self.capture(image, request_id, score_floor=score_floor)
-        width, height = image.size
+        return self.from_capture(rows, preprocessing, request_id, score_floor)
+
+    def from_capture(self, rows, preprocessing: Transform, request_id: str, score_floor: float) -> Prediction:
+        width, height = preprocessing.original_size
         detections = []
         for box, category, score in rows:
             if (int(category) != category or not 0 <= category < len(self.config.classes)

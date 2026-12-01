@@ -153,6 +153,18 @@ def test_invalid_input_and_partial_execution():
     assert inspector.inspect(rotated.getvalue(), "exif").record["failures"][0]["code"] == "invalid_image"
     assert inspector.inspect(encoded.getvalue(), "bad\nrequest").record["failures"][0]["code"] == "invalid_request"
 
+    thresholded = config.model_copy(update={"fusion": config.fusion.model_copy(update={"roi_raw_floor": 0.25})})
+    filtered = VisualInspector(thresholded, inspector.resources, predictors, inspector.bindings, {})
+    native.extend([([0, 0, 4, 4], 0, 0.1)] * 100)
+    below_floor = filtered.inspect(encoded.getvalue(), "below-floor").record
+    assert below_floor["detector"]["native_cap_reached"] is True
+    assert below_floor["detector"]["native_cap_affects_roi"] is False
+    assert below_floor["execution"] == "complete"
+    native[:] = [([0, 0, 4, 4], 0, 0.25)] * 100
+    at_floor = filtered.inspect(encoded.getvalue(), "at-floor").record
+    assert at_floor["detector"]["native_cap_affects_roi"] is True
+    assert any(failure["code"] == "candidate_limit_reached" for failure in at_floor["failures"])
+
 
 @pytest.mark.cpu_backend
 def test_official_visual_cli(reserved, cpu, monkeypatch):

@@ -444,6 +444,90 @@ Independent Selection uses FP32 batch 1 and one warmup. Detection localization a
 
 **Failed** for the Linux CPU classification worker fixture, which timed out and passed on Windows. Two legacy pretrained tests also failed on the existing backend versions. The same two failures reproduced on the original Linux source because those legacy adapters pin older Ultralytics and Transformers versions.
 
+### Step 8 detector-generated ROI Selection
+
+The four detectors, three classifiers and two anomaly models formed 24 D2 compositions from the 19 architecture/scale experiments. The 12 completed Full or Expanded-fit checkpoints and historical Selection artifacts passed validation. Nine of those checkpoints formed the primary matrix. EfficientNetV2-M, Dinomaly Small and EfficientAD Small remained supplemental references. The Selection population comprised 1,874 images in 1,855 development groups and 3,928 annotated regions, including 1,299 known defects, 998 other defects and 1,631 supplier normals. The study retained its original shared Dataset, Development Protocol and group-assignment pins. The frozen protocol fingerprint is `52b640cd500fb276e8804ec2ba682f8d181c3ab9e29c7962812dee700a65e276`. Selection fingerprint is `13a7bc565ea136e9cc9b31d46b1f11272d7410f11dd0feb95888c712c54a2da8`.
+
+| Detector | mAP50:95 | Predicted ROIs | Missed | Duplicates | Unknown-background predictions | Known localized | Other localized | Small localized |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| RF-DETR Small | 0.9188 | 4,131 | 109 | 48 | 264 | 1,257/1,299 | 964/998 | 1,077/1,139 |
+| RF-DETR Large 512 | 0.9080 | 4,585 | 83 | 190 | 550 | 1,267/1,299 | 968/998 | 1,088/1,139 |
+| Faster R-CNN V2 | 0.8887 | 4,364 | 69 | 16 | 489 | 1,271/1,299 | 973/998 | 1,096/1,139 |
+| YOLO26s | 0.8533 | 4,062 | 218 | 95 | 257 | 1,233/1,299 | 894/998 | 1,045/1,139 |
+
+The 24 cache artifacts contain 7,496 original-image captures and 85,710 downstream predictions for 17,142 detector-dependent ROIs. Selection reread and validated all 24 artifacts. No captured image or ROI failed. RF-DETR reached its native top-300 cap at confidence 0.001. An independently fingerprinted runtime amendment records when that cap can affect the score-0.25 ROI set. Matching, thresholds, populations and collected predictions retained their original identities.
+
+The table reports Selection diagnostic rates. Automatic recall counts localized annotated defects with a fused defective decision. Blocked recall also counts a review with positive anomaly evidence. The FPR denominator is supplier-normal annotations. Review uses the processed ROI denominator. Time comes from actual FP32 batch-one inspection of the same 32 images, with three warmups and CUDA synchronization. RSS includes the study process and its loaded evaluation data.
+
+| D2 composition | Auto recall | Blocked recall | Normal FPR | Review | Correct known type | p50 / p95 (ms) | Images/s | Reserved VRAM / RSS (MiB) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| RF Small + ConvNeXt Tiny + PatchCore | 0.7153 | 0.8437 | 0.0178 | 0.5534 | 1213 | 117.59 / 169.92 | 8.07 | 2144 / 5116 |
+| RF Small + ConvNeXt Tiny + Dinomaly Base | 0.7153 | 0.8241 | 0.0178 | 0.5534 | 1213 | 55.84 / 77.53 | 17.12 | 2152 / 5861 |
+| RF Small + EfficientNet S + PatchCore | 0.717 | 0.8372 | 0.0184 | 0.5529 | 1212 | 123.52 / 177.48 | 7.7 | 2172 / 7021 |
+| RF Small + EfficientNet S + Dinomaly Base | 0.717 | 0.8167 | 0.0184 | 0.5529 | 1212 | 63.11 / 87.34 | 15.14 | 2178 / 5884 |
+| RF Small + DINOv3 Large + PatchCore | 0.7296 | 0.8428 | 0.0356 | 0.535 | 1198 | 141.07 / 205.48 | 6.72 | 3926 / 7442 |
+| RF Small + DINOv3 Large + Dinomaly Base | 0.7296 | 0.8189 | 0.0356 | 0.535 | 1198 | 81.55 / 115.83 | 11.62 | 3926 / 6813 |
+| RF Large 512 + ConvNeXt Tiny + PatchCore | 0.7218 | 0.8529 | 0.0202 | 0.5453 | 1225 | 116.93 / 269.82 | 7.28 | 3926 / 7265 |
+| RF Large 512 + ConvNeXt Tiny + Dinomaly Base | 0.7218 | 0.8293 | 0.0202 | 0.5453 | 1225 | 56.79 / 117.98 | 15.42 | 3926 / 6230 |
+| RF Large 512 + EfficientNet S + PatchCore | 0.7262 | 0.8494 | 0.0184 | 0.5405 | 1228 | 124.42 / 286.77 | 6.85 | 3926 / 7258 |
+| RF Large 512 + EfficientNet S + Dinomaly Base | 0.7262 | 0.8224 | 0.0184 | 0.5405 | 1228 | 64.2 / 137.52 | 13.56 | 3926 / 6168 |
+| RF Large 512 + DINOv3 Large + PatchCore | 0.7375 | 0.8502 | 0.0337 | 0.5234 | 1212 | 143.16 / 332.73 | 5.93 | 3926 / 7468 |
+| RF Large 512 + DINOv3 Large + Dinomaly Base | 0.7375 | 0.8232 | 0.0337 | 0.5234 | 1212 | 82.35 / 183.98 | 10.41 | 3926 / 7072 |
+| Faster R-CNN + ConvNeXt Tiny + PatchCore | 0.7214 | 0.835 | 0.0196 | 0.5497 | 1225 | 125.4 / 228.14 | 6.91 | 3926 / 6622 |
+| Faster R-CNN + ConvNeXt Tiny + Dinomaly Base | 0.7214 | 0.8246 | 0.0196 | 0.5497 | 1225 | 64.84 / 106.28 | 13.84 | 3926 / 5604 |
+| Faster R-CNN + EfficientNet S + PatchCore | 0.7275 | 0.8333 | 0.019 | 0.5481 | 1225 | 133.21 / 242.25 | 6.52 | 3926 / 6625 |
+| Faster R-CNN + EfficientNet S + Dinomaly Base | 0.7275 | 0.8185 | 0.019 | 0.5481 | 1225 | 71.22 / 120.05 | 12.44 | 3926 / 5571 |
+| Faster R-CNN + DINOv3 Large + PatchCore | 0.7397 | 0.8376 | 0.0368 | 0.5264 | 1211 | 151.9 / 280.2 | 5.7 | 3926 / 7100 |
+| Faster R-CNN + DINOv3 Large + Dinomaly Base | 0.7397 | 0.8224 | 0.0368 | 0.5264 | 1211 | 90.15 / 158.02 | 9.72 | 3926 / 6450 |
+| YOLO26s + ConvNeXt Tiny + PatchCore | 0.6861 | 0.7936 | 0.0172 | 0.5633 | 1192 | 110.89 / 162.18 | 8.88 | 3926 / 6734 |
+| YOLO26s + ConvNeXt Tiny + Dinomaly Base | 0.6861 | 0.7727 | 0.0172 | 0.5633 | 1192 | 50.81 / 71.37 | 19.37 | 3926 / 5797 |
+| YOLO26s + EfficientNet S + PatchCore | 0.6826 | 0.7941 | 0.0153 | 0.5684 | 1192 | 116.77 / 171.5 | 8.43 | 3926 / 6734 |
+| YOLO26s + EfficientNet S + Dinomaly Base | 0.6826 | 0.7688 | 0.0153 | 0.5684 | 1192 | 58.11 / 82.9 | 16.93 | 3926 / 5885 |
+| YOLO26s + DINOv3 Large + PatchCore | 0.7027 | 0.7954 | 0.0319 | 0.5426 | 1177 | 136.81 / 202.01 | 7.2 | 3926 / 6734 |
+| YOLO26s + DINOv3 Large + Dinomaly Base | 0.7027 | 0.7697 | 0.0319 | 0.5426 | 1177 | 76.06 / 110.05 | 12.92 | 3926 / 6711 |
+
+RF-DETR Large 512 with ConvNeXt V2-Tiny and Sharded PatchCore had the highest evidence-blocked recall. It reached 1,658 automatic decisions and 1,959 evidenced blocks among the 2,297 annotated defects. Against Architecture C on the same ROI set, PatchCore recovered 301 additional defects for review, including 296 other defects. It added evidence flags to 72 supplier-normal regions, with 33 automatic false defects in both C and D2. D1 blocked 70.00% by anomaly evidence. The full D2 automatic recall was 72.18%, with 62 detector-caused misses and 22 wrong known types among automatic known-defect detections. Error counts overlap. Of 1,206 images with annotated defects, 992 received an automatic defective result. Image specificity is undefined because complete normal image condition is unverified.
+
+On 2,153 paired objects for the primary detector and classifier, macro F1 moved from 0.9707 on GT crops to 0.9679 on predicted ROIs. On 3,840 paired anomaly objects, Sharded PatchCore AUROC moved from 0.9499 to 0.9507, with predicted ROI AP 0.9554. Dinomaly Base gave 0.9275 AUROC and 0.9395 AP on the same predicted ROI cohort. The case-level matching, per-class confusion, anomaly score shifts and error summaries are in the Selection report. YOLO26s with ConvNeXt V2-Tiny and Dinomaly Base was the low-latency Selection alternative at p95 71.37 ms and 19.37 images/s, with 77.27% evidence-blocked recall. Faster R-CNN with DINOv3 Large had the highest automatic recall at 73.97%. Only the primary composition advanced to Calibration.
+
+#### Predicted ROI calibration
+
+The reserved Calibration role contained 1,857 images, 1,838 groups and 3,836 eligible annotations. The detector generated 4,485 ROIs at the fixed ROI floor. Calibration used the same original-coordinate ROI extraction as Selection. For detector calibration, unambiguous matches were positives and overlaps already assigned to another prediction were eligible duplicate negatives. Unknown background was excluded. Downstream scores used only unambiguous matched targets. Classifier targets also required the existing six-class policy.
+
+| Model and fit | Eligible / excluded ROIs | NLL before → after | Brier before → after | ECE before → after |
+| --- | ---: | ---: | ---: | ---: |
+| RF-DETR Large logistic, 3,741 positives and 161 duplicates | 3,902 / 583 | 0.14957 → 0.05357 | 0.03814 → 0.01762 | 0.09383 → 0.00405 |
+| ConvNeXt V2-Tiny, temperature 1.63757 | 2,105 / 2,380 | 0.12186 → 0.09219 | 0.04339 → 0.04011 | 0.01897 → 0.00609 |
+| Sharded PatchCore logistic, 1,510 supplier normals and 2,231 defects | 3,741 / 744 | Undefined → 0.25756 | Undefined → 0.07559 | Undefined → 0.02834 |
+
+The classifier row reports multiclass Brier and top-label ECE. Its binary Brier improved from 0.01017 to 0.00979 and its binary ECE from 0.00921 to 0.00703. PatchCore raw scores have no probability interpretation. Its probabilities describe the annotated calibration population and normal label policy. All calibration diagnostics use the fit population. Reliability bins and exact fitted parameters are retained in the calibration artifacts.
+
+#### Research operating policy
+
+The separate Policy role contained 1,815 images, 1,799 groups, 3,754 annotations and 4,496 predicted ROIs. The search evaluated 56 pairs of calibrated classifier and anomaly thresholds. The three research points constrain the supplier-normal evidence flag rate and rank feasible pairs by evidence-blocked recall and correctly typed automatic detections, with deterministic tie breaks. All three were feasible. Their rates describe the Policy fit population.
+
+| Research point | Classifier / anomaly threshold | Auto recall | Blocked recall | Supplier-normal auto FPR | Supplier-normal evidence flags | ROI review |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Recall-prioritized | 0.50 / 0.40672 | 70.81% | 94.59% | 0.89% | 19.97% | 56.09% |
+| Balanced | 0.90 / 0.74337 | 67.69% | 89.00% | 0.25% | 9.92% | 59.41% |
+| Lower supplier-normal evidence cap | 0.99 / 0.92031 | 54.54% | 79.56% | 0.06% | 4.90% | 69.24% |
+
+The lower evidence cap is recorded as `review_minimized` in the search artifact. It reduces evidence flags on supplier normals. Total review remains higher at this point because uncertain objects still require review when coverage is unverified.
+
+At the balanced point, known-defect automatic recall was 96.77%, other-defect automatic recall was 33.70% and other-defect evidence-blocked recall was 78.43%. Automatic decision coverage was 40.59% of processed ROIs, and research normal candidates accounted for 35.03%. Classification alone blocked 67.69% of annotated defects. Anomaly-only evidence blocked 80.75% through review, and the fused rule blocked 89.00%. Tightening the raw detection gate to 0.50 cut evidence-blocked recall to 80.93% for 8.46% flagged supplier-normal annotations. The balanced policy retains a 0.25 raw ROI floor and its 0.19430 calibrated localization threshold. The detector score describes conditional annotation alignment.
+
+The balanced policy produced 907 defective images and 908 reviews. It automatically marked 885 of the 1,151 annotated-defect images as defective. Production auto-normal remained unavailable and no Policy image was marked automatic normal. This study preserves the existing limits on supplier normal verification, annotation completeness, production-group independence and external generalization. Formal Internal and External Test remained closed.
+
+#### Research bundle and runtime
+
+The balanced policy is attached to bundle `bf5e7287fb40d9dde5bb9e79e632f84a1009be50ad09469af6bb0cf94b2d747d` under Workspace `outputs/bundles/<bundle-id>/bundle.json`. Its checkpoint SHA-256 pins are RF-DETR Large `9bf90bdcf57daf4c2baa814545afec1285841956c79515d6b907c8d6da46765e`, ConvNeXt `2c613b46d52326f90f21960b73bb7d1b64fb5565ddf8d78a6a3745e450d915cf`, and Sharded PatchCore `d9c1c65f390fa0ba20a2303e992af7862b127a0c30a7c30405c94e23812c264f`. The manifest pins the three calibration and policy artifacts and retains the model license metadata. The bundle is research-only.
+
+The loaded balanced bundle processed the same 32 Selection benchmark images and 77 ROIs with zero execution failures. FP32 batch-one total p50 was 116.98 ms and p95 was 267.97 ms, for 7.29 images/s. Verified bundle loading took 51.67 s and three warmups took 0.48 s. Mean detection, classification and anomaly times per image were 14.58 ms, 11.01 ms and 107.90 ms. The remaining 3.61 ms combined input decoding, crop extraction, calibration, fusion and aggregation. Peak torch-allocated VRAM was 2.05 GiB, peak reserved was 2.77 GiB, sampled device occupancy was 3.03 GiB and sampled host RSS was 4.69 GiB. Referenced model artifacts totaled 1.75 GiB.
+
+**Passed** for actual PCB bundle export, verification, loading, two CLI inspections and loopback HTTP health, readiness, model listing, single prediction and batch prediction. The shared image and ROI decisions, boxes, scores and reasons agreed within a numerical tolerance of (10^{-6}). The two sample results were defective with two ROIs and review required with one ROI. The verifier rejected a substituted RF-DETR Small checkpoint and an altered ROI context margin. Windows and Linux focused regressions each passed 29 tests. Compilation and dependency checks passed. No model training or official Test execution was part of Step 8.
+
+The verified outputs are in Workspace `outputs/step8-development/study/`. The protocol, prediction caches, matching, runtime, Selection, operating points, calibrations, policies and final manifest reference are separately fingerprinted. The [CLI instructions](models.md#v2-end-to-end-composition-evaluation) use the same entry points for reproducing the study.
+
 ## Hardware-adaptive detector pilots
 
 Run hardware checks in the Python environment that will execute the models. Use the local shell on Windows, Linux, WSL2 or macOS, an SSH session on a remote host, or a shell inside a provisioned container. Use paths visible there and mount input bundles and weight caches read-only where possible. The commands use existing packages, data, and weights. [Runtime guide](runtime.md)

@@ -503,10 +503,44 @@ JPEG and PNG inputs have byte and pixel limits. The pipeline rejects damaged ima
 
 For derived scores, pin `development_protocol_identity` and add `calibration` or `policy` under each model with `reference` and `sha256` (the JSON `artifact_fingerprint`). Verification reconstructs Train and Selection membership and checks each fit population against their system-wide union. It also checks source evaluation rows, roles, score and preprocessing contracts, policy feasibility, and cross-model Calibration versus Policy overlap. Legacy Validation-exposed runs can run as raw research diagnostics. Auxiliary source membership and draw fingerprints are recorded when available. Cross-source group independence remains unverified for auxiliary data, so derived artifacts require a composition without that unresolved exposure.
 
-Current classification and anomaly artifacts were fitted on supplied ground-truth crops. `allow_supplied_roi_diagnostics: true` explicitly permits reporting their mapped scores and diagnostic policy signals for predicted crops. Those signals are excluded from fusion. Detection logistic scores are conditional on the retained candidate and its matching target. The anomaly empirical normal quantile is stored separately from logistic probability. Raw methods preserve the native score.
+Classification and anomaly artifacts fitted on supplied ground-truth crops remain diagnostic in visual inspection. `allow_supplied_roi_diagnostics: true` permits reporting their mapped scores and diagnostic signals. Fusion uses verified predicted-ROI bindings. Detection logistic scores are conditional on the retained candidate and its matching target. The anomaly empirical normal quantile is stored separately from logistic probability. Raw methods preserve the native score.
 
 Each object lists detector evidence, classification logits and class scores, anomaly response, model failures and the applied decision rule. Valid known-defect evidence produces a defect candidate even when the anomaly score is low. Different known types, or a detector defect with an accepted classifier-normal signal, retain both signals and default to review. `conflict: defective` retains a defect decision for conflicts with known evidence. Detector `other_defect` and an anomaly above threshold without a supported type require review. The latter has no verified unseen-defect label. Missing evidence can never close a normal decision. The image decision preserves defective objects when other ROIs fail and separately records incomplete execution. Missing detections, candidate limits, and unknown coverage are visible in JSON. Exit status 1 indicates failed or incomplete execution. A complete research review can exit 0.
 
 `profile.min_width` and `min_height` optionally constrain input geometry. `accepted_domains` compares with the caller’s `--domain` declaration. `expected_regions`, `coverage_iou`, and `coverage_reference` allow explicit source-coordinate expectations with distinct localization matches. The available research evidence cannot qualify an image for production auto-normal. An explicit `eligibility: deployment` is rejected until deployment evidence is supported. A research normal candidate is reported separately when the raw research thresholds support it.
 
-The [verified bundle and REST API](rest-api.md#v2-visual-inspection-api) reuse this engine. The service loads one predictor per family at startup and serializes inspection requests. Real predicted-ROI calibration, operating threshold selection, cross-product and imaging-condition evaluation, and CUDA/AMP still require validation. Step 8 should compare candidate combinations and ablations on common cohorts and count missed detector targets in end-to-end metrics.
+The [verified bundle and REST API](rest-api.md#v2-visual-inspection-api) reuse this engine. The service loads one predictor per family at startup and serializes inspection requests.
+
+## V2 end-to-end composition evaluation
+
+`ict evaluation compose` compares checkpoint combinations on original Selection images. The candidate YAML pins the PreparedDataset, Development Protocol, group assignment and historical Selection reports. Each candidate value uses `reference` for the Workspace-relative evaluation report and `sha256` for its artifact fingerprint. The source run and checkpoint pins are also verified.
+
+```yaml
+draft: data/interim/<prepared-draft>
+dataset_identity: "<dataset-sha256>"
+development_protocol_identity: "<protocol-sha256>"
+group_assignment_fingerprint: "<group-assignment-sha256>"
+detectors:
+  detector-a: {reference: "outputs/<detector-evaluation>/evaluation.json", sha256: "<report-sha256>"}
+classifiers:
+  classifier-a: {reference: "outputs/<classifier-evaluation>/evaluation.json", sha256: "<report-sha256>"}
+anomalies:
+  anomaly-a: {reference: "outputs/<anomaly-evaluation>/evaluation.json", sha256: "<report-sha256>"}
+```
+
+```text
+ict --workspace <workspace> evaluation compose <candidates.yaml> --output-dir outputs/<study> --stage freeze
+ict --workspace <workspace> evaluation compose <candidates.yaml> --output-dir outputs/<study> --stage collect --detector detector-a --device cuda:0
+ict --workspace <workspace> evaluation compose <candidates.yaml> --output-dir outputs/<study> --stage select --device cuda:0
+ict --workspace <workspace> evaluation compose <candidates.yaml> --output-dir outputs/<study> --stage fit --device cuda:0
+```
+
+Run `collect` once per detector. The same detector predictions and predicted crops serve every classifier and anomaly comparison for that detector. Each completed cache records one row per input, including explicit failures, and persists run, score, geometry, role and runtime identity. Rerunning a compatible collection reads the completed artifact. Run Selection and fitting with the same predictor runtime settings used for collection.
+
+When a runtime-only engine correction is needed before the first benchmark, `--stage amend-runtime` seals the old and new engine fingerprints. Dataset, role assignment, model pins, capture, ROI and matching contracts must still match. The selection report links the amendment alongside the original protocol.
+
+The frozen research protocol captures native detector responses at 0.001 and processes ROIs at 0.25. Localization uses confidence-ordered, class-agnostic one-to-one matching at IoU 0.50. Missed annotations remain in the recall denominator. Duplicate matches and predictions on unknown background are reported separately. Ambiguous matches are kept in annotated region denominators and excluded from paired score comparison and fitting. Anomaly evidence without a supported defect type triggers review. Automatic known-defect recall and recall including an evidence-triggered review are reported separately.
+
+Selection compares A (GT ROI classification), B (localization), C (detection and classification), D1 (detection and anomaly), and D2 (all three). The paired comparison uses the same annotated object to compare GT and predicted crops. D2 uses actual batch-one inspection latency on a fixed 32-image Selection sample. The shortlist is sealed before Calibration and Policy predictions are collected. Calibration uses temperature scaling for the classifier and conditional logistic scores for the detector and anomaly model when supported. Policy searches documented research operating points on its own role. Models, ROI settings, matching and score contracts are verified when reopening the linked artifacts.
+
+`fit` writes a reusable `visual-config.json` and exports the selected research bundle when the balanced point is feasible. `ict evaluation verify <calibration-or-policy.json> --against <visual-config.json>` verifies the derived artifact against its pinned configuration. Verified normal labels, complete background annotation, product and acquisition independence, external generalization and Final Test remain outside the study evidence.

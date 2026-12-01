@@ -21,8 +21,11 @@ from .visual_config import ArtifactReference, ModelReference, VisualConfig
 
 # These Step 4.1 implementations produced the same independent evaluation scores.
 PRIOR_SCORE_CODE = {
-    "evaluation/prepared.py": "bc983bb107ce681b0c9c1a66e31348b3b04edcb7f0390cc3a736f8c8a9163872",
-    "models/detection/prediction.py": "77bfc75ff4e52844ccec4e8f11064fc7c02fafe4aa524df5459103304b615ffd",
+    "evaluation/prepared.py": {"bc983bb107ce681b0c9c1a66e31348b3b04edcb7f0390cc3a736f8c8a9163872"},
+    "models/detection/prediction.py": {
+        "77bfc75ff4e52844ccec4e8f11064fc7c02fafe4aa524df5459103304b615ffd",
+        "f4f3349a48ff925ad334c2ceb4486db6bdddc4311acb3bf8f926306b36cfef18",
+    },
 }
 
 
@@ -118,7 +121,7 @@ def _verify_pin(workspace: Workspace, pin: ArtifactReference, kind: str, expecte
         raise EvaluationError("Derived artifact does not match its independent fingerprint pin.")
     saved = artifact["score_contract"]
     allowed = {**expected_score, "code": {
-        name: old if (old := saved["code"].get(name)) == PRIOR_SCORE_CODE.get(name, "") else fingerprint
+        name: old if (old := saved["code"].get(name)) in PRIOR_SCORE_CODE.get(name, ()) else fingerprint
         for name, fingerprint in expected_score["code"].items()
     }}
     if saved != allowed:
@@ -163,6 +166,7 @@ class ScorePolicy:
     calibration: dict | None = None
     policy: dict | None = None
     diagnostic_roi: bool = False
+    predicted_roi: bool = False
 
     @property
     def policy_fingerprint(self) -> str | None:
@@ -201,13 +205,21 @@ class ScorePolicy:
             "policy_selection": self.policy["search"]["selected"] if self.policy else None,
             "policy_status": ("missing" if self.policy is None else "supplied_roi_diagnostic"
                               if self.diagnostic_roi else "applied"),
-            "artifact_input_contract": ("supplied_ground_truth_roi" if self.diagnostic_roi else
+            "artifact_input_contract": ("detector_generated_roi" if self.predicted_roi else
+                                        "supplied_ground_truth_roi" if self.diagnostic_roi else
                                         "original_image" if self.calibration or self.policy else None),
         }
 
 
-def _binding(workspace, config, reference, source, dataset, protocol, selection, exposed):
+def _binding(workspace, config, reference, source, dataset, protocol, selection, exposed, detector=None, verified_reads=None):
     _, expected = model_score_contract(source, reference.run, config.fusion.detection_raw_floor)
+    if reference.calibration:
+        artifact = read_artifact(workspace, reference.calibration.reference, "calibration")
+        if artifact.get("input_contract") == "detector_generated_roi":
+            from ..evaluation.roi_binding import verify_link
+
+            return verify_link(workspace, config, reference, source, detector, dataset, exposed, expected,
+                               {} if verified_reads is None else verified_reads)
     calibration = policy = None
     calibration_groups = policy_groups = set()
     diagnostic_roi = family(source.task) != "detection" and bool(reference.calibration or reference.policy)
@@ -288,7 +300,7 @@ def verify_composition(workspace: Workspace, config: VisualConfig):
         raise EvaluationError("Derived scores require a pinned shared protocol and reproducible system exposure.")
     if config.eligibility == "deployment":
         raise TrainingError("This composition uses research-only verification and lacks deployment eligibility.")
-    bindings = {}
+    bindings, verified_reads = {}, {}
     calibrations, policies = set(), set()
 
     def group_record(groups):
@@ -297,7 +309,8 @@ def verify_composition(workspace: Workspace, config: VisualConfig):
     for key, reference in zip(sources, references, strict=True):
         try:
             binding, cal, policy = _binding(workspace, config, reference, sources[key], dataset, protocol,
-                                            selections[key], train_union | selection_union)
+                                            selections[key], train_union | selection_union, sources["detection"],
+                                            verified_reads)
         except (EvaluationError, KeyError, ValueError, TypeError, OSError, AttributeError):
             if reference.calibration or reference.policy:
                 kind = ("calibration_or_policy" if reference.calibration and reference.policy else

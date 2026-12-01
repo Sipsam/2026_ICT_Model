@@ -53,6 +53,7 @@ class InspectionProfile(Contract):
 
 class FusionPolicy(Contract):
     detection_raw_floor: float = Field(ge=0.001, le=1)
+    roi_raw_floor: Probability | None = None
     max_rois: int = Field(ge=1, le=300)
     box_boundary: Literal["clip", "reject"] = "clip"
     minimum_roi_side: int = Field(default=1, ge=1)
@@ -66,6 +67,8 @@ class FusionPolicy(Contract):
 
     @model_validator(mode="after")
     def check_thresholds(self):
+        if self.roi_raw_floor is not None and self.roi_raw_floor < self.detection_raw_floor:
+            raise ValueError("ROI score floor must meet the detector capture floor.")
         if any(value is not None for value in (self.detection_defect_raw_threshold,
                                                self.classification_defect_raw_threshold, self.anomaly_raw_threshold)):
             if self.threshold_source is None:

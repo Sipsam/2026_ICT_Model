@@ -69,6 +69,8 @@ Fresh attempts write one JSON Lines prediction record per sample to `predictions
 
 Commands, comparison requirements and role restrictions are documented in [V2 independent evaluation and calibration](models.md#v2-independent-evaluation-and-calibration).
 
+Composition studies publish a frozen `protocol.json` before collecting Selection predictions. The per-model cache under `cache/` binds each complete artifact to its source population, predictor scores, settings and runtime. ROI rows additionally depend on the detector prediction fingerprint, source image and crop geometry. Matching, runtime, shortlist, calibration, policy and final reports remain in the study output directory. The final research bundle references its verified checkpoints and derived artifacts in the same Workspace. Keep these references available when moving the bundle. See [V2 end-to-end composition evaluation](models.md#v2-end-to-end-composition-evaluation).
+
 ## Preview and exact-target cleanup
 
 ```powershell

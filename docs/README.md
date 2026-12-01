@@ -7,6 +7,8 @@
 - [V2 Step 7.3 multi-scale comparison](gpu-training-pilot.md#step-73-multi-scale-comparison)
 - [V2 Step 7.3 YOLO26 and DINOv3 follow-up](gpu-training-pilot.md#step-73-yolo26-and-dinov3-follow-up)
 - [V2 verified bundles and REST API](rest-api.md#v2-visual-inspection-api)
+- [V2 End-to-End Composition Evaluation](models.md#v2-end-to-end-composition-evaluation)
+- [V2 Step 8 PCB composition results](gpu-training-pilot.md#step-8-detector-generated-roi-selection)
 - [V2 독립 평가, 보정, 운영 임계값](models.md#v2-independent-evaluation-and-calibration)
 
 - [V2 ROI 이상 탐지 학습·체크포인트·추론](models.md#v2-anomaly-detection-training)

@@ -16,6 +16,7 @@ from pydantic import ValidationError
 from ..config.settings import Credentials, ResourceSettings, SetupError
 from ..config.storage import SetupFiles, load_core_config
 from ..data.model import DataError
+from ..inspection.contracts import VisualError
 from ..models.contracts import TrainingError
 from ..pipeline.model import PipelineError
 from ..workspace import Workspace
@@ -68,7 +69,7 @@ def guarded(ctx: typer.Context):
         fields = ", ".join(".".join(map(str, error["loc"])) for error in exc.errors(include_input=False))
         typer.echo(f"Invalid evaluation profile or requirements. Check {fields or 'cross-field constraints'}.", err=True)
         raise typer.Exit(2) from None
-    except (EvaluationError, SetupError, TrainingError, PipelineError, DataError) as exc:
+    except (EvaluationError, SetupError, TrainingError, PipelineError, DataError, VisualError) as exc:
         message = settings.credentials.redact_text(str(exc)) if settings else str(exc)
         typer.echo(f"Evaluation failed. {message}", err=True)
         raise typer.Exit(1) from None
@@ -201,6 +202,49 @@ def policy(
 
 
 @evaluation_app.command()
+def compose(
+    ctx: typer.Context,
+    candidates: Annotated[Path, typer.Argument(help="Pinned historical Selection reports grouped by model family.")],
+    output_dir: Annotated[Path, typer.Option(help="Workspace outputs directory for this frozen study.")],
+    stage: Annotated[Literal["freeze", "collect", "amend-runtime", "select", "fit"], typer.Option()],
+    detector: Annotated[str | None, typer.Option(help="Collect one detector's predictions and all its ROI models.")] = None,
+    device: Annotated[str | None, typer.Option(help="FP32 inference device for this stage.")] = None,
+) -> None:
+    """Run a frozen detector-generated ROI development study."""
+    from .composition import Candidates, Study, capture
+
+    with guarded(ctx) as settings:
+        config = Candidates.model_validate(_yaml(settings, candidates))
+        study = Study.load(settings.workspace, config, settings.reference(output_dir))
+        from .composition_study import finalize, select_compositions, validated_protocol
+
+        frozen = study.freeze(create=True) if stage == "freeze" else validated_protocol(
+            study, amend_runtime=stage == "amend-runtime",
+        )
+        resources = settings.resources
+        if device is not None:
+            resources = ResourceSettings.model_validate({**resources.model_dump(), "device": device})
+
+        def progress(name, done, total):
+            typer.echo(f"{name}: {done}/{total}", err=True)
+
+        with redirect_stdout(sys.stderr):
+            if stage in ("freeze", "amend-runtime"):
+                result = {"protocol_fingerprint": frozen["artifact_fingerprint"],
+                          "population": frozen["contract"]["population"],
+                          "runtime_amendment_fingerprint": frozen.get("runtime_amendment_fingerprint")}
+            elif stage == "collect":
+                if detector not in config.detectors:
+                    raise EvaluationError("Specify one of the frozen detector candidate names.")
+                data = capture(study, detector, (Role.SELECTION,), [*config.classifiers, *config.anomalies],
+                               resources, collect=True, progress=progress)
+                result = data[Role.SELECTION]["cache"]
+            else:
+                result = (select_compositions if stage == "select" else finalize)(study, frozen, resources, progress)
+        print_json(result)
+
+
+@evaluation_app.command()
 def inspect(ctx: typer.Context, artifact: Artifact) -> None:
     """Print a fingerprint-checked evaluation, calibration or policy document."""
     from .prepared import read_artifact
@@ -213,7 +257,7 @@ def inspect(ctx: typer.Context, artifact: Artifact) -> None:
 def verify(
     ctx: typer.Context,
     artifact: Artifact,
-    against: Annotated[Path | None, typer.Option(help="Completed evaluation providing the expected score contract.")] = None,
+    against: Annotated[Path | None, typer.Option(help="Evaluation or visual configuration defining the score contract.")] = None,
 ) -> None:
     """Verify prediction rows or validate calibration and policy against an evaluation."""
     from .prepared import prediction_rows, read_artifact, source_evaluation
@@ -221,7 +265,20 @@ def verify(
     with guarded(ctx) as settings:
         reference = settings.reference(artifact)
         body = read_artifact(settings.workspace, reference)
-        if body["kind"] == "evaluation":
+        if body.get("input_contract") == "detector_generated_roi":
+            from ..inspection.visual_artifacts import verify_composition
+            from ..inspection.visual_config import VisualConfig
+
+            if against is None:
+                raise EvaluationError("Provide --against with the visual configuration pinning this ROI artifact.")
+            config = VisualConfig.model_validate_json(json.dumps(_yaml(settings, against)))
+            _, bindings, _ = verify_composition(settings.workspace, config)
+            key = body["kind"]
+            if not any(getattr(binding, key, {}).get("artifact_fingerprint") == body["artifact_fingerprint"]
+                       for binding in bindings.values() if getattr(binding, key, None)):
+                raise EvaluationError("The visual configuration does not pin this ROI artifact.")
+            count = body["predictions"]["scored"]["count"]
+        elif body["kind"] == "evaluation":
             if against is not None:
                 raise EvaluationError("Use --against for calibration and policy artifacts.")
             count = len(prediction_rows(settings.workspace, body))
@@ -253,5 +310,6 @@ def verify(
             else:
                 raise EvaluationError("Unknown evaluation artifact kind.")
             prediction_rows(settings.workspace, source_evaluation(settings.workspace, body))
-        print_json({"kind": body["kind"], "id": body["id"], "artifact_fingerprint": body["artifact_fingerprint"],
+        print_json({"kind": body["kind"], "id": body.get("id", body["artifact_fingerprint"]),
+                    "artifact_fingerprint": body["artifact_fingerprint"],
                     "verified_prediction_count": count})

@@ -11,6 +11,18 @@ from .visual_config import FusionPolicy, InspectionProfile
 CropBounds = tuple[int, int, int, int]
 
 
+def roi_contract(policy: FusionPolicy) -> dict:
+    return {
+        "version": 1,
+        "box_boundary": policy.box_boundary,
+        "minimum_roi_side": policy.minimum_roi_side,
+        "context_margin_pixels": policy.context_margin_pixels,
+        "max_rois": policy.max_rois,
+        "roi_raw_floor": policy.roi_raw_floor,
+        "integer_bounds": "floor min and ceil max, expand by context, clip to image",
+    }
+
+
 @dataclass(frozen=True)
 class ROI:
     roi_id: str
@@ -47,7 +59,7 @@ def extract_roi(box: Box, size: ImageSize, request_id: str, source_sha: str, det
     margin = policy.context_margin_pixels
     bounds = (max(0, floor(clipped[0]) - margin), max(0, floor(clipped[1]) - margin),
               min(width, ceil(clipped[2]) + margin), min(height, ceil(clipped[3]) + margin))
-    identifier = digest_json([request_id, source_sha, detector_sha, index, box, bounds])
+    identifier = digest_json([request_id, source_sha, detector_sha, index, box, bounds, roi_contract(policy)])
     return ROI(identifier, request_id, index, tuple(box), clipped, bounds, size,
                (bounds[2] - bounds[0], bounds[3] - bounds[1]), margin)
 

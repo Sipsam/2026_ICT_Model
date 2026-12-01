@@ -73,9 +73,12 @@ def _identity(manifest: BundleManifest) -> str:
 
 
 def _engine_code() -> dict[str, str]:
-    return _code_files(f"inspection/{file}.py" for file in (
-        "visual", "visual_artifacts", "visual_config", "visual_geometry", "service",
-    ))
+    return _code_files([
+        "inspection/visual.py", "inspection/visual_artifacts.py", "inspection/visual_config.py",
+        "inspection/visual_geometry.py", "inspection/service.py", "evaluation/roi_binding.py",
+        "evaluation/composition.py", "evaluation/composition_metrics.py",
+        "evaluation/composition_fit.py", "evaluation/prepared_calibration.py",
+    ])
 
 
 def _prepare(workspace: Workspace, config: VisualConfig):

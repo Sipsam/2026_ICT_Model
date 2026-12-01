@@ -14,6 +14,9 @@ Use the existing optional `api` dependencies and the backend extras for the
 selected runs. Set the device and execution budgets in the core runtime
 configuration. This PowerShell example uses an existing
 [visual YAML](models.md#v2-integrated-visual-inspection).
+For an evaluated composition, the [composition study](models.md#v2-end-to-end-composition-evaluation)
+produces `visual-config.json` with the predicted-ROI calibration and Policy pins.
+Use the same Workspace when exporting or serving its reference bundle.
 
 ~~~powershell
 $ws = 'D:/ict-workspace'

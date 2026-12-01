@@ -278,6 +278,8 @@ class VisualInspector:
                     continue
                 clip_box(box, pixels.size)
                 evaluation_candidates.append((index, int(category), float(score)))
+                if policy.roi_raw_floor is not None and score < policy.roi_raw_floor:
+                    continue
                 roi = extract_roi(box, pixels.size, result["request_id"], image_sha,
                                   config.detector.sha256, index, policy)
             except (TypeError, ValueError, OverflowError) as exc:
@@ -309,8 +311,16 @@ class VisualInspector:
             for roi, category, score in skipped
         ]
         result["detector"]["roi_limit_reached"] = capped
-        result["detector"]["native_cap_reached"] = len(rows) >= DETECTOR_CAPTURE[detector.name]["max_per_image"]
-        if capped or result["detector"]["native_cap_reached"]:
+        native_cap = len(rows) >= DETECTOR_CAPTURE[detector.name]["max_per_image"]
+        result["detector"]["native_cap_reached"] = native_cap
+        # The supported backends cap candidates by score. A retained tail below
+        # the configured ROI floor cannot have displaced a qualifying ROI.
+        native_roi_cap = native_cap and (
+            policy.roi_raw_floor is None or not ranked or ranked[-1][2] >= policy.roi_raw_floor
+        )
+        if policy.roi_raw_floor is not None:
+            result["detector"]["native_cap_affects_roi"] = native_roi_cap
+        if capped or native_roi_cap:
             result["failures"].append({"stage": "detection", "code": "candidate_limit_reached"})
         result["coverage"] = coverage(config.profile, pixels.size, result["objects"])
         if result["failures"] and result["coverage"]["status"] == "supported":
