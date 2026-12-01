@@ -61,7 +61,9 @@ def _receipt(asset: dict, root: Path) -> dict:
     else:
         local_digest = sha256
     return {
-        "asset": asset, "archive_sha256": sha256, "local_sha256": local_digest,
+        # Research decisions can be updated independently of an immutable receipt.
+        "asset": {key: value for key, value in asset.items() if key != "research_review"},
+        "archive_sha256": sha256, "local_sha256": local_digest,
         "local_path": payload.relative_to(root).as_posix(),
         "local_bytes": payload.stat().st_size if payload.is_file() else None,
         "verification": "publisher fingerprint and locally computed SHA-256",

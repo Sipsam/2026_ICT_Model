@@ -6,16 +6,18 @@ Step 7.2 used the existing PreparedDataset and Development Protocol on two RTX A
 
 ### Official asset decisions
 
-The weight catalog and dry runs covered seven additional asset IDs, including the EfficientAD auxiliary data. See the registry for publisher sizes, exact revisions and digests. DINOv2 Small was acquired and verified against the full publisher SHA-256 `dca70548ecd7b03ffba6172c4db403014511b5ee6073f9fca72ba9e6e602a25d` at 88,245,200 bytes. [Asset registry](../src/ict_pipeline/models/pretrained_assets.json) · [DINOv2 Small card](https://huggingface.co/timm/vit_small_patch14_reg4_dinov2.lvd142m)
+Step 7.2 staged public assets for the approved internal research scope. The weight catalog retains the publisher terms, pins and current research review. Commercial deployment and redistribution eligibility remain open where indicated. [Asset registry](../src/ict_pipeline/models/pretrained_assets.json)
 
 | Candidate | Asset | Step 7.2 disposition |
 | --- | --- | --- |
-| Dinomaly Small | `dinomaly-small` | Apache-2.0 encoder. Verified, CUDA Smoke and PCB Pilot completed. |
-| Faster R-CNN ResNet50-FPN V2 | `fasterrcnn-coco` | Conditional approval. TorchVision's code license and COCO's annotation terms do not establish a grant for this checkpoint. Acquisition and GPU run pending a use-rights determination. [TorchVision policy](https://raw.githubusercontent.com/pytorch/vision/v0.24.1/README.md) · [COCO terms](https://cocodataset.org/dataset/termsofuse.htm) |
-| YOLO26s | `yolo26-s` | Conditional approval. Applicable AGPL-3.0 or Enterprise path for the project remains unconfirmed. [Ultralytics licensing](https://www.ultralytics.com/license) |
-| DINOv3 ViT-S/16 | `dinov3-small` | Download authorization and applicable DINOv3 agreement or authorized access pending. [Meta license](https://github.com/facebookresearch/dinov3/blob/main/LICENSE.md) · [Meta access FAQ](https://github.com/facebookresearch/dinov3/issues/108) |
-| ConvNeXt V2-Tiny | `convnextv2-tiny` | Download authorization and CC BY-NC 4.0 eligibility for the intended research pending. [Weight card](https://huggingface.co/timm/convnextv2_tiny.fcmae_ft_in1k) |
-| EfficientAD Small | `efficientad-small`, `imagenette2` | Teacher and auxiliary-image rights pending. [Teacher terms discussion](https://github.com/open-edge-platform/anomalib/issues/3710) · [Imagenette](https://github.com/fastai/imagenette) |
+| Dinomaly Small | `dinomaly-small` | Apache-2.0 DINOv2 encoder, previously verified against the publisher SHA-256 at 88,245,200 bytes. [DINOv2 Small card](https://huggingface.co/timm/vit_small_patch14_reg4_dinov2.lvd142m) |
+| Faster R-CNN ResNet50-FPN V2 | `fasterrcnn-coco` | Public COCO_V1 checkpoint acquired. Matched TorchVision's `dd69338a` prefix and recorded full SHA-256. The checkpoint-specific commercial and redistribution terms remain unresolved. [TorchVision policy](https://raw.githubusercontent.com/pytorch/vision/v0.24.1/README.md) · [COCO terms](https://cocodataset.org/dataset/termsofuse.htm) |
+| YOLO26s | `yolo26-s` | Held at intake. Ultralytics' guidance explicitly includes internal R&D in its AGPL-3.0 project licensing or paid Enterprise requirement. ICT's public repository declares no project license and no Enterprise grant was established. [Ultralytics licensing](https://www.ultralytics.com/license) · [ICT licensing](licenses.md) |
+| DINOv3 ViT-S/16 | `dinov3-small` | Held at intake. The catalog points to the public timm conversion under Meta's DINOv3 License. Meta's FAQ requires the licensee to accept the agreement before obtaining the models. Authorized acceptance for ICT was not established. [timm card](https://huggingface.co/timm/vit_small_patch16_dinov3.lvd1689m) · [Meta license](https://github.com/facebookresearch/dinov3/blob/main/LICENSE.md) · [Meta access FAQ](https://github.com/facebookresearch/dinov3/issues/108) |
+| ConvNeXt V2-Tiny | `convnextv2-tiny` | Verified publisher SHA-256 and used under CC BY-NC 4.0 for noncommercial research. [Weight card](https://huggingface.co/timm/convnextv2_tiny.fcmae_ft_in1k) |
+| EfficientAD Small | `efficientad-small`, `imagenette2` | Acquired the public Anomalib Teacher and fastai auxiliary archive. The CLI verified both archive pins and the extracted payloads. Only Imagenette Train was staged as an input. Teacher-specific and underlying-image rights remain unresolved. [Teacher terms discussion](https://github.com/open-edge-platform/anomalib/issues/3710) · [Imagenette](https://github.com/fastai/imagenette) |
+
+The four new assets have immutable receipts in the Workspace. Faster R-CNN's locally computed SHA-256 was `dd69338a24b8d7381807e247652bdc356325bcbaf1cd3e092e00e0a1a58706bf`. The EfficientAD Small Teacher payload SHA-256 was `a16ded54719674435576aee641152616a640dfc6dc2b83115dab6e226610ae7d` and the extracted Imagenette Train tree fingerprint was `aa644e8b845402292356fec8daeda6993db639e87fe22c4921f800b74a65548c`. The registry records the ConvNeXt and both auxiliary archive SHA-256 pins.
 
 ### Verified Step 7.1 baselines
 
@@ -51,6 +53,24 @@ The confusion matrix uses that class order, with true labels in rows and predict
 
 RF-DETR Small reached mAP50 0.9510, mAP50:95 0.8434, localization recall 0.9460 and average recall 0.9399. At confidence 0.25 and IoU 0.50, recall by shorter original-image box side was 1,047/1,139 below 128 px, 2,069/2,147 from 128 up to 256 px and 600/642 at 256 px and above. The 212 misses included 61 with no candidate overlap and 150 with overlap below IoU 0.50. There were 45 duplicate detections. Single-image FP32 inference averaged 15.36 ms. The two-epoch, batch-4 BF16 mixed Pilot took 222.4 s and peaked at 3,250 MiB of sampled VRAM.
 
+### Additional classification and detection Pilots
+
+Both used two epochs, accumulation 1, two workers and native BF16 on one RTX A5000 per process. Faster R-CNN used a 512 px native transform and batch 4. ConvNeXt V2 used 224 px, full tuning and batch 8. Both passed official-weight preflight and a 32-member CUDA Smoke. The original classification and detection Train and Selection fingerprints above matched exactly. Independent evaluation reloaded each pinned best checkpoint with batch-1 FP32, and `ict compare --prepared` admitted both family comparisons.
+
+| Classification | Macro F1 | Balanced accuracy | Macro AP | Defect recall | FPR |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| EfficientNetV2-S | 0.9325 | 0.9333 | 0.9763 | 0.9669 | 0.0431 |
+| ConvNeXt V2-Tiny | 0.9334 | 0.9323 | 0.9743 | 0.9577 | 0.0265 |
+
+ConvNeXt V2 had a macro F1 advantage of about 0.0009. It flagged 24/904 normals and missed 55/1,299 known defects versus 39 and 43 respectively for EfficientNetV2-S. ConvNeXt V2 recognized 230/277 misalignments and assigned 38 misalignments to normal. It predicted tombstone for 26/446 missing components, versus 7/446 with EfficientNetV2-S. Both classifiers remain candidates for the longer comparison.
+
+| Detection | mAP50 | mAP50:95 | Localization recall | Average recall | Batch-1 FP32 latency |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| RF-DETR Small | 0.9510 | 0.8434 | 0.9460 | 0.9399 | 15.36 ms |
+| Faster R-CNN ResNet50-FPN V2 | 0.9615 | 0.7952 | 0.9763 | 0.8725 | 20.98 ms |
+
+Faster R-CNN missed 93 of 3,928 annotated regions and produced 1,521 unmatched predictions at the shared 0.25 confidence and 0.50 IoU operating point. Its recall was 1,095/1,139 below 128 px, 2,116/2,147 from 128 up to 256 px and 624/642 at 256 px and above. Background annotation coverage remains unverified. RF-DETR led on mAP50:95 and average recall. Faster R-CNN led on mAP50 and localization recall at the fixed operating point.
+
 ### Dinomaly Small and anomaly comparison
 
 Dinomaly Small passed CUDA BF16 Smoke `bf7eaaab-01cf-414b-a358-9fa9c2284f51` with 32 Train objects and 32 per Selection cohort, four optimizer steps and a verified checkpoint reload. The Pilot used the 252 px Anomalib Small profile, a frozen DINOv2 encoder and a trained bottleneck and decoder, batch 8, accumulation 1, two workers and two epochs. StableAdamW used LR 0.002, weight decay 0.0001 and warm cosine scheduling with 100 warmup steps, final LR 0.0002 and 128 planned and completed steps. Loss was finite and decreased from 0.3912 to 0.1971. The measured Train phases processed roughly 140 objects/s. ICT run time was 52.6 s, device peak was 1,172 MiB, peak child RSS was 2.31 GiB and the last checkpoint was 317.1 MiB. Batch-1 FP32 inference averaged 8.86 ms.
@@ -61,8 +81,11 @@ Dinomaly Small passed CUDA BF16 Smoke `bf7eaaab-01cf-414b-a358-9fa9c2284f51` wit
 | PatchCore 512 | 0.8565 / 0.8711 | 0.8612 / 0.7955 | 0.8504 / 0.7558 | 23.31 / 25.60 / 25.75 |
 | PatchCore 1,024 | 0.8804 / 0.8871 | 0.8862 / 0.8194 | 0.8729 / 0.7795 | 22.64 / 25.12 / 25.21 |
 | Dinomaly Small 512 | 0.8073 / 0.8403 | 0.8232 / 0.7631 | 0.7866 / 0.6966 | 0.2119 / 0.2530 / 0.2496 |
+| EfficientAD Small 512 | 0.5408 / 0.6399 | 0.5164 / 0.4619 | 0.5725 / 0.4985 | 0.6923 / 0.6687 / 0.6997 |
 
-`ict compare --prepared` accepted the four anomaly evaluations under the common Selection population and metric protocol. At 512 objects both models used the exact same Train fingerprint `d58383644015a965c8e3c928978a8579ba2709027e7c0c648a3ddd2cacab9eaf`. PatchCore achieved higher AUROC and AP in this comparison. Input, initialization, fit strategy and precision differed. The 128- and 1,024-object PatchCore fits measure population scaling. The short Dinomaly schedule is a feasibility result and keeps the model in consideration.
+`ict compare --prepared` accepted all five anomaly evaluations under the common Selection population and metric protocol. At 512 objects PatchCore, Dinomaly and EfficientAD used the exact same Train fingerprint `d58383644015a965c8e3c928978a8579ba2709027e7c0c648a3ddd2cacab9eaf`. PatchCore led on both AUROC and AP at the common Train size. Input, initialization, fit strategy and precision differed. The 128- and 1,024-object PatchCore fits measure population scaling. The short Dinomaly and EfficientAD schedules are feasibility results.
+
+EfficientAD used the official Small teacher at 256 px with batch 1, accumulation 1, FP32 and two workers for the PCB loader. Teacher channel statistics came from the 512 eligible Train objects. The student penalty drew 512 distinct Imagenette Train images per epoch. Native Adam used LR 0.0001 and weight decay 0.00001. StepLR decayed by 0.1 at step 972 of 1,024. Mean Train loss fell from 16.2055 to 12.6965. Known defect and supplier normal scores overlapped substantially after two epochs. At the common Train size PatchCore and Dinomaly both scored higher in all three cohort comparisons.
 
 The saved `error_review` records the highest-scoring normals and lowest-scoring known and other defects. Among the 20 ranked examples per category, PatchCore 512 and Dinomaly Small shared 5 high-scoring supplier normals, 5 low-scoring known defects and 4 low-scoring other defects. PatchCore 512 and 1,024 shared 15, 11 and 11 cases respectively. The private artifacts preserve object and source references for review. Ground truth was preserved.
 
@@ -71,6 +94,24 @@ The saved `error_review` records the highest-scoring normals and lowest-scoring 
 | Dinomaly Small 512 | `55b8ed73-e20b-4977-b159-248d4e0e125e` | `a37d5519-7048-463d-9bfe-263b9f8b6c96` |
 | PatchCore 512 | `1957f472-9263-4102-8bb7-015fc11eca2f` | `7752a42f-f285-451b-9b95-79554e06899f` |
 | PatchCore 1,024 | `bc4e7add-0cf2-47c1-b3c6-929a277b72c5` | `03ba05bf-4ad4-40f4-a217-e4ac642c5bb0` |
+
+### Additional CUDA and artifact evidence
+
+The training checkout was `a4cc3e3` with PyTorch 2.9.1+cu126. Each Smoke checkpoint reloaded on CUDA using its SHA-256 pin. The three Pilots exposed 1,024 optimizer steps each, with finite losses in both epochs. Independent Selection evaluations verified the training contract, matching populations, and the hashes of the selected checkpoint and prediction artifact.
+
+| Candidate | CUDA Smoke run ID | PCB Pilot run ID | Independent Selection evaluation ID |
+| --- | --- | --- | --- |
+| ConvNeXt V2-Tiny | `61089db2-e2aa-4efc-b100-d19a6c94baa5` | `a31ff1dc-ae0d-4265-8470-fa352166dbd1` | `d18a7e29-efae-4f8f-bc4a-08b7fb69c71d` |
+| Faster R-CNN ResNet50-FPN V2 | `096a8035-0743-492a-aeba-2236a96fbc5b` | `f9fedff8-f288-4660-8a84-8ff433558fc7` | `b0ab724c-a83c-43dd-b140-443172402a4d` |
+| EfficientAD Small | `2acc6edc-82c2-4153-9ce3-97e0e00ef1c3` | `d30ca90b-e516-4f52-b83f-3e57ac7cbf37` | `c91cc53d-1f4b-479b-98ce-5626970a65d3` |
+
+| Candidate | GPU | Smoke / Pilot peak MiB | ICT Pilot seconds | Peak child RSS GiB | Selected checkpoint MiB | Batch-1 FP32 latency |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| ConvNeXt V2-Tiny | 1 | 1,686 / 1,686 | 95.6 | 2.91 | 319.2 | 3.70 ms |
+| Faster R-CNN ResNet50-FPN V2 | 0 | 2,760 / 2,884 | 264.9 | 2.31 | 330.4 | 20.98 ms |
+| EfficientAD Small | 1 | 710 / 710 | 105.1 | 2.28 | 71.7 | 5.04 ms |
+
+GPU peaks are sampled every 250 ms. Child RSS is the largest reported for one child and excludes a sum across concurrent loader workers. EfficientAD started on GPU 1 after ConvNeXt V2 released it. All Pilots stayed below the 19,500 MiB device budget. No larger batches were tested for these candidates.
 
 ### PatchCore fit scaling
 
@@ -129,12 +170,15 @@ The recommended budgets are provisional. Keep the existing protocol and pin the 
 | RF-DETR Small, `rf-detr-small` | 512 px, native transfer, 4 × 1 BF16 mixed and 2 workers. Confirm batch 8 with a controlled step budget. | AdamW 0.0001, weight decay 0.0001, cosine, 6 epochs maximum with patience 2. | mAP50:95. About 486 MiB per checkpoint. Plan 2 GiB per run for retained and transient checkpoints, plus the derived COCO manifest. Check actual native epoch exposure. |
 | PatchCore, `patchcore-wrn50` | 224 px, fixed feature extractor, 8 × 1 FP32 and 2 workers. | One capped Fit on 1,024 supplier normals with a 1% coreset and nine neighbors. | Last bank, with AUROC and AP on Selection. About 142 MiB per checkpoint. Plan 0.5 GiB per run. Use the capped Pilot stage for this fit. |
 | Dinomaly Small, `dinomaly-small` | 252 px, frozen encoder, 8 × 1 BF16 and 2 workers. | Start with the official StableAdamW parameters above, four full epochs and the native step schedule. Reconfirm time and step counts with the full Train population. | Fixed budget and last checkpoint. Record Selection AUROC and AP each epoch. About 317 MiB per checkpoint. Plan 1 GiB for the last checkpoint, replacement writes and evaluation. |
+| ConvNeXt V2-Tiny, `convnextv2-tiny` | 224 px, full, 8 × 1 BF16 and 2 workers. | AdamW 0.0001, weight decay 0.01, cosine, up to 8 epochs with patience 2. About 3,211 steps per full epoch. | Macro F1 and per-class recall. About 319 MiB per checkpoint. Plan 2 GiB per run. |
+| Faster R-CNN ResNet50-FPN V2, `fasterrcnn-coco` | 512 px, native transfer, 4 × 1 BF16 and 2 workers. | SGD 0.005, momentum 0.9, weight decay 0.0005, cosine, up to 6 epochs with patience 2. About 5,567 steps per full epoch. | mAP50:95. About 330 MiB per checkpoint. Plan 2 GiB per run. |
+| EfficientAD Small, `efficientad-small` and `imagenette2` | 256 px, frozen Teacher, 1 × 1 FP32 and 2 PCB workers. | Lower priority after the observed Selection scores. If retained, start with native Adam and StepLR and a fixed two-full-epoch feasibility budget of 38,038 updates. | Last checkpoint. Record Selection overall, known and other AUROC and AP. About 72 MiB per checkpoint. Plan 0.5 GiB per run plus staged assets. |
 
-Access-gated candidates retain the checked-in profile templates. After approval, first measure DINOv3 at 256 px with frozen backbone, ConvNeXt V2 at 224 px with full tuning, both detectors at 512 px with their native transforms, and EfficientAD Small at 256 px with batch 1 and both verified assets. Use the common family Pilot populations, checkpoint metrics and two-epoch starting budgets. Full batch, precision, throughput, storage and stopping estimates for these candidates depend on their first Smoke and Pilot.
+YOLO26s and DINOv3 ViT-S/16 retain the checked-in Pilot templates. Their first Smoke should precede choosing a full budget. For the seven measured candidates, the Pilot time budget of 1,200 s needs a fresh estimate for the larger Train populations.
 
-Step 7.3 can be prepared for the four measured models, including a capped PatchCore fit. A nine-candidate comparison needs the five blocked Pilots and predeclared model budgets. No Full Training was started in Step 7.2.
+Step 7.3 can proceed with a predeclared seven-candidate scope, including the capped PatchCore fit. A complete nine-candidate comparison remains contingent on the two publisher requirements and their Pilots. Step 7.2 used Train and Selection. Calibration, Policy and final Test remained outside the runs. Full Training remains a separate stage.
 
-Focused Linux checks for weight staging, profile resolution, metrics and corrupt-prediction rejection passed 8/8. With a documentation-only diff, Python compilation, dependency checks and the unrelated CPU suite were outside the verification scope.
+The earlier Step 7.2 update passed eight focused Linux checks for weight staging, profile resolution, metrics and corrupt-prediction rejection. The additional Pilots reused those prior experiment artifacts. In this update, 52 Linux regression tests passed. The isolated classification DataLoader test timed out both on Linux at `a4cc3e3` and with the catalog changes, and passed on Windows. All four new asset receipts verified with the updated catalog. Compilation, dependency checks and local documentation links passed.
 
 ## Hardware-adaptive detector pilots
 

@@ -47,9 +47,16 @@ def test_staging_checks_approval_reuse_and_tampering(tmp_path, monkeypatch):
     result = runner.invoke(app, [*fetch, "--approve-download"])
     assert result.exit_code == 0, result.output
     assert json.loads(result.stdout)["local_sha256"] == digest
+    asset["research_review"] = "Updated research-use review"
+    result = runner.invoke(app, [*fetch, "--dry-run"])
+    assert result.exit_code == 0, result.output
+    assert json.loads(result.stdout)["research_review"] == asset["research_review"]
     assert runner.invoke(app, [*fetch, "--approve-download"]).exit_code == 0
     assert calls == [asset["url"]]
-    path, _ = pretrained_assets.verify(Workspace(tmp_path), asset)
+    path, receipt = pretrained_assets.verify(Workspace(tmp_path), asset)
+    assert "research_review" not in receipt["asset"]
+    with pytest.raises(TrainingError, match="receipt or local payload fingerprint mismatch"):
+        pretrained_assets.verify(Workspace(tmp_path), {**asset, "license": "Changed publisher license"})
     path.write_bytes(b"x" * len(payload))
     result = runner.invoke(app, [*fetch, "--approve-download"])
     assert result.exit_code == 1 and "fingerprint mismatch" in result.output

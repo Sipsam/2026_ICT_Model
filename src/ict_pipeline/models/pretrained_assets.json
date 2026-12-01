@@ -11,7 +11,8 @@
     "publisher_fingerprint": "sha256-prefix:dd69338a",
     "license": "Provider terms review required",
     "format": "state_dict",
-    "license_reference": "https://github.com/pytorch/vision/tree/v0.24.1#pre-trained-model-license"
+    "license_reference": "https://github.com/pytorch/vision/tree/v0.24.1#pre-trained-model-license",
+    "research_review": "Public TorchVision asset used for Step 7.2 internal research. Checkpoint-specific commercial and redistribution terms remain unresolved."
   },
   {
     "id": "yolo26-s",
@@ -25,7 +26,8 @@
     "publisher_fingerprint": "sha256:646f8bc3fe0a656803d95c294f7852321748cb29d13466a1af8862e2db384a1b",
     "license": "AGPL-3.0 / Ultralytics Enterprise",
     "format": "ultralytics_pickle",
-    "license_reference": "https://www.ultralytics.com/license"
+    "license_reference": "https://www.ultralytics.com/license",
+    "research_review": "Step 7.2 held. Ultralytics' published R&D guidance calls for AGPL-3.0 licensing of the project or an Enterprise license. Neither path was established for ICT."
   },
   {
     "id": "yolo26-m",
@@ -81,7 +83,8 @@
     "publisher_fingerprint": "sha256:2a1ec16ae28ffa07bc0ead0241ee7df9fc26451fe6f9f839b7b3afa0a906b040",
     "license": "DINOv3 License",
     "format": "safetensors",
-    "license_reference": "https://github.com/facebookresearch/dinov3/blob/main/LICENSE.md"
+    "license_reference": "https://github.com/facebookresearch/dinov3/blob/main/LICENSE.md",
+    "research_review": "Step 7.2 held. The public timm conversion carries Meta's DINOv3 agreement. Meta directs licensees to accept the agreement before obtaining DINOv3."
   },
   {
     "id": "convnextv2-tiny",
@@ -95,7 +98,8 @@
     "publisher_fingerprint": "sha256:fdfb4edfa5abb3b4ea29ab17e6fae5c117dc6cc32ecfb1d0726a156f40a4c1a5",
     "license": "CC BY-NC 4.0",
     "format": "safetensors",
-    "license_reference": "https://huggingface.co/timm/convnextv2_tiny.fcmae_ft_in1k"
+    "license_reference": "https://huggingface.co/timm/convnextv2_tiny.fcmae_ft_in1k",
+    "research_review": "Used for Step 7.2 noncommercial research under the model card's CC BY-NC 4.0 terms."
   },
   {
     "id": "efficientnetv2-s",
@@ -138,7 +142,8 @@
     "license": "Provider terms review required",
     "format": "state_dict",
     "member": "efficientad_pretrained_weights/pretrained_teacher_small.pth",
-    "license_reference": "https://github.com/open-edge-platform/anomalib/issues/3710"
+    "license_reference": "https://github.com/open-edge-platform/anomalib/issues/3710",
+    "research_review": "Official public Anomalib release acquired for Step 7.2 internal research. Teacher-specific permission and redistribution terms remain unresolved."
   },
   {
     "id": "imagenette2",
@@ -153,7 +158,8 @@
     "license": "Provider terms review required",
     "format": "imagefolder",
     "member": "imagenette2/train",
-    "license_reference": "https://github.com/fastai/imagenette"
+    "license_reference": "https://github.com/fastai/imagenette",
+    "research_review": "Official public fastai archive acquired for Step 7.2 internal research. Only the Train tree is staged for the student penalty. Underlying image rights remain unresolved."
   },
   {
     "id": "dinomaly-base",
