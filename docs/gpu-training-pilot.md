@@ -242,6 +242,154 @@ The Step 8 inventory covers all 27 candidate combinations. The Architecture D ve
 
 **Passed** on Windows for 31 initial regression checks and five focused profile checks. **Passed** on Linux for 26 initial regression checks and five focused profile checks. Seven independent evaluation verifications, three family comparison contracts, 12 composition verifications, compilation, dependency checks and local documentation links passed. **Not run** for the YOLO26s and DINOv3 CUDA, Pilot and Full stages pending publisher requirements.
 
+### Step 7.3 multi-scale comparison
+
+The comparison covers 19 candidates across the nine model families. The previous seven Full Training or Expanded Fit runs above supply the existing-scale results. The comparison reuses the same PreparedDataset and Development Protocol pins. Train and Selection have their original roles. Calibration and Policy remain isolated, and Final Test remains closed.
+
+Each Pilot ran two epochs. Classification retained 4,096 Train objects and 2,203 Selection objects. Detection retained 2,048 Train images and 1,874 Selection images for `inspection_region`. Anomaly retained 512 supplier-normal Train objects and all 3,928 Selection objects. Smoke used 32 Train inputs per run. It checked finite loss, optimizer steps and checkpoint publication on CUDA. Independent Selection used the published checkpoint SHA-256, one warmup and FP32 batch-1 prediction.
+
+#### Candidate inventory
+
+| Family | Candidate | Official asset | CUDA Smoke | Pilot and independent Selection | Full Training or expanded Fit and independent Selection |
+| --- | --- | --- | --- | --- | --- |
+| Classification | EfficientNetV2-S | Verified | Passed | Reused | Reused |
+| Classification | EfficientNetV2-M | Verified | Passed | Complete | Complete |
+| Classification | ConvNeXt V2-Tiny | Verified | Passed | Reused | Reused |
+| Classification | ConvNeXt V2-Base | Verified | Passed | Complete | Not selected |
+| Classification | DINOv3 ViT-S/16 | Meta access required | Not run | Not run | Not run |
+| Classification | DINOv3 ViT-B/16 | Meta access required | Not run | Not run | Not run |
+| Classification | DINOv3 ViT-L/16 | Meta access required | Not run | Not run | Not run |
+| Detection | Faster R-CNN ResNet50-FPN V2 | Verified | Passed | Reused | Reused |
+| Detection | RF-DETR Small | Verified | Passed | Reused | Reused |
+| Detection | RF-DETR Medium | Verified | Passed at 512 and 576 px | Both resolutions complete | Not selected |
+| Detection | RF-DETR Large | Verified | Passed at 512 and 704 px | Both resolutions complete | Complete at 512 px |
+| Detection | YOLO26s | Licensing basis required | Not run | Not run | Not run |
+| Detection | YOLO26m | Licensing basis required | Not run | Not run | Not run |
+| Detection | YOLO26l | Licensing basis required | Not run | Not run | Not run |
+| Anomaly | PatchCore Wide ResNet-50-2 | Verified | Passed | Reused | Sharded Fit reused |
+| Anomaly | Dinomaly Small | Verified | Passed | Reused | Reused |
+| Anomaly | Dinomaly Base | Verified | Passed in BF16 and FP32 | Complete | Complete in FP32 |
+| Anomaly | EfficientAD Small | Verified | Passed | Reused | Reused |
+| Anomaly | EfficientAD Medium | Verified | Passed | Complete | Not selected |
+
+Meta's official ViT-S/B/L weight URLs each returned HTTP 401 without authorized access. The catalog retains the publisher license and the pinned timm conversion identities for the three sizes. YOLO26s/m/l have official release pins. The project's AGPL-3.0 or Enterprise licensing basis remains unresolved. No checkpoint was acquired or loaded for these six conditional candidates. [Meta DINOv3 license](https://github.com/facebookresearch/dinov3/blob/main/LICENSE.md) · [Ultralytics license](https://www.ultralytics.com/license)
+
+#### Asset and initialization contracts
+
+RF-DETR uses `RFDETRMedium` with native 576 px and `RFDETRLarge` with native 704 px under RF-DETR 1.12.1. The Large asset is `rf-detr-large-2026.pth`. For common-resolution training, ICT validates the checkpoint's native position grid and applies the backend's bicubic interpolation before the same strict tensor transfer. Both scales use a one-class inspection head with a separate no-object slot. The source COCO layers for class prediction are reset. The 512 px paths use newly trained models at that resolution. [Roboflow detection variants](https://rfdetr.roboflow.com/latest/learn/run/detection/)
+
+The EfficientNetV2-M profile uses 384 px to hold the PCB scale constant against S. TorchVision's M weights specify a 480 px ImageNet reference. ConvNeXt V2-Base uses the timm ImageNet-1K model at 224 px, matching Tiny. Both CNNs replace the source head with six ICT classes, then tune the full model. Dinomaly Base retains the 252 px frozen register-token DINOv2 ViT-B/14 and trains the bottleneck and decoder. EfficientAD Medium retains 256 px, freezes the Medium teacher, trains the Medium student and autoencoder, and reuses the same verified Imagenette Train tree. The Medium teacher was staged from the existing publisher ZIP. The 384-channel teacher and 768-channel student use the official Medium PDN layout. [TorchVision EfficientNetV2-M](https://docs.pytorch.org/vision/main/models/generated/torchvision.models.efficientnet_v2_m.html) · [timm ConvNeXt V2-Base](https://huggingface.co/timm/convnextv2_base.fcmae_ft_in1k) · [Anomalib EfficientAD release](https://github.com/open-edge-platform/anomalib/releases/tag/efficientad_pretrained_weights)
+
+All experiments used independent single-GPU processes on Linux with PyTorch 2.9.1+cu126 and two RTX A5000 cards. The original seven result directories and checkpoint receipts were reused. PatchCore's expanded Fit retained 149,091 representatives from 38 shard-local coresets over 19,019 normals. Each shard selected representatives from its own embeddings before concatenation. A global coreset selects against the combined embedding population. The reported Fit is the sharded algorithm.
+
+Verified payload SHA-256 values are recorded in the Workspace receipts. The repository catalog retains the full publisher pins and immutable asset identities. Parameter counts include the ICT head. Initialization validated 1,120 EfficientNet tensors, 380 ConvNeXt tensors, 175 Dinomaly encoder tensors and 12 EfficientAD teacher tensors. Each RF-DETR transfer retained 481 tensors, reset 28 classification tensors and supplied the backend's empty keypoint mask buffer. [Official asset catalog](../src/ict_pipeline/models/pretrained_assets.json)
+
+| Candidate | Verified payload format | Local SHA-256 prefix | ICT parameters / trainable |
+| --- | --- | --- | --- |
+| EfficientNetV2-M | TorchVision state dict | `dc08266a3779` | 52,866,042 / 52,866,042 |
+| ConvNeXt V2-Base | timm safetensors | `ec152f1e375e` | 87,698,950 / 87,698,950 |
+| RF-DETR Medium 576 | Roboflow COCO state dict | `749ff6071828` | 33,367,236 / 33,367,236 |
+| RF-DETR Large 704 | Roboflow 2026 COCO state dict | `0f4e20e19a99` | 33,612,996 / 33,612,996 |
+| Dinomaly Base | timm safetensors | `c24ecfb4a1d8` | 147,118,080 / 61,390,848 |
+| EfficientAD Medium | Anomalib ZIP teacher state dict | `f7356663c8e0` | 20,739,204 / 12,712,580 |
+
+At 512 px, both RF-DETR Medium and Large have 33,262,788 ICT parameters and the same resolved architecture settings. The official initialization, including its learned weights and original position grid, still differs. The native profiles add position-grid parameters and have different input costs. The original 704 px Large run recorded the generic candidate filename in its summary field. Its pinned initialization origin, fingerprint and successful tensor transfer identify the 2026 release. The final adapter records that release filename in both the candidate field and initialization metadata.
+
+#### Pilot Selection results
+
+The Step 7.1 and 7.2 baseline reports were reused. The Train and Selection fingerprints match the corresponding new Pilots. Classification compares the raw six-class argmax. Detection uses confidence 0.25, IoU 0.50 and the same 1,139 small regions whose shorter original-image box side is below 128 px. Anomaly compares raw scores on the same 1,631 supplier normals, 1,299 known defects and 998 other defects. Latency is the mean FP32 batch-1 predictor call on the RTX A5000, including preprocessing and transfer.
+
+| Classification Pilot | Macro F1 | Defect recall | FNR | Normal FPR | Misalignment recall | FP32 latency |
+| --- | --- | --- | --- | --- | --- | --- |
+| EfficientNetV2-S | 0.9325 | 0.9669 | 0.0331 | 0.0431 | 0.8412 | 7.15 ms |
+| EfficientNetV2-M | 0.9399 | 0.9684 | 0.0316 | 0.0376 | 0.8448 | 9.47 ms |
+| ConvNeXt V2-Tiny | 0.9334 | 0.9577 | 0.0423 | 0.0265 | 0.8303 | 3.70 ms |
+| ConvNeXt V2-Base | 0.9244 | 0.9677 | 0.0323 | 0.0465 | 0.8123 | 7.32 ms |
+
+| Detection Pilot | mAP50:95 | Localization recall | Missed regions | Small-region hits / total | FP32 latency |
+| --- | --- | --- | --- | --- | --- |
+| RF-DETR Small | 0.8434 | 0.9460 | 212 | 1047 / 1139 | 15.36 ms |
+| RF-DETR Medium 576 | 0.8408 | 0.9463 | 211 | 1039 / 1139 | 17.63 ms |
+| RF-DETR Medium 512 | 0.8468 | 0.9496 | 198 | 1053 / 1139 | 15.99 ms |
+| RF-DETR Large 704 | 0.8452 | 0.9514 | 191 | 1055 / 1139 | 23.23 ms |
+| RF-DETR Large 512 | 0.8501 | 0.9524 | 187 | 1061 / 1139 | 15.78 ms |
+
+| Anomaly Pilot | Pooled AUROC / AP | Known vs normal AUROC / AP | Other vs normal AUROC / AP | FP32 latency |
+| --- | --- | --- | --- | --- |
+| Dinomaly Small | 0.8073 / 0.8403 | 0.8232 / 0.7631 | 0.7866 / 0.6966 | 8.86 ms |
+| Dinomaly Base | 0.8212 / 0.8565 | 0.8391 / 0.7887 | 0.7979 / 0.7225 | 16.59 ms |
+| EfficientAD Small | 0.5408 / 0.6399 | 0.5164 / 0.4619 | 0.5725 / 0.4985 | 5.04 ms |
+| EfficientAD Medium | 0.5760 / 0.6688 | 0.5625 / 0.5066 | 0.5935 / 0.5178 | 10.09 ms |
+
+Large at 512 px reduced misses by 25 compared with Small and detected 14 additional small regions. At native 704 px, Large reduced misses by 21 with about 51% higher latency than Small. A descriptive paired bootstrap over Selection groups (2,000 resamples, seed 42) gave overall recall-change intervals of +0.15 to +1.12 percentage points at 512 px and +0.08 to +1.00 at 704 px. Small-region intervals were 0.00 to +2.43 and -0.44 to +1.84 points, respectively. The nominal 512 px Medium gain was +0.36 points overall with an interval of -0.13 to +0.85 points. These are same-source single-seed comparisons. They include the upstream checkpoint differences.
+
+#### CUDA and resource measurements
+
+All eight Smoke and Pilot profiles completed their finite-loss and checkpoint gates. Smoke reloads used the recorded SHA-256 in the supported predictor. Independent Pilot evaluations reloaded the selected checkpoints on CUDA. Every Pilot held accumulation at 1. RSS is the peak for an individual child process and VRAM is the peak from 250 ms device samples. Train inputs/s divides Train inputs processed across completed epochs by ICT fit time, including Selection and checkpoint time. Artifact size is the selected full checkpoint, including its training state.
+
+| Profile | Precision / effective batch | Smoke steps | Pilot steps | Peak GPU MiB Smoke / Pilot | Pilot RSS GiB | Pilot s | Train inputs/s | Checkpoint MiB |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| EfficientNetV2-M | BF16 / 8 | 4 | 1024 | 4182 / 4391 | 3.78 | 139.8 | 58.6 | 607.0 |
+| ConvNeXt V2-Base | BF16 / 8 | 4 | 1024 | 3562 / 3562 | 4.15 | 125.0 | 65.5 | 1004.0 |
+| RF-DETR Medium 576 | BF16 / 4 | 8 | 1024 | 3920 / 3920 | 3.72 | 245.2 | 16.7 | 509.9 |
+| RF-DETR Medium 512 | BF16 / 4 | 8 | 1024 | 3530 / 3530 | 3.71 | 227.9 | 18.0 | 508.4 |
+| RF-DETR Large 704 | BF16 / 4 | 8 | 1024 | 4560 / 4608 | 3.77 | 286.8 | 14.3 | 513.7 |
+| RF-DETR Large 512 | BF16 / 4 | 8 | 1024 | 3530 / 3530 | 3.67 | 228.1 | 18.0 | 508.4 |
+| Dinomaly Base | BF16 / 8 | 4 | 128 | 2800 / 2800 | 2.29 | 116.8 | 8.8 | 1264.0 |
+| EfficientAD Medium | FP32 / 1 | 32 | 1024 | 1118 / 1325 | 2.30 | 172.6 | 5.9 | 176.2 |
+
+| Profile | Smoke run | Pilot run | Independent Selection |
+| --- | --- | --- | --- |
+| EfficientNetV2-M | `cc537559-5593-499d-9405-6f6df09955d3` | `9c2dd34a-55c2-47bb-9e0d-acdc42e6de4d` | `d7ff256f-0c64-4676-af0c-cee8045bbc9c` |
+| ConvNeXt V2-Base | `5c8d0326-19c9-4b18-b469-e4f6c090216a` | `0f7f8112-e6a6-43e4-b41a-f931f5c501df` | `0d666509-b70f-4ee8-90e5-ce5157978209` |
+| RF-DETR Medium 576 | `56c94938-5719-4931-b688-e9d6d4336071` | `b29de693-1dd2-457e-934f-90228c4848d5` | `19571855-b9d7-467b-a67e-407e99459f8c` |
+| RF-DETR Medium 512 | `f00c9f38-2d3b-4a52-b9d4-e0fe51446bb2` | `a68784bc-505f-4b2a-a152-c729f5af9a57` | `28c9867e-f78a-4c54-af84-c672b0f20e18` |
+| RF-DETR Large 704 | `f629b11d-85cf-4579-a4e3-051634dfc880` | `190a1a59-5c9e-46e1-b994-c9a682f61166` | `00d7b0d8-ea22-4e52-8731-abe1ea0613c9` |
+| RF-DETR Large 512 | `fbbe847c-164d-4c4a-a182-1aa99c1394b1` | `1a7c8b78-cc71-4ab3-beba-813d3bd7761c` | `691dd311-0271-4955-9b8a-da94cac9c44b` |
+| Dinomaly Base | `63879af7-f455-4c7c-a216-592e921dd9a7` | `7105fe04-f0d7-4a2d-9fb5-b7b69743d60f` | `cd2f7fb1-9b24-47bc-bfe8-cfbb9e3531c6` |
+| EfficientAD Medium | `7ef14500-1548-4d9d-be6d-83d67747b170` | `403c5a8e-7d4e-4697-9871-beb8315a901d` | `5438566a-e6f9-470d-a176-1cc09228861d` |
+
+#### Full Training selection
+
+EfficientNetV2-M advanced after macro F1 improved by 0.0074 and both defect FNR and normal FPR fell at the same 384 px and 1,024 Pilot optimizer steps. The Full profile uses all 25,682 eligible Train objects and four planned epochs at BF16 batch 8. The historical S Full checkpoint came from a longer training schedule.
+
+Dinomaly Base advanced after pooled, known-defect and other-defect AUROC and AP all increased on the same 512 normals and 128 optimizer steps. The expanded Full profile uses 19,019 normals and four epochs. The BF16 Full attempt stopped during epoch 2 with a non-finite loss and retained a verified epoch-one checkpoint and the failure record. The FP32 retry began from the same official encoder after its own CUDA Smoke and pinned reload. Its precision differs from the historic Small run.
+
+RF-DETR Large advanced at 512 px, where it had the lowest misses, best small-region recall and highest mAP of the detector Pilots. Large at 704 px offered a smaller improvement in misses at higher latency. The Full profile is a one-epoch full-data confirmation pass on all 22,267 eligible Train images at BF16 batch 4. The prior Small and Faster R-CNN runs used six epochs.
+
+The Medium detector's modest 512 px gain and worse native-size AP gave priority to Large. ConvNeXt V2-Base reduced binary FNR relative to Tiny, with weaker macro F1 and misalignment recall and higher normal FPR and latency. EfficientAD Medium improved pooled AUROC/AP to 0.5760/0.6688 and roughly doubled latency. Both families retain their longer-run opportunity as open. Neither pilot justified a separate Full run in this comparison.
+
+#### Additional Full Selection results
+
+EfficientNetV2-M stopped after epoch 3 with 9,633 steps and selected epoch 1 by macro F1. On the same 2,203 Selection crops it scored macro F1 0.9589, defect recall 0.9792, FNR 0.0208, normal FPR 0.0265 and misalignment recall 248/277 (0.8953). The FP32 predictor averaged 9.52 ms. Existing Full S and Tiny have higher macro F1 and defect recall under their longer schedules and retain their Step 8 places. M's Full run and independent evaluation are `f464398b-9fc5-4b29-ab1b-ef652f036063` and `d7b20cdd-be81-46ba-b842-50928ba9d93d`.
+
+RF-DETR Large completed 5,567 steps on the 512 px full-data pass. On the same 1,874 Selection images it scored mAP50:95 0.9080, localization recall 0.9789, 83 misses and 1,088/1,139 small-region hits. RF-DETR Small's six-epoch run had higher AP (0.9188) and 109 misses with 1,077 small-region hits. Faster R-CNN's six-epoch run had 69 misses and 1,096 small-region hits. Large averaged 15.96 ms, compared with 15.14 ms for Small and 21.01 ms for Faster R-CNN. The Large run and independent evaluation are `6c48ea9b-41e3-487a-8f34-2fa2b6325340` and `61b153c7-a02c-4c4d-8bcb-d7f5fad436bc`.
+
+Dinomaly Base completed four FP32 epochs and 9,512 optimizer steps. The epoch-four checkpoint achieved pooled AUROC/AP 0.9228/0.9367, known-defect AUROC/AP 0.9333/0.9081 and other-defect AUROC/AP 0.9092/0.8558. It improved on the existing Dinomaly Small Full result of 0.9010/0.9203 pooled at the cost of roughly twice the batch-1 latency (16.70 ms versus 8.17 ms). Sharded PatchCore achieved 0.9449/0.9477 pooled at 46.77 ms. The FP32 Base Smoke is `234f56af-ae81-4a7e-965b-dd8924c52e7b`. The Full run and independent evaluation are `935d580e-8098-4751-af5f-8b6a61281bd5` and `8fb26c73-61a1-414f-aa16-3b3d07d69203`. The failed BF16 run is retained as `24d441f4-8424-42ac-9c7e-4e4c687e76b0`.
+
+| Full run | Precision / effective batch | Epochs | Optimizer steps | Peak GPU MiB | Peak RSS GiB | ICT fit s | Train inputs/s | Checkpoint MiB |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Dinomaly Base | FP32 / 8 | 4 | 9,512 | 3,514 | 2.19 | 1777.8 | 42.8 | 1264.0 |
+| EfficientNetV2-M | BF16 / 8 | 3 | 9,633 | 4,184 | 3.20 | 1072.7 | 71.8 | 607.0 |
+| RF-DETR Large 512 | BF16 / 4 | 1 | 5,567 | 3,530 | 3.59 | 686.1 | 32.5 | 508.4 |
+
+#### Step 8 composition candidates
+
+- **RF-DETR Large 512 + EfficientNetV2-S + Sharded PatchCore** for the balance of region coverage, low classification normal FPR and the strongest pooled anomaly ranking.
+- **RF-DETR Large 512 + ConvNeXt V2-Tiny + Sharded PatchCore** for higher defect recall and lower classifier latency. The ConvNeXt weights retain the noncommercial research condition.
+- **RF-DETR Large 512 + EfficientNetV2-S + Dinomaly Base** for lower anomaly latency with a smaller AUROC/AP trade-off than Dinomaly Small.
+- **Faster R-CNN ResNet50-FPN V2 + ConvNeXt V2-Tiny + Sharded PatchCore** as the previously verified higher-localization-recall alternative. The existing RF-DETR Small composition remains the higher-AP reference.
+
+The composition verifier accepted all three new pinned bindings and their common Train and Selection provenance. These are research candidates for composed evaluation. The table metrics describe the separate model evaluations. The detection, classifier and anomaly metrics each retain their own contract.
+
+#### Verification and source control
+
+**Passed** on Windows and Linux for 31 focused checks each. The broader Windows CPU checks recorded 44 passed and two deselected. Compilation, dependency checks, asset receipts, checkpoint reloads, eight Pilot Selection evaluations, three additional Full Selection evaluations and their family comparisons passed. The seven previous Full checkpoints and evaluation artifacts verified with the current registry. Three new Step 8 composition bindings verified. The full fits share the exact Train and Selection cohort fingerprints with their previous family counterparts.
+
+**Failed and recovered** for the first RF-DETR Medium 512 px initialization, which exposed the original source-grid mismatch, and for the Dinomaly Base BF16 Full attempt. The corrected 512 px transfer and the new FP32 Full run passed their own CUDA and Selection checks. **Not run** for the six publisher-blocked candidates, Full runs for the three unselected scales, Calibration, Policy and Final Test.
+
+The model-scale implementation was committed and pushed as `e3a62b7` on `refactor/image-only-v2`. The initial Dinomaly Base and RF-DETR Medium 576 px runs used the existing supported adapters. Run-level code fingerprints distinguish the successive source snapshots used during the comparison. The report and 512 px Large Full profile follow in a docs and configuration commit. Only tracked source, profiles, tests and documentation were included in the Git changes.
+
 ## Hardware-adaptive detector pilots
 
 Run hardware checks in the Python environment that will execute the models. Use the local shell on Windows, Linux, WSL2 or macOS, an SSH session on a remote host, or a shell inside a provisioned container. Use paths visible there and mount input bundles and weight caches read-only where possible. The commands use existing packages, data, and weights. [Runtime guide](runtime.md)
