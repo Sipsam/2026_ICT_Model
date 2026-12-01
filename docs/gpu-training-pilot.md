@@ -528,6 +528,117 @@ The loaded balanced bundle processed the same 32 Selection benchmark images and 
 
 The verified outputs are in Workspace `outputs/step8-development/study/`. The protocol, prediction caches, matching, runtime, Selection, operating points, calibrations, policies and final manifest reference are separately fingerprinted. The [CLI instructions](models.md#v2-end-to-end-composition-evaluation) use the same entry points for reproducing the study.
 
+### Step 8.1 inspection error and policy diagnostics
+
+#### Study contract
+
+Step 8.1 reuses the RF-DETR Large 512, ConvNeXt V2-Tiny and Sharded PatchCore caches and all three Predicted ROI calibrations. Budget search uses Policy. Selection only replays the resulting thresholds and the existing Selection diagnostic. Both roles had prior development exposure. The calibration fit population, dataset identity, protocol identity and group assignment retain their Step 8 values. Official Internal and External Test stayed closed.
+
+Run the offline diagnostic on the original cache runtime. It reconstructs cohort and cache keys, verifies the pins for the 24 compositions, reproduces the three stored Policy points and reports aggregate counts in a fresh output directory. The replay uses the shared inspection decision and image aggregation rules for the baselines. It simulates unknown-type promotion locally for research.
+
+```bash
+OMP_NUM_THREADS=2 MKL_NUM_THREADS=2 python scripts/inspection_policy_diagnostics.py \
+  --workspace <workspace> --candidates outputs/step8-development/candidates.json \
+  --study outputs/step8-development/study --output outputs/step8.1-development/replay \
+  --device cuda:0
+```
+
+The study uses the following denominators.
+
+- **Automatic defect recall** counts matched annotations with a `defective` decision over all eligible defect annotations, including detector misses. A supported Known-type prediction on an Other Defect contributes a binary hit and a typing error. Correct Known type recall uses all eligible Known Defect annotations.
+- **Evidence interception** counts matched automatic defects and anomaly-evidence reviews over the same annotations. A conservative review without positive evidence stays outside this numerator. The legacy `missed_defect_regions` count includes every annotation without an automatic hit. Detector misses count only annotations without an assigned ROI. The legacy `classifier_false_normal` counts classifier signals, and a normal argmax can still become anomaly review. Actual false normal means an eligible defect annotation or annotated-defect image received `normal`; these units are reported separately.
+- **Supplier-normal automatic FPR** divides automatic defect decisions assigned to supplier-normal annotations by all eligible supplier-normal annotations, including localization misses. Supplier-normal annotation review uses that same denominator. Overlapping duplicates and unknown-background predictions can change image outcomes outside the assigned-annotation FPR numerator.
+- **ROI review and coverage** use all evaluated prediction events at the ROI floor, with duplicates and unknown-background events included. Coverage counts automatic decisions. With unverified coverage, every automatic decision in this study is `defective`. Failure as a final ROI state is distinct from a model-stage failure because known evidence can survive a partial failure. Image review and coverage use all original images, including ones with zero ROIs.
+- **Research normal candidate** means a completed ROI with trusted classifier-normal evidence and anomaly score below review threshold. The legacy coverage numerator counts assigned candidates only and divides by all prediction events. The replay also reports the consistent all-ROI numerator and the assigned-only rate. Legacy artifacts retain their original semantics. Evidence gaps and research normal candidates carry no observed shipping outcome.
+
+The sweep uses the calibrated anomaly score domain and fixes the classifier and lower anomaly thresholds to P0. P2 promotes complete anomaly reviews above a strictly higher threshold, with an unknown type. P3 adds a classifier normal probability ceiling of 0.98. P4 keeps every classifier-normal versus anomaly conflict in review. All three preserve existing typed decisions and use no raw-score averages. The exact Policy FPR budgets are 0.25%, 0.50%, 1.00% and 2.00%. Each attainable higher threshold is considered, including tied scores as a block and disabled promotion. Within each family the rank is binary hits, fewer supplier-normal false defects, fewer unassigned promotions and then higher threshold.
+
+Before replay, the freeze criteria required a positive lower bound for paired group-bootstrap gain on both roles at P0's exact Policy FPR, with no added supplier-normal automatic false defects, loss of typed hits or evidence interception, or increase in ROI review on either role. The original 10% Policy supplier-normal evidence cap also applies. The bootstrap uses 2,000 paired group resamples and conditions on the fitted thresholds. It excludes threshold-search uncertainty.
+
+#### Failure decomposition
+
+Selection contains 1,874 images, 1,855 groups, 4,585 ROI events and 3,928 annotations. Policy contains 1,815 images, 1,799 groups, 4,496 ROI events and 3,754 annotations. Calibration retains 1,857 images, 1,838 groups and 3,836 annotations. The 24 Selection compositions, their physical prediction cache rows, matching, runtime records, and the linked Calibration and Policy caches were verified. All three stored operating points and the selected raw Selection result reproduced their exact cohort counts.
+
+| Exclusive annotation outcome | Raw Selection Known | Raw Selection Other | P0 Policy Known | P0 Policy Other |
+| --- | ---: | ---: | ---: | ---: |
+| Detector miss | 32 | 30 | 14 | 41 |
+| Correct automatic Known type | 1,225 | 0 | 1,118 | 0 |
+| Automatic binary hit with typing error or unsupported Known type | 22 | 411 | 20 | 339 |
+| Anomaly review with classifier-normal conflict | 5 | 296 | 6 | 398 |
+| Other anomaly-assisted review | 0 | 0 | 9 | 52 |
+| Conservative review after normal argmax | 15 | 261 | 7 | 171 |
+| Conservative review after below-threshold Known argmax | 0 | 0 | 2 | 5 |
+| Failed ROI state, automatic unknown type, or actual normal | 0 | 0 | 0 | 0 |
+| **Eligible annotations** | **1,299** | **998** | **1,176** | **1,006** |
+
+Selection assigned 1,267 Known and 968 Other annotations, including 2 and 3 ambiguous assignments. Policy assigned 1,162 Known and 965 Other, including 3 and 4 ambiguous assignments. Ambiguity overlaps the decision categories. Invalid crops and required model-stage failures were zero in both replays. Policy had 23 Known and 217 Other annotations without positive evidence, including the 55 detector misses. The seven Known and 171 Other research-normal candidates remained conservatively in review. Automatic correct type recall was 1,118/1,176 in Policy, with 20/1,176 wrong Known types (20/1,138 among automatic Known hits). All 339 Policy Other automatic hits received a Known type under the six-class contract. This is the Other research cohort defined by the label policy, with no claim of unseen-defect validation.
+
+ConvNeXt's GT ROI binary Known recall on Selection was 1,277/1,299. The paired GT and predicted crops each had 1,245/1,265 Known binary recall, with 2,153 paired Known or normal crops in total. The raw integrated system, with all annotation misses included and ambiguous assignments kept, had 1,247/1,299 Known automatic hits and 411/998 Other hits. It therefore reached 1,658/2,297 (72.18%) automatic recall and 1,959/2,297 (85.29%) interception on the broader cohort. The 587 Other annotations without an automatic hit account for most of the 639 misses in the automatic-recall metric. At the calibrated P0 thresholds the same Selection cohort returned 1,569/2,297 automatic hits and 2,025/2,297 intercepted. The classifier threshold suppressed 89 raw Selection automatic hits across the two defect cohorts, and the calibrated anomaly review threshold recaptured evidence for some misses in automatic coverage.
+
+In Policy, 68 matched defects had a non-normal argmax below P0's classifier threshold. Of these, 61 went to anomaly review and seven had conservative review. Of the 582 matched defects with a normal argmax, 404 had anomaly-driven conflict review and 178 lacked positive evidence. Known-type evidence survived negative anomaly scores. The region detector contributes localization, and the matched replay counted its 55 misses. Classifier-only interception was 1,477/2,182, anomaly-only interception through review was 1,762/2,182, and fusion reached 1,942/2,182. PatchCore added 465 evidence interceptions in Policy without changing the four automatic supplier-normal false defects. On raw Selection it added 301 interceptions, 296 of them Other, and flagged 72 additional supplier-normal annotations for review. The stricter 0.50 raw ROI gate dropped Policy interception to 1,766/2,182 while reducing supplier-normal evidence flags from 156 to 133. This is a gate counterfactual, without recalibration or a new detector contract.
+
+#### Existing operating points on Policy
+
+| Point | Classifier / anomaly review threshold | Known auto | Other auto | Overall auto | Interception | Supplier-normal auto / evidence / review |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| P0 balanced | 0.90 / 0.7433697291566431 | 1,138/1,176 | 339/1,006 | 1,477/2,182 | 1,942/2,182 | 4 / 156 / 1,555 of 1,572 |
+| P1 recall first | 0.50 / 0.40672258009807627 | 1,149/1,176 | 396/1,006 | 1,545/2,182 | 2,064/2,182 | 14 / 314 / 1,545 of 1,572 |
+| Evidence suppression | 0.99 / 0.9203092415868804 | 1,051/1,176 | 139/1,006 | 1,190/2,182 | 1,736/2,182 | 1 / 77 / 1,558 of 1,572 |
+
+| Point | ROI review / automatic of 4,496 | Normal candidates assigned / all ROIs | Image review / automatic of 1,815 | Actual normal ROIs / images |
+| --- | ---: | ---: | ---: | ---: |
+| P0 | 2,671 / 1,825 | 1,575 / 1,692 | 908 / 907 | 0 / 0 |
+| P1 | 2,522 / 1,974 | 1,308 / 1,363 | 856 / 959 | 0 / 0 |
+| Evidence suppression | 3,113 / 1,383 | 1,787 / 1,970 | 1,065 / 750 | 0 / 0 |
+
+Assigned-only normal-candidate coverage uses 3,686 assigned ROIs, while all-ROI coverage uses 4,496. P0 gives 1,575/3,686 (42.73%) among assigned ROIs, 1,692/4,496 (37.63%) across all ROI events, and the legacy value of 1,575/4,496 (35.03%). The image-level research-normal candidate count for P0 is 555/1,815. P0 marked 885/1,151 annotated-defect images automatically defective. The supplier-normal annotation FPR uses 1,572 throughout. Image specificity is undefined because complete image-normal condition is unverified.
+
+The Step 8 search evaluated 56 threshold pairs. At each of the 20%, 10% and 5% supplier-normal evidence caps it required positive automatic and intercepted recall, maximizing interception, then correctly typed automatic hits, then minimizing supplier-normal evidence flags and added anomaly reviews, then preferring higher thresholds. The 10% cap defined the middle research profile preferred for the bundle. P1 lowers the classifier threshold, adding 68 matched automatic hits and converting 149 ROI reviews into automatic defects. Its lower anomaly threshold adds interception through review, with 314 supplier-normal evidence flags versus 156 at P0. It serves higher-sensitivity research. The 5% point is useful for studying evidence suppression, with 77 flags and the most conservative reviews. The recorded name `review_minimized` refers to the evidence cap. Production costs and an acceptance FPR remained unspecified.
+
+#### Unknown-type candidates and exact FPR budgets
+
+| Policy FPR ceiling | Maximum false count | Best binary hits among P0–P4 and suppression | Known / Other hits | Correct Known type | Intercepted | Unknown type ROIs | Supplier-normal auto / review | ROI review / auto |
+| --- | ---: | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 0.25% | 3 | Suppression, 1,190/2,182 (54.54%) | 1,051 / 139 | 1,037 | 1,736 | 0 | 1 / 1,558 | 3,113 / 1,383 |
+| 0.50% | 7 | P2, 1,535/2,182 (70.35%) | 1,138 / 397 | 1,118 | 1,942 | 130 | 7 / 1,552 | 2,541 / 1,955 |
+| 1.00% | 15 | P2 and P3 tie, 1,600/2,182 (73.33%); P2 shown | 1,140 / 460 | 1,118 | 1,942 | 285 | 15 / 1,544 | 2,386 / 2,110 |
+| 2.00% | 31 | P3, 1,680/2,182 (76.99%) | 1,146 / 534 | 1,118 | 1,942 | 440 | 31 / 1,528 | 2,231 / 2,265 |
+
+Known and correct type rates use 1,176, Other rates use 1,006, interception uses 2,182, supplier-normal rates use 1,572, and ROI rates use 4,496. The FPR step is 1/1,572, about 0.064 percentage points. P0's 4/1,572 is 0.25445% and exceeds the exact 0.25% ceiling, making P0–P4 infeasible at that budget. Suppression qualifies. The best 1% Policy candidates both returned 20/1,631 (1.23%) on Selection. The 2% Policy winner returned 38/1,631 (2.33%) on Selection. These are maxima within the specified sweep, with no inference about a broader policy space or production FPR.
+
+| Family at P0's exact Policy FPR | Automatic anomaly threshold | Policy automatic hits, Known / Other | Policy additional unknown ROIs, assigned / unassigned | Policy paired recall Δ, 95% interval | Selection automatic hit gain / supplier-normal false defects |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| P0 | Disabled | 1,138 / 339 | 0 / 0 | Reference | 0 / 12 |
+| P2 | 0.9987920009736632 | 1,138 / 390 | 51 / 60 | +1.69 to +3.05 pp | +33 / 14 |
+| P3 | 0.998661372278832 | 1,138 / 374 | 35 / 45 | +1.09 to +2.20 pp | +30 / 13 |
+| P4 | 0.9983825531231723 | 1,138 / 350 | 11 / 9 | +0.23 to +0.83 pp | +9 / 13 |
+
+All three kept Policy FPR at 4/1,572, evidence interception at 1,942/2,182, and correctly typed hits at 1,118. P2 raised Policy automatic recall from 67.69% to 70.03% and changed review from 2,671 to 2,560 and automatic coverage from 1,825 to 1,936 of 4,496 ROI events. P2 changed image review from 908 to 856 of 1,815. The gain consists entirely of previously intercepted defects, together with extra automatic verdicts on unassigned ROIs. No new Known type was assigned by promotion. Selection used the corresponding thresholds fitted on Policy and FPR rose from 12/1,631 to 14/1,631 for P2 or 13/1,631 for P3 and P4. All three miss the preset freeze criterion. P0 remains the Step 9 candidate.
+
+#### Duplicate ROIs and runtime
+
+RF-DETR Large produced 190 duplicate Selection events by annotation matching, versus 48 for RF-DETR Small, 16 for Faster R-CNN V2, and 95 for YOLO26s. The 190 accounted for 4.14% of Selection ROI events and added 190 calls each to ConvNeXt and PatchCore. Three overlapped multiple annotations at IoU ≥ 0.50. Under calibrated P0, 20 disagreed with at least one assigned ROI in state or type, 65 gave automatic defect evidence and 125 gave review, including 119 anomaly-backed reviews. Four overlapped a supplier-normal annotation, with zero automatic duplicate defects overlapping only supplier-normal annotations. The raw diagnostic had two such events. Removing all 190 in an annotation-aware counterfactual changed two P0 images with defect annotations from defective to review. It preserved assigned annotation hits by construction. The raw diagnostic had six such image changes. Policy had 182 duplicates, 20 disagreements, 129 anomaly-backed reviews and no image state changes from their removal. This is a retrospective sensitivity analysis. A deployed overlap rule could suppress adjacent objects or true high-overlap detections. The detector and ROI extraction contracts remain frozen.
+
+Duplicate Selection calls contributed 0.80 s classifier and 9.16 s anomaly predictor time in the synchronized cache capture, about 5.31 ms of predictor time per Selection image averaged over the role. These timings are not a prospective latency saving. The existing 32-image P0 benchmark gave p50 116.98 ms, p95 267.97 ms and 7.29 images/s. Its 137.10 ms mean comprised 14.58 ms detector, 11.01 ms classification, 107.90 ms anomaly and 3.61 ms combined decode, ROI extraction, calibration, fusion and aggregation. Torch peak allocation and reserve were 2.05 and 2.77 GiB. About 79% of mean wall time was in anomaly calls. This timing includes synchronization and does not isolate launch costs, transfers, feature extraction, memory-bank search or heatmap construction. The installed PatchCore implementation already chunks large query embeddings against the full bank. Any future bank tiling or ROI batching needs measured score and decision equivalence, including threshold boundaries and nearest-neighbor ties. A normal classification result cannot justify skipping PatchCore given the 404 Policy annotated-defect reviews with conflicting normal and anomaly evidence.
+
+#### Step 9 freeze and verification
+
+Use the exact existing manifest `outputs/bundles/bf5e7287fb40d9dde5bb9e79e632f84a1009be50ad09469af6bb0cf94b2d747d/bundle.json`. Its three checkpoint pins are recorded in the Step 8 section above. The raw capture floor is 0.001, ROI gate 0.25, calibrated localization threshold 0.19429536184157603, ROI cap 100, clip boundary and zero context margin. The classifier threshold is 0.90 on calibrated `1 - P(normal)` with non-normal argmax; the anomaly review threshold is 0.7433697291566431. Automatic anomaly-only defects are disabled. Known classification evidence wins over negative or missing anomaly evidence; anomaly-only, missing coverage and conflicting evidence retain the established review and failure behavior. Coverage, accepted domains and production auto-normal remain unsupported for this manifest.
+
+| Binding | Calibration artifact SHA-256 | Policy artifact SHA-256 |
+| --- | --- | --- |
+| RF-DETR Large | `24fee4593427c4721ec41d1a7cbad0cc53a0a64a7a5645c501d1e21a595a8206` | `62cd76e5decf3ede00b432253baa9ecab74e0a9ac82e6c6fb5a1a54dd15023d7` |
+| ConvNeXt V2-Tiny | `16e79ce32f6eb65d2a63d7d57e887d96794d6de973d6a5b37bd7f20389cf5316` | `afd1911f951f1df786d5e901a6a71fe08e153828864acad53a99fc5788290702` |
+| Sharded PatchCore | `884aaf30f9e46caae32f35f562da27f626248e447df056f2d77a407ca3f18f69` | `08903d13a275ae6ff9f5dec61c44ec7fd259f92cd8585b56fdc5be2025f93bb4` |
+
+The Workspace report `outputs/step8.1-development/replay/diagnostics.json` is pinned by `3aff78a4b85582809e237e2717f327ee6120ac31dc0adfb6e04cd272de7a51ec`. Its diagnostic protocol pin is `36d225d87648f2a62f6f22e1662f12fbf363ee508c07133f892a29e316bb9aed`. The existing PreparedDataset `c52466dac7f6ed7b08e1a355fc5b6001d973431d9f51c03246e81e8706bdeb96`, Development Protocol `10c6c8c52b4f5c7c9faf6be2f621c5c3bed884f2321cfb674a448010cb5ba6ab`, and group-assignment fingerprint `dc98e517cfe0e70b7d16a1a7daa96679a9b76b7d22babc6008f4e4d7662c2666` remain pinned through the source study. The low-latency Selection alternative remains YOLO26s, ConvNeXt V2-Tiny and Dinomaly at the earlier Selection verification level.
+
+**Passed** on Linux for `ict bundle verify` and `ict evaluation verify --against`, which rechecked the full set of derived bindings. The bundle ran on two of the same PCB images used in Step 8, with `ict inspect` and `ict serve` confirming the defective result with two ROIs and the review result with one ROI. Loopback `GET /health`, `GET /ready`, `GET /v1/models`, and single and batch prediction returned the expected contract. CLI and HTTP agreed on image and ROI decisions, types, boxes, scores and reasons within 10⁻⁶. The receipt is `outputs/step8.1-development/api.C7xl8u9E/integration.json`. The existing bundle and API schema are the Step 9 reference.
+
+**Passed** on Windows and Linux for 24 existing composition, visual inspection and API regression tests and two new synthetic replay tests per host. Compilation, dependency checks and Git whitespace checks passed. A new bundle export and a repeat 32-image benchmark were unnecessary because the operating policy and runtime engine remain identical. Model training, full prediction recapture and official Test were outside this execution.
+
+P0 remains `research_only=true` and `deployment_eligible=false`. The candidate is frozen for Step 9. Independent evaluation still requires approved access and confirmed evaluation isolation. Future threshold or model changes require a fresh independent evaluation. Verified Normal remains zero, background completeness and product or imaging-session independence are unverified, and external generalization remains open.
+
 ## Hardware-adaptive detector pilots
 
 Run hardware checks in the Python environment that will execute the models. Use the local shell on Windows, Linux, WSL2 or macOS, an SSH session on a remote host, or a shell inside a provisioned container. Use paths visible there and mount input bundles and weight caches read-only where possible. The commands use existing packages, data, and weights. [Runtime guide](runtime.md)

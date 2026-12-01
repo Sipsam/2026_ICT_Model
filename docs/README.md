@@ -9,6 +9,7 @@
 - [V2 verified bundles and REST API](rest-api.md#v2-visual-inspection-api)
 - [V2 End-to-End Composition Evaluation](models.md#v2-end-to-end-composition-evaluation)
 - [V2 Step 8 PCB composition results](gpu-training-pilot.md#step-8-detector-generated-roi-selection)
+- [V2 Step 8.1 inspection error and policy diagnostics](gpu-training-pilot.md#step-81-inspection-error-and-policy-diagnostics)
 - [V2 독립 평가, 보정, 운영 임계값](models.md#v2-independent-evaluation-and-calibration)
 
 - [V2 ROI 이상 탐지 학습·체크포인트·추론](models.md#v2-anomaly-detection-training)
