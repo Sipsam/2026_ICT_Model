@@ -4,11 +4,9 @@
 
 The V2 image-only service runs the same detector ? ROI ? classifier and anomaly ? fusion engine as
 `ict inspect --visual-config` with one detector, one ROI classifier, and one
-ROI anomaly detector. The application backend can supply source IDs. Proposed application responsibilities
-include product and process metadata, authentication, result history, manual review
-and correction, audit trails, reporting/export, dashboards and business acceptance
-policy. Confirm these responsibilities with the backend team. The V2 service
-returns evidence and verdicts synchronously and handles uploads in memory.
+ROI anomaly detector. The model API accepts source IDs and returns evidence and
+verdicts synchronously. Uploads are handled in memory. See the [Step 11 application
+design](#v2-application-api-design) for persistence, review and reporting.
 
 ### Publish and serve
 
@@ -168,3 +166,46 @@ The stable fields for programmatic handling are `request_id` and
 
 The older persistence, streams and dashboard API is documented with its
 original code. [Historical REST contract](https://github.com/Sipsam/2026_ICT_Model/tree/1da6bf6e9674e2185f6f9166a2db72175a86caa4/docs/rest-api.md)
+
+## V2 Application API design
+
+Step 11 계약. 아래 경로는 모두 `/api/v1` 아래에 둔다. 기존 `/health`, `/ready`, `/v1/models`, `/v1/predictions[/batch]`는 그대로 제공하며 stateless다. 앱은 기존 model catalog 계약을 사용하므로 별도의 model listing API가 필요 없다. 기존 API의 OpenAPI, 오류코드, 응답 schema 및 요청 제한을 회귀 테스트로 확인한다. [통합 구조](application-design.md)
+
+| Method + path | Request | Success |
+| --- | --- | --- |
+| GET `/dashboard` | 공통 기간·제품·공정 필터 | 200 `Dashboard`: `summary, recent_inspections, distribution, trend, top_defects, recent_history` |
+| POST `/inspection-submissions` | multipart `images` 필드 반복(단건도 1개), JSON text `details: {items: [InspectionInput]}` 및 `Idempotency-Key` | 202, `Location`, `Submission`. 내구성 기록을 만든 뒤 1개 실행 슬롯에서 순차 처리 |
+| GET `/inspection-submissions/{id}` | UUID | 200 `Submission`: `id, state, item_count, completed_count, items[{index, inspection_id?, error?}]`. 종료 후 확인 및 동일 키 조회 지원 |
+| GET `/inspections` | 공통 필터 + cursor/limit | 200 `Page<InspectionSummary>` |
+| GET `/inspections/{id}` | UUID | 200 `InspectionDetail`: 요약, 이미지 메타데이터, 모델 evidence, 출처 정보와 최신 검토 |
+| GET `/inspections/{id}/image` | UUID | 200 검증된 JPEG/PNG, 이미지 미보유 404 |
+| GET `/inspections/{id}/reviews` | cursor/limit, revision 역순 | 200 `Page<Review>` |
+| POST `/inspections/{id}/reviews` | `{expected_revision, final_judgment, final_defect_type?, note}` | 201 `Review` 및 최신 revision. 미검토는 기대 revision 0 |
+| GET, POST `/products`, `/processes` | 조회 `active?`, cursor/limit. 생성 `{code, name}` | 200 `Page<Metadata>`, 201 `Metadata` |
+| PATCH `/products/{id}`, `/processes/{id}` | `{name?, active?}` | 200 `Metadata`. 비활성화 후에도 기존 검사에서 코드 조회 가능 |
+| POST `/imports` | multipart `file` 1개와 `Idempotency-Key` | 201 `ImportJob`: ID, 상태, 만료, `sheets[{name, columns, sample_rows}]` |
+| POST `/imports/{id}/preview` | `ImportMapping` | 200 `ImportPreview`: `plan_id?, row_count, valid_count, duplicate_count, error_count, sample_rows, errors[{row_number, field, code}]` |
+| POST `/imports/{id}/commit` | `{plan_id, duplicate_policy: "skip_identical"}` | 200 `ImportResult`: `job_id, imported_count, duplicate_count, committed_at`. 같은 job/plan 재호출은 저장된 결과 |
+| GET `/imports/{id}` | UUID | 200 `ImportJob`과 최신 결과(존재 시), 만료 410 |
+| GET `/defect-types` | 공통 필터 | 200 고정 taxonomy 코드·한국어명, 검사×유형 빈도 |
+| GET `/analytics` | 공통 필터 | 200 `by_product, defect_trend, recurrence, volume, review_backlog, ai_human_agreement` |
+| GET `/exports/inspections.csv`, `/exports/inspections.xlsx` | 목록과 동일한 필터 | 200 다운로드. 한 검사 한 행, 원본/사람/외부/표시 판정을 별도 열로 제공 |
+| GET `/system` | 없음 | 200 `app_version, database{status,revision}, storage{status}, model{status,bundle_id,error?,research_only,deployment_eligible}, limits, timezone`. 앱 상태는 개별 필드, 모델 준비 판정은 기존 `/ready` 참조 |
+
+`InspectionInput`은 `product_code, process_code, inspected_at, source_id?, domain?`을 받는다. 시간에는 offset이 필요하며 코드로 활성 메타데이터를 조회한다. 응답 `InspectionSummary`는 `id, product, process, inspected_at, source_kind, source_id?, ai_judgment?, ai_defect_types[], unknown_anomaly, execution_status?, bundle_id?, external_judgment?, external_defect_type?, human_final_judgment?, human_final_defect_type?, review_status, review_revision, display_judgment, image_available`을 포함한다. `InspectionDetail`은 여기에 `image{width,height,media_type,url}?`, `ai_evidence: InspectionResponse?`, `inference_error?`, `latest_review?`를 추가한다. `Review`는 요청의 최종판정·유형·메모와 `inspection_id, revision, reviewer_id, reviewed_at`을 포함한다. `Metadata`는 `id, code, name, active`이다. 선택 불가 값은 null을 사용한다. `items[]` 내 오류는 모델의 이유 코드를 재사용한다.
+
+공통 필터는 `from` 포함, `to` 제외, `product_code`, `process_code`, `defect_type`, `judgment`(표시 판정), `review_status`, `source_kind`이다. 화면의 날짜 선택 끝 날은 설정 timezone의 다음 날 자정으로 변환한다. 범위 기본은 표시 timezone의 오늘과 과거 29일, 최대 366일이다. 목록·내보내기 및 같은 범위의 통계는 동일 view를 사용한다. `Page<T>`는 `items, next_cursor`이며 검사 목록은 `(inspected_at DESC,id DESC)` 키셋, 기본 50 / 최대 100개다. 커서는 필터와 정렬에 묶어 검증하고 변동 중 페이지가 전역 snapshot임을 약속하지 않는다. 단일 dashboard/analytics 응답과 한 번의 export는 각각 하나의 DB read snapshot을 사용한다. `summary`는 총/정상/불량/재검토 및 일치/비교 가능 수와 null 가능한 비율을 담는다. `distribution/top_defects`는 유형별 count, `trend`는 날짜별 상태 count를 반환한다. [집계 의미](inspection-database.md#evidence-decisions-and-aggregation)
+
+이미지 제출은 기존 보호층의 슬롯을 획득하고 요청 모양·개수·메타데이터와 제한된 바이트 읽기를 마친 시점에 제출을 기록한다. 실행 작업이 제출을 소유하며 202 이후 브라우저는 상태를 polling한다. 진행은 완료 이미지 수를 사용하며 동시에 하나의 제출만 실제 추론한다. 검증된 이미지에서 모델이 실패하면 해당 원본 descriptor를 내부 공통 결과에 보존해 앱의 실패 기록에 사용한다. 기존 모델 API에서 같은 실패는 현행 HTTP 오류로 투영한다. 작업 재개는 사용자가 선택한다. 업로드 진행은 바이트 진행 또는 진행 중 표시를 사용하며 이를 추론 단계 진행률로 표시하지 않는다.
+
+`X-Request-ID`는 추적용이다. 변경 요청의 `Idempotency-Key`는 ASCII 최대 128자이며 앱 root와 쓰기 경로 안에서 유일하다. 동일 키·fingerprint는 기존 ID와 상태를 돌려주고, 다른 내용이면 409다. 429를 받았거나 전송 중 응답이 끊기면 같은 키로 재시도할 수 있다. Review 재전송은 기대 revision으로 경합을 막으며, revision 충돌 시 최신 이력을 새로 조회한다.
+
+Model API는 기존 오류 envelope를 유지한다. App API도 `{request_id, error:{code,message}}`와 `X-Request-ID`를 쓰며, 필요한 경우 입력 필드와 코드만 `error.details[]`에 제공한다. 400 요청 형식, 403 외부 접근, 404 식별자/경로, 405 메서드, 408 읽기 시간, 409 키/코드/revision/preview 충돌, 410 만료, 413 용량 또는 export 행 제한, 415 형식, 422 입력 또는 행 오류, 429 busy, 500 내부 오류, 503 DB/모델 미준비 또는 제한된 자원. 진단은 경로, 스택, 파일 원문, 검사 증거를 노출하지 않는다.
+
+### Spreadsheet flow and limits
+
+`ImportMapping`은 `sheet, columns, judgment_values, defect_values, source_namespace, timezone`을 받는다. `columns`는 다섯 공통 필드와 선택적 `source_id`의 0-based 열 인덱스다. CSV는 하나의 가상 시트다. 미리보기의 원본 행 번호는 헤더를 1행으로 센다. 외부 판정은 normal/defective에 매핑하고 정상 유형은 비운다. 불량 유형은 대표 5종 또는 명시적 null 매핑을 받는다. offset 없는 일시는 선택 timezone으로 변환하고 모호하거나 존재하지 않는 시각은 거부한다. 날짜를 임의의 현재 시각으로 채우지 않는다. 헤더/코드/스키마 오류와 행 오류를 표시하고 오류가 있으면 새 매핑 또는 파일을 요구한다. 기존 제품·공정과 매핑한다. source namespace는 데이터 공급자를 식별하며 업무 데이터는 AI 실행을 발생시키지 않는다.
+
+초기 예산은 스트리밍 요청/파일 합계 10 MiB, 10,000 데이터 행, 64열, 미리보기 20행 및 응답당 오류 100개, 24시간 staging TTL, 원시 텍스트 셀 4 KiB, 내보내기 50,000행이다. 범위를 초과하면 사용자에게 코드와 줄일 범위를 알린다. XLSX는 별도 제한으로 ZIP 엔트리 수 256, 비압축 합계 100 MiB 및 실제 읽기 한도를 둔다. XLSX read-only 파서와 defusedxml을 사용하고 허위 시트 dimension을 신뢰하지 않는다. 입력은 UTF-8/UTF-8 BOM CSV 및 단일 선택 탭의 `.xlsx`다. 매크로·수식·외부 링크·암호화 문서·이전 `.xls`는 거부한다. 시간과 임시 공간을 제한하고 취소/만료 파일을 정리한다.
+
+CSV는 UTF-8 BOM으로 인용/이스케이프를 적용하고, 신뢰되지 않은 텍스트에서 `= + - @`, 제어문자, 앞 공백이나 유니코드 변종을 통한 수식 시작을 무력화한다. XLSX는 같은 사용자 값을 명시적 문자열 셀로 쓰고 링크나 수식을 생성하지 않는다. 헤더와 다운로드 이름은 서버가 정한다. 이미지 조회는 검사 ID → DB descriptor → 검증된 서비스 소유 파일 순으로 찾으며 경로를 요청에서 받지 않는다. 확장자, 정규 경로와 링크를 검증하고 MIME 고정과 `nosniff`를 적용한다. [스토리지·중복 정책](inspection-database.md#transactions-and-recovery)

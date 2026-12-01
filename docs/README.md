@@ -8,6 +8,9 @@
 | Choose a model family, verify weights, run training | [V2 model registry and profiles](models.md#architecture-d-candidates) |
 | Compare runs, evaluate compositions, calibrate and select policy | [Independent evaluation](models.md#v2-independent-evaluation-and-calibration) ? [Composition evaluation](models.md#v2-end-to-end-composition-evaluation) |
 | Verify a bundle, serve it, and connect an application backend | [Bundle and REST API](rest-api.md#v2-visual-inspection-api) |
+| Review the Task 2 requirements, unified architecture, install plan and milestones | [Step 11 application design](application-design.md) |
+| Implement persistence, review, imports, reporting and the UI | [Application API](rest-api.md#v2-application-api-design) · [Database](inspection-database.md#v2-application-schema) · [Frontend](inspection-dashboard.md#v2-task-2-frontend-design) |
+| Package the selected models for offline inference | [Portable Inference Bundle design](artifact-management.md#v2-portable-inference-bundle-design) |
 | Review performance and external generalization | [Research delivery](gpu-training-pilot.md#v2-step-10-research-delivery) ? [Step 9 diagnostics](gpu-training-pilot.md#v2-step-9-external-generalization) |
 | Diagnose installation, Workspace or inference failures | [Troubleshooting](troubleshooting.md) ? [Licenses](licenses.md) |
 
@@ -17,4 +20,4 @@ The original CLI, runtime executor, sensor fusion, inspection history and dashbo
 
 - [Historical final report](final-report.md) and [Test access protocols](dataset-integrity.md)
 - [Historical group retraining](group-retraining.md) and [multimodal analysis](multimodal-analysis.md)
-- [Historical integration demonstration](inspection-e2e.md), [dashboard](inspection-dashboard.md) and [dataset maintenance](maintenance-audit.md)
+- [Historical integration demonstration](inspection-e2e.md), [dashboard](inspection-dashboard.md#historical-dashboard-reference) and [dataset maintenance](maintenance-audit.md)

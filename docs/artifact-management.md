@@ -6,6 +6,44 @@ destination for generated figures, test outputs and analysis runs. The final
 report cites preserved receipts and publishes aggregate values.
 [Final research report](final-report.md)
 
+## V2 Portable Inference Bundle design
+
+Step 11 설계. 원본 Research Bundle `bf5e7287fb40d9dde5bb9e79e632f84a1009be50ad09469af6bb0cf94b2d747d`는 Workspace 참조형 schema 1이다. 모델은 RF-DETR Large 512(best), ConvNeXt V2-Tiny(best), Sharded PatchCore(last)다. 보고된 원본 검증 입력은 약 12.86 GB, 최종 체크포인트 세 개는 약 1.88 GB다. 이는 계획치이며 Step 12에서 실제 byte inventory와 추가 자산을 측정한다. 기존 dataset/ROI binding, cohort, Run, calibration, policy 및 engine-code 검증, 기존 CLI와 ID는 보존한다. 검증 대상 engine 파일의 기존 digest를 변경하는 수정은 Step 12에서 회귀를 해결할 때까지 수용하지 않는다. [Research delivery와 기존 SHA-256 pins](gpu-training-pilot.md#v2-step-10-research-delivery)
+
+### Research verification and portable startup
+
+1. **연구 원본 검증.** Exporter는 권한이 있는 원본 Workspace에서 독립 pin을 사용해 기존 `verify_bundle` 전체를 실행한다. artifact projection에 필요한 정확한 참조와 바이트를 검증 결과에서 추출한다. 출처의 Run 계약·체크포인트, input/score/class order, detector-generated ROI와 calibration 매칭, P0 operating policy 및 fusion이 일치해야 한다. Frozen 문서·데이터·weight는 읽기 전용이다.
+2. **추론 패키지 작성.** 별도 `outputs/portable-bundles/<portable_id>/portable.json`에 엄격한 `kind: "ict-portable-inference"`, `schema_version: 1`을 사용한다. `portable_id`는 본인 필드를 제외한 canonical JSON의 SHA-256으로 계산한다. 내장 research verification receipt는 원본 bundle ID, manifest digest, dataset·protocol·population·exposure fingerprints, 검증 코드 identity, 검증 일시와 결과를 기록한다. Receipt hash를 포함한 portable ID는 운영자에게 패키지와 별개 경로로 전달한다. 영수증은 export 시점의 통과 기록이며 portable 부팅 시 원본 연구 데이터셋을 재검증했다는 의미가 아니다.
+3. **부팅 검증.** 기존 `ict bundle verify/info`와 `ict serve --bundle`에 경로와 kind에 따른 명시적인 분기를 설계한다. Portable serve/verify는 외부에서 확보한 `--expected-bundle-id`를 요구한다. resource profile과 허용 runtime 일치, manifest schema 및 digest, 엔진/loader 코드, 전체 파일 inventory·크기·SHA-256 및 component binding을 검증한 뒤에만 predictor를 생성한다. 원본 연구 검증을 통과해야 하는 경로에서는 계속 원본 verifier만 사용한다. Bundle 형태가 충돌하거나 식별이 애매하면 실패한다.
+
+| Manifest 부분 | 필수 내용 |
+| --- | --- |
+| `source` | 연구 ID, manifest digest, 위 검증 영수증 및 Run/protocol identities. 외부 전달물에는 절대 경로나 샘플 원문을 포함하지 않는다 |
+| `engine` | 엔진/portable adapter 계약 및 코드 SHA-256, 입력 decode, 원본 좌표/resize/crop/정규화, capture floor·cap과 class order |
+| `components` | 각 registry ID, task, config, architecture/encoder, 선택 checkpoint 역할·형식·크기·hash, source Run hash/contract fingerprint, training library/build 값, score와 preprocessing 계약 |
+| `calibration_and_policy` | 기존 파생 artifact 원본 또는 정규화된 실행 projection, 각각 원본 fingerprint와 변환 identity, ROI-binding 및 profile/fusion identity. P0 threshold, 도메인·coverage 및 미확인 이상 규칙을 재검증 |
+| `files` | 파일마다 역할, 패키지 상대경로, byte length, SHA-256. checkpoint 3개, 실행용 설정과 calibration/policy, 필요한 경우 독립 pin된 초기화 자산 및 metadata. 필수·옵션 inventory와 허용 형식을 스키마로 고정 |
+| `runtime_profiles` | 타깃 OS/arch, Python, backend와 연산 라이브러리 정확한 버전, Torch·Vision 로컬 빌드 태그 조합, precision/device, 검증 증거 ID 및 허용 여부 |
+| `eligibility` | `research_only=true`, `deployment_eligible=false`, `redistribution_verified=false`; 기존 source/backend 라이선스 참조 |
+
+파일 검증은 패키지 root와 상대 경로를 제한해 절대 경로, traversal, 중복 정규 경로, symlink/junction 및 비정규 파일을 거부한다. 독립 pin과 승인된 공급 경로가 checkpoint 신뢰의 기준이다. 기존 format·checkpoint 구조·계약 fingerprint 검사와 안전한 역직렬화 경로를 유지한다. 검증되지 않은 raw checkpoint를 deserialization으로 넘기지 않는다. 로더는 immutable private root를 사용하고 검증 후 파일 변경을 막거나 개방한 동일 객체의 검증을 계승한다. staging에서 전체 검증 후 동일 볼륨에 publish하며, 기존 ID의 내용을 덮어쓰지 않는다. 외부 checkpoint, cache 및 network를 참조하지 않는지 확인한다. Raw 이미지, RGB 학습 crop, 원본 dataset, 전체 학습 run 및 평가별 prediction 로그는 실행 패키지에서 제외한다.
+
+현재 `VisualInspector.from_verified`는 연구용 검증 tuple과 각 Run의 `load_predictor`를 사용한다. Step 12에서는 Portable 전용 검증 결과를 타입으로 구분하고 동일 registry model과 동일 전처리/스코어·정책 구현으로 predictor 세트를 조립한다. PatchCore의 sharded memory bank, coreset 및 이웃 설정은 checkpoint 계약과 일치해야 한다. 추론용 projection은 기존 엔진의 `VisualInspector`에 전달하며 점수나 fusion 계산을 별도로 만들지 않는다. 온전한 연구 Run을 가장한 가짜 `run.json`이나 training library 값 수정으로 기존 equality 검사를 통과시키지 않는다. 출력 provenance는 source 연구 ID와 실제 실행 portable ID, 실제 runtime, profile/fusion identity를 구분한다. HTTP `bundle_id`는 활성 manifest ID이며 기존 연구 모드에서는 연구 ID다.
+
+### Runtime compatibility acceptance
+
+Linux 연구 기준은 PyTorch `2.9.1+cu126` / TorchVision `0.24.1+cu126`이다. Windows에서 확인된 wheel은 `2.9.1+cpu` / `0.24.1+cpu`다. 기존 detection·ROI classification·anomaly 로더는 source library/runtime 계약에 대해 정확한 버전을 검사한다. Portable에서 허용할 wheel 완화는 대상별 명시적 호환성 profile에서만 다룬다. 허용하지 않은 버전, CPU/CUDA 혼용 pair, 잘못된 연산자나 driver의 경우 시작을 거부한다. [PyTorch v2.9.1 wheel matrix](https://pytorch.org/get-started/previous-versions/#v291)
+
+| 검증 타깃 | 확인 |
+| --- | --- |
+| Linux RTX A5000, FP32, cu126 기준 | 기존 연구 모드와 같은 호스트에서 portable 초기화와 출력 비교. GPU 사용은 사전 승인된 추론 범위에 한정 |
+| Windows x64 CPU, FP32 | clean Python 3.11 CPU 환경에서 세 checkpoint 로드, torchvision 연산자, 동일 preprocess·기하·evidence·판정 비교 |
+| Linux x64 CPU, FP32 | 추가 지원을 선언할 때 동일 CPU 검증 적용 |
+
+검증 대상별로 Python/OS/driver/휠 tag·패키지 잠금·엔진·manifest·입력 해시를 기록한다. 빈 모델 cache, 네트워크 차단, 학습 데이터 없는 root에서 startup → readiness → single/batch → shutdown을 검증한다. 작은 합성 JPEG/PNG, 정책 경계 fixture 및 승인된 비-Test 개발 샘플을 사용한다. 재현 가능한 reference 출력과 비교할 때 class order, ROI 식별·개수, 상태·reason·threshold branch 및 연구 플래그는 일치해야 한다. 좌표/점수/보정값은 기준 환경에서 반복성을 측정한 뒤 사전에 확정한 필드별 오차 한계로 비교하고 판정 경계 차이는 실패로 기록한다. 시간을 제외한 차이를 보고하고 불일치 프로필은 allowlist에 넣지 않는다. 시작 시간, 이미지별 p50/p95, peak RSS/VRAM, artifact 및 필요 여유 공간을 함께 기록한다. 변조, 누락, 잘못된 종류/기기, 초과 자원, 실패 시 readiness도 확인한다. 검증별 증거가 확보된 뒤 해당 타깃만 지원 대상으로 표기한다.
+
+배포 경로는 승인된 비공개 전달을 전제로 한다. 코드 clone과 모델 준비를 구분하며 공개 재배포 권한을 새로 부여하지 않는다. [설치와 운영](application-design.md#기술-스택과-설치)
+
 ## What filled the Windows temporary drive
 
 The reported audit found about 4.6 GiB free on a 292 GiB C: volume, with about 31.6 GiB in pytest temporary directories and another 9.8 GiB in ICT integration and E2E directories. Individual RT-DETR checkpoints were about 302 MiB. The current audit found no matching historical pytest or ICT directories under the Windows account's `TEMP`. The original inventory is user-reported and the earlier directories could not be attributed to specific tests from their files.

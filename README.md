@@ -29,5 +29,6 @@ The wheel contains code and the asset catalog. The reference Bundle requires the
 - [Install and configure the runtime](docs/runtime.md)
 - [Run individual workflow stages and reuse existing artifacts](docs/inspection-interface.md)
 - [Integrate with the application backend](docs/rest-api.md)
+- [Task 2 full-stack application design and roadmap](docs/application-design.md)
 - [Read the research results and limitations](docs/gpu-training-pilot.md#v2-step-10-research-delivery)
 - [Browse the documentation](docs/README.md)

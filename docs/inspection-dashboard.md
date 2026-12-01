@@ -1,5 +1,65 @@
 # Inspection dashboard
 
+## V2 Task 2 frontend design
+
+Step 11 설계. PDF 12쪽의 하단 구현결과 예시에서 좌측 좁은 네이비 사이드바, 제목과 우측 필터·업로드 버튼, 한 줄 5개 KPI, 가운데 최근 검사 이미지 스트립·도넛과 집계 표, 하단 추이·TOP 5·최근 검사 이력의 조밀한 배치를 확인했다. 예시의 테마와 정보 순서를 채택한다. 실제 제목은 **AI 기반 반도체·전자부품 외관불량 판정 대시보드**로 하고 기간·제품 드롭다운과 **업로드** 메뉴(검사 이미지, CSV/Excel)를 우측에 둔다. PDF의 임의 건수, 날짜, 증감률, 예시 유형 및 정확도는 데이터로 사용하지 않는다. [과제 2 출처와 추적표](application-design.md#과제-2-요구사항과-검증)
+
+### Dashboard layout
+
+```text
+┌─ 네이비 사이드바 ─┬─ 페이지 제목                         기간 · 제품 · 업로드 ─┐
+│ 대시보드           │ 총 검사   정상   불량   재검토 필요   AI·사람 판정 일치율   │
+│ 검사 관리          ├────────────────────────────────┬───────────────────────────┤
+│ 데이터 입력        │ 최근 검사 이미지 및 판정         │ 불량 유형별 분포           │
+│ 검사 결과          │ 상태 필터, 썸네일, 원본 ROI        │ 도넛과 유형·건수·비율 표     │
+│ 불량 유형 관리     ├─────────────────┬───────────────┴────┬──────────────────────┤
+│ 데이터 관리        │ 기간별 검사 추이  │ 불량 유형 TOP 5     │ 최근 검사 이력        │
+│ 모델 관리          │ 정상/불량/그 외   │ 유형·막대·건수       │ 검사·제품·일시·판정   │
+│ 통계 분석          │                  │                     │                     │
+│ 설정              │                  │                     │                     │
+│ 시스템 상태        │                  │                     │                     │
+└───────────────────┴──────────────────┴─────────────────────┴─────────────────────┘
+```
+
+1440px 기준 사이드바 208px, 본문 여백 24px, 12열 grid와 16px gap을 사용한다. 중앙은 7:5, 하단은 4:3:5 비율이다. 최근 검사 이미지는 최대 5장, 이력은 최대 5행을 먼저 표시하고 상세 경로에 연결한다. 1280px 이하에서 중앙 패널과 하단의 순차 배치를 허용하고, 1024px 미만에서 접을 수 있는 사이드바와 독립 표 스크롤을 사용한다. 소형 화면에서도 필터·검토에 접근할 수 있다. 사이드바 하단 상태는 `GET /api/v1/system`의 DB·저장소·모델 readiness와 서버 연결 성공 여부를 표시한다. 상태는 텍스트와 아이콘을 함께 쓰며 네트워크 실패나 오래된 결과를 정상으로 표시하지 않는다.
+
+KPI는 DB 집계 기준과 분모를 표시한다. 일치율에 비교 가능한 AI/사람 판정 쌍이 없으면 `—`와 사유를 제공한다. 분포 도넛은 유형 표를 함께 표시하고 선 그래프에 대체 요약과 날짜별 표를 제공한다. 차트 범례에서 검토와 실패를 구분하고 제출 화면에서 중단을 표시한다. 공통 범위에서 결과가 없으면 안내와 업로드 진입을 표시한다. 로딩은 같은 높이의 skeleton, 실패는 재시도 버튼과 안전한 요청 ID를 제공한다. 이미지가 없는 외부 이력은 이미지 없음 상태로 표시한다. 개발 fixture는 별도 DB/프로필과 **합성 데이터** 표기로 구분한다. [집계와 분모](inspection-database.md#evidence-decisions-and-aggregation)
+
+### Design tokens
+
+| Token | 값과 사용 |
+| --- | --- |
+| `sidebar / sidebar-text / sidebar-active` | `#101F35` / `#E2E8F0` / `#1D4ED8` |
+| `canvas / surface / border` | `#F5F7FA` / `#FFFFFF` / `#DCE3EC` |
+| `text / muted / primary / focus` | `#17243A` / `#475569` / `#1D4ED8` / `#2563EB` |
+| `normal` | `#166534` on `#DCFCE7` |
+| `defective` | `#B91C1C` on `#FEE2E2` |
+| `review` | `#92400E` on `#FEF3C7` |
+| `failed / neutral` | `#334155` on `#E2E8F0`, 실패 아이콘 |
+| `chart categorical` | `#1D4ED8`, `#0F766E`, `#B91C1C`, `#B45309`, `#6D28D9`, 범례·텍스트 병행 |
+| `font / hierarchy` | 시스템 한국어 글꼴(Noto Sans KR 설치 시 우선, 맑은 고딕/Apple SD Gothic Neo fallback), 기본 14/20px, 표 13/18px, 페이지 제목 24/32px, 카드 제목 15/22px, KPI 26/32px |
+| `spacing / radius / controls` | 4px 단위, 본문 카드 16px 내부 여백, 8px 카드 radius, 6px 입력 radius, 36px control, 표 행 최소 40px, 1px border, 2px focus ring |
+
+Tailwind theme에 의미 기반 CSS 변수로 둔다. 상태 패턴·아이콘·텍스트를 병행하고 키보드 탐색, 명시적 label 및 읽기 순서와 일반 텍스트 대비 4.5:1을 검증한다. 폰트와 필수 assets는 네트워크 의존성이 없어야 한다. 이미지 overlay는 원본 크기의 SVG viewBox, 같은 aspect ratio, 실제 렌더링 영역 및 원본 `xyxy`를 사용한다. 원본 바이트의 EXIF와 브라우저 좌표 해석이 어긋나지 않는지 fixture로 검증한다. 영역 포커스는 대응 표와 상호 강조하고, 원본 탐지 이미지에는 합성 데모 장식을 적용하지 않는다.
+
+### Pages and navigation
+
+| 메뉴 / SPA 경로 | 주요 화면과 완료 흐름 |
+| --- | --- |
+| 대시보드 `/` | 기간·제품, KPI, 최근 이미지와 ROI, 분포/추이/TOP 5, 이력. 카드 선택으로 해당 필터의 이력 진입 |
+| 검사 관리 `/inspection-management` | 단건/배치 선택, 파일 미리보기, 제품·공정·검사일시 및 선택 식별자, 전송 및 처리(완료 수), 항목별 오류와 결과 링크. 429 후 같은 키 사용 |
+| 데이터 입력 `/data-import` | CSV/XLSX 선택 → 시트/열 미리보기 → 다섯 필드·값 매핑 → 행 오류와 중복 확인 → 확정 → 저장/중복 수와 이력 링크 |
+| 검사 결과 `/results`, `/results/:inspectionId` | 최신 결과 또는 검토 대기 목록. 상세는 원본/ROI·실행 상태·사유·모델/정책 출처, 영역별 알려진 유형과 분류 신뢰도, 이상 근거, 검토 및 이력. 보정 confidence와 raw anomaly score를 의미별 레이블로 제공 |
+| 불량 유형 관리 `/defect-types` | 고정 대표 taxonomy, 정의·빈도 및 관련 이력 링크. 외부 유형 매핑은 데이터 입력에서 수행 |
+| 데이터 관리 `/data-management` | 제품·공정·기간·유형·판정·검토 상태 필터, cursor 페이지, 상세 및 CSV/XLSX 내보내기 |
+| 모델 관리 `/model-management` | 활성 bundle과 3개 구성 모델, 검증/준비 상태, score semantics, 신뢰성 및 연구/배포 자격 표시. 읽기 전용 |
+| 통계 분석 `/analytics` | 제품별 건수, 유형 추이와 반복 발생, 검사량, 검토 적체, AI·사람 판정 비교와 유효 표본 수 |
+| 설정 `/settings` | 제품/공정 생성·이름 수정·비활성화. 적용 timezone, 용량 제한, 런타임 및 모델 설정 읽기 전용 |
+
+검토 담당자는 상세에서 AI 증거와 최종판정·유형·메모를 나란히 보고 저장한다. 확인·수정은 같은 동작이며 새 revision과 시각을 기록한다. 충돌은 최신 이력을 불러와 비교한다. 정상 후보는 재검토 상태와 모델 사유를 표시하고, 유형 미확정 및 이상 증거를 별도 상태로 표현한다. TanStack Query는 필터·페이지와 제출 상태를 query key에 포함하고 성공한 변경 후 관련 detail/history/dashboard/statistics를 갱신한다. TanStack Table은 서버 필터·페이지를 사용한다. React Hook Form/Zod로 입력 안내를 제공하고 최종 검증 권한은 서버에 둔다. [API 및 DTO](rest-api.md#v2-application-api-design)
+
+## Historical dashboard reference
+
 This page records historical research and commands. Use the original checkout to reproduce legacy CLI or API workflows. [Historical source and guide](https://github.com/Sipsam/2026_ICT_Model/blob/1da6bf6e9674e2185f6f9166a2db72175a86caa4/docs/inspection-dashboard.md)
 
 The dashboard provides both interactive image inspection and read-only history
@@ -93,7 +153,7 @@ Boxes follow the original encoded pixel grid, including when a JPEG has EXIF ori
 
 ## Limits
 
-The dashboard displays persisted records. Failed HTTP uploads or inference requests that only returned an error do not appear in history. Standalone `ict inspect` reports are separate artifacts. Statistics and pages come from separate reads, so totals or page membership can change during live writes or retention. File-backed history scans records for most queries. For larger collections, use the [indexed SQLite repository](inspection-database.md).
+The dashboard displays persisted records. Failed HTTP uploads or inference requests that only returned an error do not appear in history. Standalone `ict inspect` reports are separate artifacts. Statistics and pages come from separate reads, so totals or page membership can change during live writes or retention. File-backed history scans records for most queries. For larger collections, use the [indexed SQLite repository](inspection-database.md#historical-database-reference).
 
 The dashboard uses standard browser modules and dialogs in recent desktop browsers. Run the lightweight backend and frontend tests from the repository root.
 
