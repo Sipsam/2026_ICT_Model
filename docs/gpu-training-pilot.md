@@ -166,6 +166,8 @@ The earlier Step 7.2 update passed eight focused Linux checks for weight staging
 
 Step 7.3 uses the Step 7.2 dataset and protocol pins. The full eligibility views contain 25,682 classification Train objects and 2,203 Selection objects, 22,267 detection Train images and 1,874 Selection images for `inspection_region`, and 19,019 eligible supplier-normal anomaly Train objects with 3,928 Selection objects. Calibration and Policy are isolated. Final Test is outside the experiment.
 
+Each Run used one visible RTX A5000 with CUDA and the Linux PyTorch 2.9.1+cu126 environment. GPU peaks are sampled every 250 ms. Peak child RSS is the largest reported for one child. Independent evaluations use batch-1 FP32 and one warm-up call.
+
 | Candidate and asset | Input, tuning, batch × accumulation, precision and workers | Optimizer and starting budget | Selection checkpoint and storage planning |
 | --- | --- | --- | --- |
 | EfficientNetV2-S, `efficientnetv2-s` | 384 px, full, 8 × 1 BF16 and 2 workers. | AdamW 0.0001, weight decay 0.01, cosine, 8 epochs maximum with patience 2. | Macro F1. About 233 MiB per checkpoint. Plan 1 GiB per run. At batch 8 this is about 3,211 steps per full epoch. |
@@ -189,20 +191,56 @@ The selected batches and precisions reuse successful CUDA runs. EfficientNetV2-S
 | Model | Official assets | CUDA Smoke | Pilot | Full Training or expanded Fit | Independent Full Selection |
 | --- | --- | --- | --- | --- | --- |
 | EfficientNetV2-S | Verified | Passed | Complete | Full complete | Complete |
-| ConvNeXt V2-Tiny | Verified | Passed | Complete | Queued | Pending |
+| ConvNeXt V2-Tiny | Verified | Passed | Complete | Full complete | Complete |
 | DINOv3 ViT-S/16 | Blocked on Meta acceptance and access | Pending | Pending | Blocked | Pending |
-| RF-DETR Small | Verified | Passed | Complete | Running | Pending |
-| Faster R-CNN ResNet50-FPN V2 | Verified | Passed | Complete | Running following profile-generation recovery | Pending |
+| RF-DETR Small | Verified | Passed | Complete | Full complete | Complete |
+| Faster R-CNN ResNet50-FPN V2 | Verified | Passed | Complete | Full complete | Complete |
 | YOLO26s | Blocked on licensing basis | Pending | Pending | Blocked | Pending |
-| PatchCore | Verified | Passed, including sharded CUDA Smoke and reload | Complete | Expanded Fit queued | Pending |
-| Dinomaly Small | Verified | Passed | Complete | Queued | Pending |
-| EfficientAD Small | Teacher and Imagenette Train verified | Passed | Complete | Queued | Pending |
+| PatchCore | Verified | Passed, including sharded CUDA Smoke and reload | Complete | Expanded Fit complete | Complete |
+| Dinomaly Small | Verified | Passed | Complete | Expanded training complete | Complete |
+| EfficientAD Small | Teacher and Imagenette Train verified | Passed | Complete | Expanded training complete | Complete |
 
-EfficientNetV2-S stopped at epoch 7 after 22,477 optimizer steps on 25,682 Train objects per epoch. Epoch 5 supplied the selected checkpoint. Independent FP32 evaluation on 2,203 Selection objects reached Macro F1 0.9682, defect recall 0.9815, FNR 0.0185 and FPR 0.0155. Full Training took 1,840.2 s and peaked at 2,626 MiB of sampled VRAM and 2.37 GiB peak child RSS. Batch-1 FP32 predictor latency averaged 7.05 ms. The run ID is `cae8e4a9-db75-4246-9cef-2fa9ce926de4` and the evaluation ID is `aa61ec5b-37ed-4a6f-a408-471dcf348429`.
+Both classifier evaluations used the same 2,203 Selection objects and the same raw FP32 metric protocol. ConvNeXt caught 1,277 of 1,299 defects and flagged 19 of 904 supplier normals. EfficientNet caught 1,275 defects and flagged 14 normals.
+
+| Classification | Macro F1 | Defect recall | FNR | FPR | FP32 batch-1 latency |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| EfficientNetV2-S | 0.9682 | 0.9815 | 0.0185 | 0.0155 | 7.05 ms |
+| ConvNeXt V2-Tiny | 0.9689 | 0.9831 | 0.0169 | 0.0210 | 3.83 ms |
+
+EfficientNetV2-S stopped at epoch 7 after 22,477 optimizer steps on 25,682 Train objects per epoch. Epoch 5 supplied the selected checkpoint. Full Training took 1,840.2 s and peaked at 2,626 MiB of sampled VRAM and 2.37 GiB peak child RSS. The run ID is `cae8e4a9-db75-4246-9cef-2fa9ce926de4` and the evaluation ID is `aa61ec5b-37ed-4a6f-a408-471dcf348429`.
+
+ConvNeXt V2-Tiny ran eight epochs and 25,688 steps on the same Train population and selected epoch 8. Full Training took 1,851.5 s and peaked at 1,702 MiB of sampled VRAM and 2.67 GiB peak child RSS. The run ID is `c85effaa-3862-4aed-b001-c81c73bf4cad` and the evaluation ID is `c219f99b-6557-4c99-afd5-2aafb7c8e31f`.
+
+The two `inspection_region` detectors each ran six epochs with 22,267 Train images and 5,567 optimizer steps per epoch. Their independent evaluations used the same 1,874 Selection images and 3,928 annotated regions. Misses use confidence 0.25 and IoU 0.50.
+
+| Detection | mAP50:95 | Localization recall | Average recall | Missed regions | FP32 batch-1 latency |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| RF-DETR Small | 0.9188 | 0.9723 | 0.9589 | 109 | 15.14 ms |
+| Faster R-CNN ResNet50-FPN V2 | 0.8887 | 0.9824 | 0.9200 | 69 | 21.01 ms |
+
+RF-DETR Full Training took 3,887.8 s and peaked at 3,250 MiB sampled VRAM and 3.77 GiB peak child RSS. The run ID is `b8597e53-14a2-4ea2-8553-07e56d734bcf` and the evaluation ID is `a84083f7-82d4-492b-80bc-1153448e9eeb`.
+
+Faster R-CNN initially hit Pilot-only validation in `ict weights profile`. The successful run combined the verified asset metadata with the same uncapped settings. Full Training took 4,419.8 s and peaked at 2,696 MiB sampled VRAM and 2.33 GiB peak child RSS. The run ID is `106d1930-2dea-486c-b748-82dbe67a25df` and the evaluation ID is `44ffa6c9-db2c-4a3d-a1c2-e58234ae8f72`.
 
 PatchCore's sharded CUDA Smoke processed 32 Train objects into 25,088 embedding rows and retained 250 rows from two shards. The reloaded checkpoint produced a finite CUDA prediction. The Smoke peaked at 664 MiB sampled VRAM. Its run ID is `d0a74bbe-f94f-42ba-ab7c-4300d4802230`.
 
-Step 8's private inventory enumerates 27 combinations and pins model inputs from verified Full Selection artifacts. A combination becomes available once each of its three members has a verified Full or expanded-Fit checkpoint and independent Selection evaluation. With seven completed models and the two access blockers, 12 combinations would meet that criterion.
+The expanded PatchCore Fit processed 19,019 Train objects into 14,910,896 embedding rows and retained 149,091 rows from 38 shards. The tensor bank occupies 916,015,104 bytes. Fit and checkpoint-time Selection took 524.9 s, peaking at 6,184 MiB sampled VRAM and 3.46 GiB peak child RSS. Independent batch-1 FP32 predictor latency averaged 46.77 ms. The run ID is `5ba1a9cc-baba-45ed-a3dc-c99f03cda5dc` and the evaluation ID is `d8f694c2-8a06-42e7-b1f0-f7538654a5ad`.
+
+The anomaly evaluations share 3,928 Selection objects with 1,631 supplier normals, 1,299 known defects and 998 other defects.
+
+| Anomaly detection | Overall AUROC / AP | Known vs normal AUROC / AP | Other vs normal AUROC / AP |
+| --- | ---: | ---: | ---: |
+| PatchCore | 0.9449 / 0.9477 | 0.9477 / 0.9131 | 0.9413 / 0.8900 |
+| Dinomaly Small | 0.9010 / 0.9203 | 0.9155 / 0.8848 | 0.8822 / 0.8250 |
+| EfficientAD Small | 0.5639 / 0.6624 | 0.5210 / 0.4635 | 0.6196 / 0.5555 |
+
+Dinomaly trained on 19,019 objects per epoch for four epochs and 9,512 optimizer steps. Training took 667.9 s and peaked at 1,244 MiB sampled VRAM and 2.32 GiB peak child RSS. Batch-1 FP32 predictor latency averaged 8.17 ms. The run ID is `81c204f7-e7d4-4ed7-abeb-945213d59153` and the evaluation ID is `c899322a-5829-47cc-9ec8-930fdcfd49c5`.
+
+EfficientAD trained on 19,019 objects per epoch for two epochs and 38,038 optimizer steps. Each epoch drew 19,019 auxiliary samples from 9,469 distinct Imagenette Train images. Mean loss fell from 6.459 to 3.773 while the student–autoencoder term rose from 0.066 to 0.102. The known-defect AUROC remained near 0.5. Training took 1,575.3 s and peaked at 710 MiB sampled VRAM and 2.33 GiB peak child RSS. Batch-1 FP32 predictor latency averaged 4.98 ms. The run ID is `e21cdc40-ce0e-495b-9391-5f1d97bf4ce8` and the evaluation ID is `fa9b0d76-d30a-487c-bd44-645628b5747d`.
+
+The Step 8 inventory covers all 27 candidate combinations. The Architecture D verifier accepted 12 raw research composition configs with a shared Train and Selection protocol and zero Calibration and Policy exposure. The two asset access blockers affect 15 combinations. Verified checkpoints, evaluation fingerprints, exact cohort matches, runtime records and composition receipts are retained in the private training Workspace.
+
+**Passed** on Windows for 31 initial regression checks and five focused profile checks. **Passed** on Linux for 26 initial regression checks and five focused profile checks. Seven independent evaluation verifications, three family comparison contracts, 12 composition verifications, compilation, dependency checks and local documentation links passed. **Not run** for the YOLO26s and DINOv3 CUDA, Pilot and Full stages pending publisher requirements.
 
 ## Hardware-adaptive detector pilots
 
