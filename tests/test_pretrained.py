@@ -9,18 +9,15 @@ from typing import Any
 
 import pytest
 import yaml
-from typer.testing import CliRunner
 
-from ict_pipeline.cli import app
 from ict_pipeline.config.settings import Credentials
-from ict_pipeline.data.preprocessing.policy import NAMES
 from ict_pipeline.models import training
 from ict_pipeline.models.contracts import ModelName, TrainConfig, TrainingError, TrainingRequest
-from ict_pipeline.models.registry import Backend, REGISTRY
+from ict_pipeline.models.registry import Backend
 from ict_pipeline.models.training import execute_training, plan_training
 from ict_pipeline.models.weights import LAYOUTS, checkpoint_source, load_weights, transfer_state, verify_weights
 from ict_pipeline.pipeline.store import digest_json
-from test_training import config_directory, fake_torch, optional_runtime
+from test_training import config_directory, fake_torch
 from test_training import detection as detection
 
 
@@ -42,39 +39,6 @@ def pretrained_profile(directory: Path, name: ModelName, path: Path, *,
         values["checkpoint"]["trusted_pickle"] = True
     profile.write_text(yaml.safe_dump(values), encoding="utf-8")
     return values
-
-
-def test_local_scope_missing_cache_and_integrity(detection: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.chdir(tmp_path)
-    name = ModelName.FASTER_RCNN
-    directory = config_directory(tmp_path)
-    local = directory / "weights.pt"
-    local.write_bytes(b"pinned fixture")
-    values = pretrained_profile(directory, name, local)
-    config = TrainConfig.model_validate(values)
-    assert TrainConfig().initialization == "scratch"
-    assert config.optimizer_name == "SGD" and config.learning_rate == 0.0002
-    source = checkpoint_source(name, config, directory, Credentials())
-    assert source == local
-    with pytest.raises(TrainingError, match="requires torchvision fixture"):
-        verify_weights(name, config, source, {"torchvision": "wrong"})
-    with pytest.raises(TrainingError, match="architecture"):
-        checkpoint_source(ModelName.YOLO, config, directory, Credentials())
-    preview = CliRunner().invoke(app, [
-        "train", "--model", name, "--config-dir", str(directory), "--dataset", str(detection), "--dry-run",
-    ])
-    assert preview.exit_code == 0, preview.output
-    assert all(value in preview.output for value in ("pretrained", "checkpoint_bytes", "fp32_rgb_batch_bytes"))
-    assert not (tmp_path / "runs").exists()
-    libraries = {"torchvision": "fixture"}
-    first = verify_weights(name, config, source, libraries)
-    assert first is not None and verify_weights(name, config, source, libraries) == first
-    local.write_bytes(b"tampered")
-    with pytest.raises(TrainingError, match="SHA-256 mismatch"):
-        verify_weights(name, config, source, libraries)
-    local.unlink()
-    with pytest.raises(TrainingError, match="missing from the local cache"):
-        verify_weights(name, config, source, libraries)
 
 
 def test_checkpoint_configuration_rejects_unsafe_origins(tmp_path: Path) -> None:
@@ -231,131 +195,3 @@ def test_revision_bound_resume_with_legacy_scratch_compatibility(
     retry = plan_training(tmp_path, (name,), detection, Path("runs"), folder, previous)
     [(model, checkpoint)] = execute_training(replace(retry, dataset_revision=first.dataset_revision), lambda *_: None)
     assert model == name and checkpoint.last.is_file()
-
-
-@pytest.mark.cpu_backend
-@pytest.mark.parametrize(("name", "file_format"), [
-    (ModelName.YOLO, "ultralytics_pickle"), (ModelName.FASTER_RCNN, "state_dict"),
-    (ModelName.RT_DETR, "safetensors"),
-])
-def test_real_cpu_fine_tuning_and_resume(
-    name: ModelName, file_format: str, detection: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    torch = optional_runtime(name)
-    threads = torch.get_num_threads()
-    torch.set_num_threads(1)
-    try:
-        _fine_tuning_smoke(name, file_format, detection, tmp_path, monkeypatch, torch)
-    finally:
-        torch.set_num_threads(threads)
-
-
-def _fine_tuning_smoke(
-    name: ModelName, file_format: str, detection: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, torch: Any,
-) -> None:
-    monkeypatch.chdir(tmp_path)
-    folder = config_directory(tmp_path, epochs=2)
-    local = folder / ("model.safetensors" if file_format == "safetensors" else "weights.pt")
-    local.touch()
-    adapter = REGISTRY[name].load()
-    values = pretrained_profile(folder, name, local, file_format=file_format,
-                                library_version=REGISTRY[name].versions()[LAYOUTS[name].library])
-    cfg = TrainConfig.model_validate(values)
-    with torch.no_grad():
-        if name == ModelName.YOLO:
-            with monkeypatch.context() as environment:
-                environment.setenv("YOLO_AUTOINSTALL", "false")
-                environment.setenv("YOLO_OFFLINE", "true")
-                environment.setenv("YOLO_CONFIG_DIR", str(tmp_path))
-                from ultralytics.nn.tasks import DetectionModel
-                from ultralytics.utils import ROOT
-
-                source_model = DetectionModel(str(ROOT / "cfg/models/11/yolo11n.yaml"), nc=80, verbose=False)
-                key = "model.0.conv.weight"
-                source_model.state_dict()[key].fill_(0.125)
-                torch.save({"model": source_model}, local)
-        else:
-            if name == ModelName.FASTER_RCNN:
-                from torchvision.models.detection import (
-                    FasterRCNN, FasterRCNN_MobileNet_V3_Large_320_FPN_Weights, fasterrcnn_mobilenet_v3_large_320_fpn,
-                )
-
-                # Use the official builder's pretrained layout without any weight transfer or network call.
-                with monkeypatch.context() as offline:
-                    offline.setattr(FasterRCNN_MobileNet_V3_Large_320_FPN_Weights, "get_state_dict", lambda *_a, **_k: {})
-                    offline.setattr(FasterRCNN, "load_state_dict", lambda *_a, **_k: None)
-                    source_model = fasterrcnn_mobilenet_v3_large_320_fpn(
-                        weights=FasterRCNN_MobileNet_V3_Large_320_FPN_Weights.COCO_V1,
-                    )
-                state = source_model.state_dict()
-                key = next(key for key in state if key.startswith("backbone.body.") and state[key].ndim == 4)
-                state[key].fill_(0.125)
-                torch.save(state, local)
-            else:
-                from safetensors.torch import save_file
-
-                state = adapter.build_model(cfg).state_dict()
-                key = next(key for key in state if key.startswith("model.backbone.") and state[key].ndim == 4)
-                state[key].fill_(0.125)
-                for head in list(state):
-                    if head.startswith(("class_embed.", "bbox_embed.")):
-                        del state[head]
-                    elif head.startswith(("model.decoder.class_embed.", "model.enc_score_head.", "model.denoising_class_embed.")):
-                        rows = 81 if "denoising" in head else 80
-                        state[head] = torch.zeros((rows, *state[head].shape[1:]))
-                save_file(state, local)
-    values["checkpoint"]["sha256"] = hashlib.sha256(local.read_bytes()).hexdigest()
-    profile = folder / f"{name}.yaml"
-    profile.write_text(yaml.safe_dump(values), encoding="utf-8")
-
-    def interrupt(stage: str, done: int, _total: int) -> None:
-        if stage.endswith("epoch checkpoint") and done == 1:
-            raise KeyboardInterrupt
-
-    plan = replace(plan_training(tmp_path, (name,), detection, Path("runs"), folder, None), monitor_resources=True)
-    with pytest.raises(KeyboardInterrupt):
-        list(execute_training(plan, interrupt))
-    previous = plan.destination / name
-    stopped = json.loads((previous / "run.json").read_text())
-    assert stopped["checkpoint_epoch"] == 1 and stopped["status"] == "interrupted"
-    assert stopped["initialization_mode"] == "pretrained"
-    assert stopped["pretrained_weights"]["sha256"] == values["checkpoint"]["sha256"]
-    assert stopped["resources"]["adapter_wall_seconds"] > 0
-    assert stopped["resources"]["checkpoint_logical_bytes"] > 0
-    assert stopped["overhead"]["loader_wait_seconds"] > 0
-    assert stopped["overhead"]["batch_preparation_host_seconds"] > 0
-    transfer = stopped["weight_transfer"]
-    assert not transfer["unexpected_keys"] and not transfer["incompatible_keys"]
-    assert transfer["reset_keys"]
-    if name == ModelName.RT_DETR:
-        assert transfer["missing_keys"] and set(transfer["missing_keys"]) == transfer["restored_aliases"].keys()
-    changed = {**values, "freeze_backbone": False}
-    profile.write_text(yaml.safe_dump(changed), encoding="utf-8")
-    with pytest.raises(TrainingError, match="original dataset, initialization"):
-        list(execute_training(plan_training(tmp_path, (name,), detection, Path("runs"), folder, previous), lambda *_: None))
-    profile.write_text(yaml.safe_dump(values), encoding="utf-8")
-    resumed = plan_training(tmp_path, (name,), detection, Path("runs"), folder, previous)
-    [(_, result)] = execute_training(resumed, lambda *_: None)
-    final = json.loads((resumed.destination / name / "run.json").read_text())
-    assert final["status"] == "completed" and final["initialization"] == "resume"
-    assert final["weight_transfer"] == transfer
-    if name == ModelName.YOLO:
-        raw = torch.load(result.last, weights_only=False)
-        model = raw["ema"]
-        assert model.names == dict(enumerate(NAMES))
-        assert raw["optimizer"]["param_groups"][0]["momentum"] == 0.8
-        saved_state = model.state_dict()
-    else:
-        raw = torch.load(result.last, weights_only=True)
-        assert raw["optimizer"]["param_groups"][0]["momentum"] == 0.8
-        saved_state = raw["model"]
-        if name == ModelName.FASTER_RCNN:
-            assert saved_state["roi_heads.box_predictor.cls_score.weight"].shape[0] == len(NAMES) + 1
-        else:
-            assert saved_state["class_embed.0.weight"].shape[0] == len(NAMES)
-    assert torch.all(saved_state[key] == 0.125)
-    evaluated = CliRunner().invoke(app, [
-        "evaluate", "--run", str(resumed.destination / name), "--dataset", str(detection),
-        "--device", "cpu", "--image-size", "64", "--warmup", "0",
-    ])
-    assert evaluated.exit_code == 0, evaluated.output

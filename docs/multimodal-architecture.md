@@ -1,5 +1,7 @@
 # Multimodal model architecture
 
+This page records historical research and commands. Use the original checkout to reproduce legacy CLI or API workflows. [Historical source and guide](https://github.com/Sipsam/2026_ICT_Model/blob/1da6bf6e9674e2185f6f9166a2db72175a86caa4/docs/multimodal-architecture.md)
+
 ## Design and existing interfaces
 
 The legacy classification stage fits independent binary logistic or centroid

@@ -88,22 +88,6 @@ To audit or prepare supplier splits stored separately within one release, declar
 
 The draft contains `objects.jsonl`, lossless RGB crops, and `draft.json`. Each readable annotation has an object identity derived from its source image ID and zero-based annotation index, source references and hashes, category, disposition, original pixel `xyxy` and integer crop bounds, group and draft split. Integer crop bounds floor the left/top and ceil the right/bottom, using exclusive right/bottom. Five paired normal/defect IDs supply `binary_target` and `family_target`. Filter `disposition=target` for training inputs. Valid other-family objects are retained as `ignored` with their observed object state and no training targets. Invalid individual annotations are `review` rows without crops or targets. Failed image or JSON reads remain in source audit counts. Filename state, image labels and sensor values play no part in object targets. The draft is for research and is stored under `data/interim/`.
 
-## Reuse existing files in the legacy pipeline
-
-- **Extracted data**. Use `ict setup --non-interactive --dataset-source skip --data-path data/extracted` and `ict run` to read the tree in place. The English layout uses immediate child folders such as `train_images_soldering_defect_cold_solder` and `validation_annotations_soldering_defect_cold_solder`, with a matching stem across JPG, JSON, and XLSX. For an already downloaded legacy archive set, prefer the extractor to produce this layout in a new directory. The legacy path migration script previews renames by default.
-- **Raw archives**. Place approved local ZIPs in `data/raw` and run `ict data status`, `ict data verify`, and then `ict data extract`. Pick a new extraction destination via `ict data --data-path "path/to/new-extraction" extract` if the default already contains other files. For ingestion inside a resumable run, write a profile with `dataset_source: aihub` and `data_path: data/extracted`, then use `ict run --config profile.yaml --run-id smt`. Complete local archives or verified download checkpoints are reusable without a key, network, or transfer approval.
-- **Processed detections**. Reuse the directory containing `yolo/` and `coco/` with `ict train --dataset` and `ict evaluate --dataset`. To reuse a pipeline conversion, run `ict resume --run-id <id>` with the same profile. The runner verifies the saved artifacts and prints the conversion path. A run's published archive snapshot is its source for extraction. Start a new run or use `--force` to reselect raw archives after replacing or adding archives.
-
-## Acquire missing archives
-
-```text
-ict setup --non-interactive --dataset-source aihub --data-path data/extracted
-ict data download
-```
-
-The download preview lists missing splits, storage caps, and the raw destination. Review free space on both the archive and artifact filesystems. Extraction and preprocessing need additional space for their own copies. After approving the transfer, use `ict run --run-id smt --approve-download` to acquire and prepare the data, or `ict data download --approve-download` followed by `ict data extract`. Linux, WSL2, and macOS use curl. The Windows downloader needs an existing WSL distribution with curl. `ICT_WSL_DISTRIBUTION` selects a distribution when needed.
-
-
 ## Architecture D Prepared Dataset
 
 Use the existing object research draft directly. The command resolves the Workspace from the usual CLI option or core settings. It opens the draft read-only and prints aggregate counts by research role and supplier split.

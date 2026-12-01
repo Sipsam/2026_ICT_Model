@@ -1,5 +1,7 @@
 # Integration and reliability audit
 
+This page records historical research and commands. Use the original checkout to reproduce legacy CLI or API workflows. [Historical source and guide](https://github.com/Sipsam/2026_ICT_Model/blob/1da6bf6e9674e2185f6f9166a2db72175a86caa4/docs/integration-audit.md)
+
 See [artifact management](artifact-management.md) for the current Windows storage audit, pytest lifecycle checks, and the measured CPU fixture footprint.
 
 2026-11-18, Windows AMD64, Python 3.11.9 in the existing editable `ict-pipeline` 0.1.0 environment. Commands that write artifacts used fresh temporary workspaces. The audit used the existing SMT dataset 71900, the repository's CPU fixtures, and locally installed dependencies.
@@ -100,7 +102,7 @@ The common evaluator scores canonical classes on the same labeled COCO images. I
 
 ## Detection DAG integration follow-up
 
-`ict run --model <detector>` and `ict run --all` now execute through `report`. The default preprocessing command still ends at `validate_detection`. Detector training requires `--approve-detection-train` for each invocation that needs training. See the [end-to-end commands and artifact locations](../README.md#run-end-to-end-detection).
+`ict run --model <detector>` and `ict run --all` now execute through `report`. The default preprocessing command still ends at `validate_detection`. Detector training requires `--approve-detection-train` for each invocation that needs training. See the [end-to-end commands and artifact locations](https://github.com/Sipsam/2026_ICT_Model/blob/1da6bf6e9674e2185f6f9166a2db72175a86caa4/README.md#run-end-to-end-detection).
 
 The stage runner binds the conversion, manifest, label policy, split image bytes, and per-format annotation hashes to the model run. The inference stage records Validation predictions with preprocessing and checkpoint fingerprints. Scoring uses those saved predictions and produces reports compatible with `ict compare`. Model-specific recovery reuses verified completed models and continues verified epoch checkpoints in fresh attempts.
 

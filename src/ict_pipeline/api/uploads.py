@@ -2,22 +2,18 @@
 
 import asyncio
 from collections.abc import AsyncGenerator
-from typing import Literal, Protocol
+from typing import Protocol
 
 from fastapi import Request
 from python_multipart.exceptions import MultipartParseError
 from python_multipart.multipart import parse_options_header
-from starlette.datastructures import FormData, UploadFile
+from starlette.datastructures import FormData
 from starlette.formparsers import MultiPartException, MultiPartParser
 from starlette.requests import ClientDisconnect
 
-from ..inspection.contracts import InspectionInput
 from .errors import APIError
-from .services import Upload
-from .settings import APISettings
 
 MAX_DETAILS_BYTES = 32 * 1024
-IMAGE_FORMATS: dict[str, Literal["JPEG", "PNG"]] = {"image/jpeg": "JPEG", "image/png": "PNG"}
 
 
 class UploadLimits(Protocol):
@@ -103,25 +99,3 @@ async def read_form(request: Request, settings: UploadLimits, max_files: int) ->
     except (MultiPartException, MultipartParseError, ClientDisconnect, ValueError):
         raise APIError("malformed_request") from None
     return form
-
-
-def split_form(form: FormData, file_field: str, *, optional_file: bool = False) -> tuple[str, list[UploadFile]]:
-    details = form.get("details")
-    files = form.getlist(file_field)
-    fields = {"details", file_field} if files or not optional_file else {"details"}
-    if (set(form) != fields or not isinstance(details, str)
-            or any(not isinstance(file, UploadFile) for file in files)):
-        raise APIError("malformed_request")
-    return details, files
-
-
-async def read_image(file: UploadFile, details: InspectionInput, settings: APISettings) -> Upload:
-    image_format = IMAGE_FORMATS.get((file.content_type or "").lower())
-    if image_format is None:
-        raise APIError("unsupported_media_type")
-    if file.size is not None and file.size > settings.max_image_bytes:
-        raise APIError("image_too_large")
-    data = await file.read(settings.max_image_bytes + 1)
-    if len(data) > settings.max_image_bytes:
-        raise APIError("image_too_large")
-    return Upload(details, data, image_format)

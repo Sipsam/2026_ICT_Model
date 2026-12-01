@@ -26,7 +26,7 @@ from ict_pipeline.models import training
 from ict_pipeline.models.contracts import Checkpoints, ModelName, TrainingError, TrainingRequest
 from ict_pipeline.models.dataset import inspect_data, verify_shared_labels
 from ict_pipeline.models.registry import REGISTRY
-from ict_pipeline.pipeline.store import RunStore, fingerprint_path
+from ict_pipeline.pipeline.store import fingerprint_path
 from test_evaluation import FakePredictor, write_run
 
 
@@ -253,29 +253,6 @@ def mocked_training(monkeypatch: pytest.MonkeyPatch) -> list[dict[str, str]]:
     return seen
 
 
-def test_training_imbalance_joins_sealed_groups(published: Path) -> None:
-    dataset = published / "detection"
-    runner = CliRunner()
-    args = ["training-data", "imbalance", "--dataset", str(dataset)]
-    result = runner.invoke(app, args)
-    assert result.exit_code == 0, result.output
-    report = json.loads(result.stdout)
-    assert report["manifest_verified_by_seal"] and report["test_available"]
-    assert "test" not in report["splits"]
-    train, val = (report["splits"][split] for split in ("train", "val"))
-    assert set(train["by_group"]).isdisjoint(val["by_group"])
-    assert "A" in train["by_manufacturer"]
-    audit = runner.invoke(app, [*args, "--include-test"])
-    assert audit.exit_code == 0, audit.output
-    test = json.loads(audit.stdout)["splits"]["test"]
-    assert set(test["by_group"]).isdisjoint(set(train["by_group"]) | set(val["by_group"]))
-    manifest = published / "manifest.csv"
-    with manifest.open("a", encoding="utf-8") as stream:
-        stream.write("wrong,data\n")
-    rejected = runner.invoke(app, args)
-    assert rejected.exit_code == 2 and "differs from the selected split" in rejected.stderr
-
-
 def test_training_preflight_binds_revision_and_rejects_tampering(
     published: Path, mocked_training: list[dict[str, str]],
 ) -> None:
@@ -289,28 +266,6 @@ def test_training_preflight_binds_revision_and_rejects_tampering(
     (dataset / SEAL).write_text("{}")
     with pytest.raises(TrainingError, match="selected split revision"):
         list(training._execute_training(plan, lambda *_: None))
-
-
-def test_run_reuses_only_the_verified_bundle(published: Path, mocked_training: list[dict[str, str]]) -> None:
-    cli = CliRunner()
-    args = ["--run-id", "selected"]
-    result = cli.invoke(app, ["run", *args, "--split-bundle", str(published), "--model", "yolo", "--until", "train",
-                              "--approve-detection-train"])
-    assert result.exit_code == 0, result.output
-    store = RunStore(published.parent / "runs", "selected")
-    state = store.read()
-    assert state is not None and state.selection == ["validate_detection", "train"]
-    artifact = store.artifact_dir("train", state.stages["train"].attempt)
-    data = json.loads((artifact / "checkpoints" / "yolo" / "run.json").read_text())
-    assert data["dataset_revision"]["selected_split"] == read_dataset_seal(published / "detection")
-    reused = cli.invoke(app, ["resume", *args])
-    assert reused.exit_code == 0 and "train reused" in reused.output, reused.output
-    assert len(mocked_training) == 1
-    labels = published / "detection" / "coco" / "annotations" / "instances_val.json"
-    labels.write_bytes(labels.read_bytes() + b" ")
-    denied = cli.invoke(app, ["resume", *args])
-    assert denied.exit_code == 1 and "verified split bundle" in denied.output, denied.output
-    assert len(mocked_training) == 1
 
 
 def test_publish_rechecks_inputs_and_refuses_empty_group_plan(

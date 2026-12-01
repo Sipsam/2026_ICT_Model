@@ -1,5 +1,7 @@
 # Faster R-CNN external-image candidate diagnosis
 
+This page records historical research and commands. Use the original checkout to reproduce legacy CLI or API workflows. [Historical source and guide](https://github.com/Sipsam/2026_ICT_Model/blob/1da6bf6e9674e2185f6f9166a2db72175a86caa4/docs/detector-external-diagnosis.md)
+
 ## Runtime verification
 
 The CPU inference environment reports PyTorch 2.6.0+cu126 and TorchVision

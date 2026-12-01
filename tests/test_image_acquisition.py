@@ -91,3 +91,9 @@ def test_v2_extract_rejects_traversal_without_publishing(tmp_path):
     assert result.exit_code == 1 and "Unsafe archive member path" in result.stderr
     assert not (root / "validation-main").exists()
     assert tar.read_bytes() == bundle
+
+
+def test_download_requires_explicit_image_selection(tmp_path):
+    result = CliRunner().invoke(app, ["--workspace", str(tmp_path), "data", "download", "--split", "train"])
+    assert result.exit_code == 2 and "data --selection FILE" in result.stderr
+    assert not (tmp_path / "data").exists()

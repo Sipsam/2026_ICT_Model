@@ -21,7 +21,7 @@ from .preprocessing.console import console_progress, fresh_output
 from .preprocessing.leakage import AnalysisConfig, analyze_leakage
 from .preprocessing.split import Grouping, SplitConfig, Strategy, plan_split, publish_split
 
-integrity_app = typer.Typer(no_args_is_help=True, help="Analyze leakage and preview or publish split revisions.")
+integrity_app = typer.Typer(no_args_is_help=True, help="Historical split, detector finalization, and Test custody tools.")
 SourceRoot = Annotated[Path, typer.Option(help="Root of the extracted source dataset.")]
 Manifest = Annotated[Path, typer.Option(help="Original detection manifest, including held and excluded rows.")]
 PathBase = Annotated[Path | None, typer.Option(help="Base for manifest paths. Defaults to --root. Use . for legacy repository-relative manifests.")]

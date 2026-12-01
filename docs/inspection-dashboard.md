@@ -1,5 +1,7 @@
 # Inspection dashboard
 
+This page records historical research and commands. Use the original checkout to reproduce legacy CLI or API workflows. [Historical source and guide](https://github.com/Sipsam/2026_ICT_Model/blob/1da6bf6e9674e2185f6f9166a2db72175a86caa4/docs/inspection-dashboard.md)
+
 The dashboard provides both interactive image inspection and read-only history
 for the local inspection API. It uses the existing version 1 upload, history,
 detail, statistics, model catalog, and export endpoints with either the file or
@@ -14,9 +16,9 @@ With the existing API extra available, run this command from the project environ
 python -m ict_pipeline.api
 ```
 
-Open [the dashboard](http://127.0.0.1:8000/dashboard). Use the configured port if `ICT_API_CONFIG` changes it. The dashboard is served on loopback binds only. If you configured `ICT_API_TOKEN`, expand **API access**, enter the token, and select **Apply filters**. The page sends it in the Authorization header and keeps it only in page memory. API access to all records and staged originals follows the server's access rules. Keep the service and data roots private. See the [REST API access controls](rest-api.md#storage-and-access-controls).
+Open [the dashboard](http://127.0.0.1:8000/dashboard). Use the configured port if `ICT_API_CONFIG` changes it. The dashboard is served on loopback binds only. If you configured `ICT_API_TOKEN`, expand **API access**, enter the token, and select **Apply filters**. The page sends it in the Authorization header and keeps it only in page memory. API access to all records and staged originals follows the server's access rules. Keep the service and data roots private. See the [REST API access controls](https://github.com/Sipsam/2026_ICT_Model/blob/1da6bf6e9674e2185f6f9166a2db72175a86caa4/docs/rest-api.md#storage-and-access-controls).
 
-The default model catalog includes `mock-empty` and `mock-defect`. Submit a local JPEG or PNG through the [API upload examples](rest-api.md#curl-examples), choose **Simulated inspections**, and apply the filters. Mock mode uses Pillow and runs without trained weights. The overview and history open in the **Real inspections** view, which excludes mock records. The simulated view contains only mock records, labels the rows and details as simulated, and leaves their stored outcomes and reasons intact.
+The default model catalog includes `mock-empty` and `mock-defect`. Submit a local JPEG or PNG through the [API upload examples](https://github.com/Sipsam/2026_ICT_Model/blob/1da6bf6e9674e2185f6f9166a2db72175a86caa4/docs/rest-api.md#curl-examples), choose **Simulated inspections**, and apply the filters. Mock mode uses Pillow and runs without trained weights. The overview and history open in the **Real inspections** view, which excludes mock records. The simulated view contains only mock records, labels the rows and details as simulated, and leaves their stored outcomes and reasons intact.
 
 ## Run an inspection
 

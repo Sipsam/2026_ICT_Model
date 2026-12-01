@@ -1,90 +1,44 @@
-# Inspection interface
+# ICT Model user guide
 
-`ict inspect` processes local JPEG and PNG images with one initialized detector. It writes `inspection.json` and `inspection.csv` to a fresh report directory and prints that path on standard output. The default parent is `outputs/inspection`. Batch progress goes to standard error.
+## Run the research workflow
 
-## Single image
+Select each stage explicitly through the CLI. Run shared config and profile examples from the repository root. Pass `--workspace` and optional `--config` before the command. The Core YAML contains `workspace` and `resources`. The CLI uses a configured Workspace or the current directory. Dataset policies, training profiles, external diagnostic configs and visual configs have separate schemas and path rules. [Installation and core settings](runtime.md)
 
-```text
-ict inspect part.png --mock empty
-ict inspect part.png --mock defect --request-id request-001 --source-id camera-03 --output-dir outputs/line-3
-ict inspect part.png --run path/to/completed/model-run --trust-run --device cpu --checkpoint best
-```
-
-In single-image mode both identifiers default to the image filename. Mock mode needs Pillow from the existing preprocessing or test environment. The `defect` scenario produces a simulated `cold_solder` box centered in the image at confidence 0.95. The `empty` scenario produces an empty list. Every mock record has `provenance.mode: "mock"` and names its scenario.
-
-Real inference uses the existing local detector dependencies and the same predictors as evaluation. Pass a completed model directory containing its `run.json` and selected `best` or `last` checkpoint. `--trust-run` attests that you trust the entire run and is required because native YOLO checkpoint deserialization can execute code. Inspection checks the completed run, canonical label policy, checkpoint format, recorded path and fingerprint. It verifies a private copy before invoking the adapter. An optional `--expected-fingerprint` pins the ICT fingerprint obtained through an independent trusted channel. These fingerprints use the ICT file fingerprint algorithm and differ from the raw file SHA-256 shown by tools such as `Get-FileHash`.
-
-An independent finalized Faster R-CNN directory is supported by the REST
-model configuration with `"mode": "finalized"`. It requires
-`finalization.json` and `best.pt`; its receipt fingerprint and checkpoint
-SHA-256 must agree. The loader also verifies the MobileNetV3 Large FPN
-architecture, tensor layout, finite weights, image size and configured layout.
-The existing real-prediction and bounding-box contract is unchanged.
-
-CPU and FP32 are the defaults. Use `--device cuda`, `rocm`, or `mps` with a compatible installed backend and device. Real inference uses the saved training image size by default. `--image-size` overrides it with a multiple of 32 subject to model limits. `--confidence` defaults to 0.25 and keeps scores at or above the threshold. `--nms-iou` defaults to 0.7 and suppresses overlapping boxes of the same class when IoU exceeds the threshold. YOLO and Faster R-CNN also use their native NMS. RT-DETR uses its existing query selection followed by inspection NMS.
-
-## Batch requests
-
-```text
-ict inspect --batch requests.jsonl --mock defect --output-dir outputs/line-3
-```
-
-Provide one UTF-8 version 1 request per physical line, up to 32 MiB per manifest. A UTF-8 BOM and a final newline are accepted. Relative image paths resolve from the manifest's directory. This example shows one line.
-
-```json
-{"schema_version":1,"request_id":"request-001","source_id":"camera-03","image_path":"images/part.png","expected_size":{"width":1280,"height":720},"sensor":{"source_id":"session-19","values":{"temperature":23.4,"vibration":0.03}},"metadata":{"lot":"A37"}}
-```
-
-`request_id`, `source_id`, and `image_path` are required. The batch preserves line order and records the one-based `input_line` even for malformed rows. `expected_size` is optional and compares against encoded width and height. Inspection checks image contents, decodes the image, and accepts single-frame JPEG and PNG up to 64 MiB encoded and 25 million pixels. Coordinates refer to the original encoded pixel grid. EXIF orientation is left as encoded.
-
-`sensor` and `metadata` are optional. Sensor values support the canonical SMT measurements `temperature`, `humidity`, `vibration`, `acceleration`, and `noise`. Image detectors receive only pixels. The result carries the sensor source ID and sanitized metadata for correlation. Sensor measurements stay with the request, and sensor alignment and quality require upstream validation.
-
-To use a verified offline sensor step as inspection context, send the observed
-source-unit values in the existing `sensor.values` dictionary and omit missing
-channels. Padded or scaled dataset values are reserved for downstream model
-inputs. [Multimodal sequence contracts](multimodal-data.md)
-
-## Product requests
-
-`ict inspect --product-model SPEC.json --product-request INPUT.json` accepts
-sensor-only product evidence. Pass a positional image for image-only or paired
-product inference. A paired request requires a matching trusted pairing receipt.
-The result keeps the existing top-level fields and adds an optional version 1
-`multimodal` object for product scores, modality status, model version, and
-alignment. The legacy `sensor` field remains observational image metadata.
-[Product request and checkpoint examples](multimodal-inference.md)
-
-## Results
-
-The JSON document contains `schema_version: 1` and a `records` array. Each record includes request and source identifiers when available, outcome and reason, image dimensions and content SHA-256 when a validated image is available, provenance, thresholds, and detections. Real provenance includes the model, checkpoint selection and fingerprints, resolved device, resize setting, and backend package versions. Detection boxes are `[x_min, y_min, x_max, y_max]` in absolute original-image pixels and retain their model confidence. IDs follow the canonical mapping.
-
-| Class | Canonical ID | AI Hub source category |
-| --- | ---: | ---: |
-| `cold_solder` | 1 | 23 |
-| `misalignment` | 2 | 24 |
-| `short` | 3 | 25 |
-| `missing_component` | 4 | 27 |
-| `tombstone` | 5 | 30 |
-
-| Outcome | Meaning |
+| Stage | Command and artifact reuse |
 | --- | --- |
-| `defect_detected` | Real inference retained at least one detection at the configured thresholds. |
-| `review_required` | Image inference retained no detections (`no_detections`), inference was simulated (`simulated_prediction`), or product evidence requires review (`product_review`, `product_unavailable`). Inspect the reason and provenance before acting. |
-| `inference_failed` | The request, image, or prediction failed. The reason is a stable code and the detection list is empty. |
-| `pass` | Reserved for independent verification of a good product. A valid record requires `verification_reference`. The service and CLI always require review for an empty real prediction. |
+| Environment | `ict doctor` with `--device cpu` or the approved CUDA device |
+| Acquire and extract | `ict data --selection FILE download --split train` previews transfers. `--approve-download` permits a transfer. `extract --split train` verifies and reuses existing content. Repeat with the supplier `validation` split when needed. |
+| Audit and prepare | `ict data audit --policy FILE`, `data prepare --policy FILE --dry-run` and `data prepare-objects --policy FILE --out data/interim/NAME`. When building a fresh draft, `--reuse-crops DRAFT` permits reuse from a verified prior draft. |
+| Reuse a PreparedDataset | `ict data inspect-views --draft DRAFT --expected-id ID --sample 2`. The command verifies manifest identity and hashes the requested sample pairs. `ict evaluation population --dataset DRAFT --expected-id ID` resolves the Development Protocol and role counts. |
+| Prepare assets | `ict weights list`, `weights verify ID`, and `weights profile ID TEMPLATE`. For missing approved assets, use `weights fetch ID --dry-run` before authorizing the transfer. |
+| Train | `ict train --model MODEL --dataset DRAFT --expected-id ID --profile PROFILE --protocol-id PROTOCOL --stage smoke --dry-run` checks readiness. An actual fit requires `--approve-train`. Use a compatible completed run directly for evaluation. Use `--stage resume --resume-from RUN` for a compatible unfinished incremental run. PatchCore fits are atomic and must restart after interruption. |
+| Evaluate and compare | `ict evaluate --run RUN --dataset DRAFT --expected-id ID --artifact-sha256 SHA --role selection`. Use `--reuse REPORT` when the capture contract matches. Use `ict compare REPORT_A REPORT_B` for compatible reports. |
+| Compose, calibrate, set a policy | `ict evaluation compose` evaluates named roles and reuses prediction caches. `evaluation calibrate` fits on Calibration and `evaluation policy` chooses settings on Policy. `evaluation inspect` and `evaluation verify` read existing artifacts and check bindings. |
+| Publish or reuse | `ict export --visual-config FILE` publishes a fresh reference manifest after checking the artifacts. For a published bundle, use `ict bundle verify` and `bundle info`; keep the supplied ID. |
+| Inspect or serve | `ict inspect` uses a bundle or a visual config. `ict serve` loads a single verified bundle and binds to loopback by default. |
+| External diagnostics | `ict evaluation external-crops verify` and `evaluation external-regions verify` check existing reports and saved predictions. `prepare` and `run` require separately approved data and experiment scope. |
 
-The CSV has one row per request, including failures and empty detections, with a fixed header and a `detections_json` cell containing the detection array. Identifier cells that start with a spreadsheet formula prefix have a leading apostrophe in CSV. Use the JSON for the complete structured record and exact sanitized identifiers. An exit status of 0 means all requests executed, including review and defect outcomes. Status 1 signals at least one failed request or an execution error. A finished batch with failed rows still publishes the report pair. Invalid CLI options exit with 2 and interruption exits with 130.
+Use paths under the Workspace for draft, run and output references. Keep run outputs, reports, and bundles separate from raw data and published inputs. A failed validation exits nonzero. Read stderr, correct the failing input and rerun that stage. Keep failed and published artifacts in place, then use the relevant resume option or a fresh destination. The staged workflow has no default download, fit or Test execution. Historical Test access follows its recorded gate and custody requirements. [Data procedures](data-access.md) ? [Model profiles and evaluation](models.md) ? [Historical Test protocols](dataset-integrity.md)
 
-## Recovery and Python use
+`ict detect` and `ict anomaly` run isolated detector or crop diagnostics. `ict integrity` exposes historical data and release protections. `ict clean` previews managed pytest sessions and accepts exact-target deletion with explicit confirmation.
 
-Batch attempts report their directory on standard error before processing images. If interrupted before publication, repeat the same batch command with `--resume-from <attempt-directory>`. Resume verifies the manifest, provenance, runtime and settings fingerprint, and the recovery records. It rechecks each image and reruns that line if the bytes changed or if the previous request failed. Reports are published together in the attempt's `reports/` directory after all lines are processed. Completed attempts are immutable through this command. `batch.json`, `events.jsonl`, and `recovery/` track the attempt.
+## Inspect and visualize an image
 
-Python callers can use `InspectionRequest`, `Detection`, `ModelProvenance`, and `InspectionResult` from `ict_pipeline.inspection.contracts`. Construct `InspectionService.mock(...)` or `InspectionService.from_run(..., trust_run=True)` once and call `service.inspect(request)` for each image. Pydantic's `model_json_schema()` exposes the version 1 structures. Image inspection runs locally and reads the supplied image and checkpoint files. Integration with factory verification, model calibration, and production acceptance remains separate from this interface.
+Use the Workspace with the pinned PreparedDataset, its source references, the detector and classifier runs, the anomaly run and its bank, and the linked Calibration and Policy artifacts. The reference manifest is portable within a compatible Workspace layout. Obtain those artifacts separately through approved research access. Preserve the artifact tree and hashes when changing hosts. [Bundle dependencies and licensing](rest-api.md#publish-and-serve)
 
-Camera and sensor streams use the same inspection service and record format. Replay and device adapters send encoded frames with `InspectionMetadataInput` and add their alignment evidence under `result.metadata.streaming`. [Input streaming and alignment](input-streaming.md)
+```powershell
+$Workspace = 'path/to/ict-workspace'
+$Id = 'bf5e7287fb40d9dde5bb9e79e632f84a1009be50ad09469af6bb0cf94b2d747d'
+$Bundle = "outputs/bundles/$Id/bundle.json"
 
-The standalone Python product model can carry existing detector predictions
-alongside view-level risk scores. It records unavailable modalities and
-uncalibrated score status. Factory acceptance still depends on the
-inspection verification policy described above.
-[Multimodal prediction contract](multimodal-architecture.md)
+ict --workspace $Workspace bundle verify $Bundle --expected-bundle-id $Id
+ict --workspace $Workspace bundle info $Bundle --expected-bundle-id $Id
+ict --workspace $Workspace inspect image.jpg --bundle $Bundle --expected-bundle-id $Id --request-id inspection-001
+ict --workspace $Workspace inspect first.jpg second.png --bundle $Bundle --expected-bundle-id $Id
+ict --workspace $Workspace inspect image.jpg --bundle $Bundle --expected-bundle-id $Id --visual-output outputs/visual --visualize
+ict --workspace $Workspace serve --bundle $Bundle --expected-bundle-id $Id
+```
+
+The single-image command writes one JSON inspection record to stdout. Multiple image arguments load one engine and return `{"schema_version":1,"items":[...]}` in input order. Each item gets its own generated request ID. The command exits with status 1 if any item has incomplete or failed execution. Review and defect decisions with complete execution return status 0. Save stdout separately from diagnostic messages on stderr.
+
+Publication creates a fresh directory for each image under the explicit output root and writes `inspection.json`. With `--visualize`, it also writes `boxes.png`, available ROI maps and an image heatmap. The merged map's `valid_mask` identifies evaluated pixels. Heatmaps are model responses for research review. Check `state`, `execution`, `objects`, `reasons` and `failures` together. P0 keeps anomaly-only evidence in `review_required`. [Result fields and meanings](rest-api.md#evidence-and-decisions) ? [Troubleshooting](troubleshooting.md)

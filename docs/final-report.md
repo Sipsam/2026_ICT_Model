@@ -1,5 +1,7 @@
 # PCB SMT 결함 탐지와 이미지–센서 융합 최종 연구 보고서
 
+This page records historical research and commands. Use the original checkout to reproduce legacy CLI or API workflows. [Historical source and guide](https://github.com/Sipsam/2026_ICT_Model/blob/1da6bf6e9674e2185f6f9166a2db72175a86caa4/docs/final-report.md)
+
 ## 1. 연구 개요
 
 표면실장기술(SMT) 검사에서 PCB 이미지의 외관 결함 위치와 종류를 자동으로 식별하면 품질 엔지니어가 재검토할 항목을 우선순위화할 수 있다. 본 연구는 납땜공정의 다섯 결함을 대상으로 (1) 이미지에서 결함 상자와 클래스를 찾는 객체 탐지와 (2) 동일 이미지에서 나타난 결함 종류를 동시에 예측하는 multi-label 분류를 별도 문제로 다룬다. 두 번째 과제는 이미지 외에 캡처 시점에 짝지어진 공정 센서를 사용할 수 있다. 검사 검토 부담과 미검출을 줄이는 것은 현장 적용의 동기다. 실험으로 측정한 것은 AI Hub 데이터의 Validation 및 동일 출처 내부 Holdout 성능이다.

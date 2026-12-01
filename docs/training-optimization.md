@@ -1,5 +1,7 @@
 # SMT training optimization
 
+This page records historical research and commands. Use the original checkout to reproduce legacy CLI or API workflows. [Historical source and guide](https://github.com/Sipsam/2026_ICT_Model/blob/1da6bf6e9674e2185f6f9166a2db72175a86caa4/docs/training-optimization.md)
+
 ## Audit and implementation plan
 
 - Reuse the generated COCO absolute boxes and canonical target IDs. The conversion validator already checks YOLO and COCO label equivalence. Empty target annotations are valid backgrounds.

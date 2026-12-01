@@ -1,33 +1,21 @@
 """SMT optimization contracts exercised without running a detector."""
 
-import json
 from dataclasses import replace
 from pathlib import Path
-from types import SimpleNamespace
 
 import pytest
-import yaml
 from PIL import Image
 from pydantic import ValidationError
-from typer.testing import CliRunner
 
-from ict_pipeline.cli import app
 from ict_pipeline.config.settings import Credentials
-from ict_pipeline.evaluation.contracts import EvaluationConfig
-from ict_pipeline.models import training
 from ict_pipeline.models.coco import coco_training_datasets
-from ict_pipeline.models.contracts import Checkpoints, ModelName, TrainConfig, TrainingError, TrainingRequest
+from ict_pipeline.models.contracts import Checkpoints, TrainConfig, TrainingError, TrainingRequest
 from ict_pipeline.models.dataset import Object, Sample, inspect_data
 from ict_pipeline.models.optimization.augmentation import augment, read_rgb, transform_objects
 from ict_pipeline.models.optimization.config import Augmentation, Balancing, Geometric, Optimization, Photometric
 from ict_pipeline.models.optimization.sampling import frequencies, select_train
-from ict_pipeline.models.registry import Backend
-from ict_pipeline.models.weights import LAYOUTS
 from ict_pipeline.models.yolo import YoloAdapter
-from ict_pipeline.pipeline.detection import DetectionStages
 from ict_pipeline.pipeline.store import fingerprint_path
-from test_pretrained import pretrained_profile
-from test_training import config_directory, fake_torch
 from test_training import detection as detection
 
 PHOTO = Augmentation(photometric=Photometric(noise=6))
@@ -151,109 +139,3 @@ def test_train_only_adapter_inputs(detection: Path, tmp_path: Path, monkeypatch:
     output.mkdir()
     YoloAdapter().train(replace(request, data=yolo, output=output))
     assert fingerprint_path(detection) == original
-
-
-def test_fingerprints_and_resume_invalidate_policy_changes(
-    detection: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    name = ModelName.FASTER_RCNN
-    profiles = config_directory(tmp_path, epochs=2)
-    base = (profiles / f"{name}.yaml").read_text()
-    assert training.read_training_profile(name, profiles)[0].optimization is None
-    assert "optimization" not in training.training_configuration(TrainConfig())
-
-    def revision() -> str:
-        return DetectionStages.configure(
-            tmp_path, Credentials(), (name,), profiles, EvaluationConfig(), False, lambda _: None,
-        ).model_revision(name)
-
-    default_revision = revision()
-    profile = profiles / f"{name}.yaml"
-    photo = "optimization:\n  augmentation:\n    photometric: {noise: 2}\n"
-    profile.write_text(base + photo, encoding="utf-8")
-    optimized_revision = revision()
-    assert optimized_revision != default_revision
-    seen: list[TrainingRequest] = []
-
-    def train(request: TrainingRequest) -> Checkpoints:
-        seen.append(request)
-        checkpoints = training.checkpoint_paths(name, request.output)
-        for path in (checkpoints.last, checkpoints.best):
-            path.write_bytes(b"fake-checkpoint")
-        request.record_metrics({"epoch": 2 if request.resume else 1})
-        if request.resume is None:
-            raise KeyboardInterrupt
-        return checkpoints
-
-    monkeypatch.setattr(training, "import_module", lambda _: fake_torch())
-    monkeypatch.setattr(Backend, "versions", lambda _: {"Pillow": "fixture"})
-    monkeypatch.setattr(Backend, "load", lambda _: SimpleNamespace(architecture=LAYOUTS[name].architecture, train=train))
-    first = training.plan_training(tmp_path, (name,), detection, Path("runs"), profiles, None)
-    with pytest.raises(KeyboardInterrupt):
-        list(training.execute_training(first, lambda *_: None))
-    prior = first.destination / name
-    initial = json.loads((prior / "run.json").read_text())
-    assert initial["checkpoint_epoch"] == 1 and initial["configuration"]["optimization"]
-    profile.write_text(base + photo.replace("2", "3"), encoding="utf-8")
-    assert revision() != optimized_revision
-    changed = training.plan_training(tmp_path, (name,), detection, Path("runs"), profiles, prior)
-    with pytest.raises(TrainingError, match="original dataset"):
-        list(training.execute_training(changed, lambda *_: None))
-    assert len(seen) == 1
-    profile.write_text(base + photo, encoding="utf-8")
-    same = training.plan_training(tmp_path, (name,), detection, Path("runs"), profiles, prior)
-    list(training.execute_training(same, lambda *_: None))
-    resumed = json.loads((same.destination / name / "run.json").read_text())
-    assert resumed["run_fingerprint"] == initial["run_fingerprint"]
-    assert resumed["train_cohort"] == initial["train_cohort"]
-    assert seen[0].train_cohort == seen[1].train_cohort
-
-
-def test_preview_imbalance_and_ablation_cli(detection: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.chdir(tmp_path)
-    profiles = config_directory(tmp_path)
-    weight = profiles / "fixture.pth"
-    weight.write_bytes(b"pinned synthetic bytes")
-    for name in ModelName:
-        pretrained_profile(profiles, name, weight)
-    runner = CliRunner()
-    common = ["--dataset", str(detection)]
-    report = runner.invoke(app, ["training-data", "imbalance", *common, "--manifest", "manifest.csv"])
-    assert report.exit_code == 0, report.output
-    statistics = json.loads(report.stdout)
-    assert statistics["splits"]["train"]["image_counts"]["tombstone"] == 1
-    assert statistics["splits"]["val"]["by_group"]["(unknown)"]["background_images"] == 1
-    assert "test" not in statistics["splits"]
-
-    command = ["training-data", "ablation", *common, "--config-dir", str(profiles), "--out", "ablation"]
-    preview = runner.invoke(app, [*command, "--dry-run"])
-    assert preview.exit_code == 0, preview.output
-    assert not Path("ablation").exists()
-    planned = runner.invoke(app, command)
-    assert planned.exit_code == 0, planned.output
-    manifest = json.loads(Path("ablation/experiment.json").read_text())
-    assert json.loads(preview.stdout) == manifest
-    assert len(manifest["variants"]) == 5
-    assert manifest["evaluation"]["split"] == "val" and not Path("runs").exists()
-    for name in ModelName:
-        base = manifest["variants"]["pretrained_baseline"][name]["configuration"]
-        assert base["optimization"] == {"augmentation": None, "balancing": None}
-        for variant, settings in manifest["variants"].items():
-            record = settings[name]
-            assert record["status"] == "pending" and record["results"] is None
-            config = yaml.safe_load(Path("ablation", variant, f"{name}.yaml").read_text())
-            assert {k: v for k, v in config.items() if k != "optimization"} == {
-                k: v for k, v in base.items() if k != "optimization"
-            }
-    examples = ["training-data", "preview", *common, "--config-dir", "ablation/combined", "--model", "yolo",
-                "--out", "examples"]
-    invalid = runner.invoke(app, [*examples, "--sample-id", "sample-3"])
-    assert invalid.exit_code == 2 and "from Train" in invalid.output
-    result = runner.invoke(app, [*examples, "--sample-id", "sample-1", "--sample-id", "sample-2"])
-    assert result.exit_code == 0, result.output
-    saved = json.loads(Path("examples/preview.json").read_text())
-    assert saved["split"] == "train" and len(saved["examples"]) == 2
-    assert saved["examples"][0]["original_boxes"] and not saved["examples"][1]["transformed_boxes"]
-    assert Path("examples/001.png").is_file()
-    assert runner.invoke(app, examples).exit_code == 2
-    assert runner.invoke(app, [*examples[:-1], str(detection / "inside")]).exit_code == 2

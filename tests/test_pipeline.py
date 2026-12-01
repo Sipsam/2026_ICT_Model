@@ -8,9 +8,7 @@ from textwrap import dedent
 from typing import cast
 
 import pytest
-from typer.testing import CliRunner
 
-from ict_pipeline import cli
 from ict_pipeline.pipeline import PipelineError, Stage, StageContext, StageInput, StageResult, StageRunner
 from ict_pipeline.pipeline.runner import StageEvent
 from ict_pipeline.pipeline.store import RunStore
@@ -392,66 +390,3 @@ def test_dag_rejects_cycles_and_invalid_artifact_contracts(dag: MockDag) -> None
         StageRunner((replace(source, outputs=(Path("../escape"),)),), dag.root, {})
     with pytest.raises(PipelineError, match="declared dependency output"):
         StageRunner((replace(source, outputs=(Path("other"),)), transform), dag.root, {})
-
-
-def test_cli_production_preview_and_missing_data(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.chdir(tmp_path)
-    client = CliRunner()
-    assert "No saved run found" in client.invoke(cli.app, ["status"]).stderr
-    preview = client.invoke(cli.app, ["run", "--dry-run"])
-    assert preview.exit_code == 0, preview.output
-    assert [line.split()[0] for line in preview.stdout.splitlines()] == [
-        "audit", "manifest", "convert", "validate_detection",
-    ]
-    assert preview.stdout.count("adapter unavailable") == 0
-    full = client.invoke(cli.app, ["run", "--from", "download", "--until", "report", "--dry-run"])
-    assert full.exit_code == 0, full.output
-    assert full.stdout.count("adapter unavailable") == 2
-    assert all(f"{stage}   run" in full.stdout for stage in ("train", "validate_models", "evaluate", "report"))
-    assert list(tmp_path.iterdir()) == []
-    result = client.invoke(cli.app, ["run", "--run-id", "production"])
-    assert result.exit_code == 1
-    assert "Cannot verify audit input dataset" in result.stderr
-    state = client.invoke(cli.app, ["status"])
-    assert state.exit_code == 0
-    assert "Run production   failed" in state.stdout
-    assert "audit   failed" in state.stdout
-    assert not (tmp_path / "runs" / "production" / "artifacts").exists()
-
-
-def test_cli_partial_force_status_and_resume(dag: MockDag, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.chdir(dag.root)
-    monkeypatch.setattr(cli, "pipeline_stages", lambda **_: dag.stages())
-    client = CliRunner()
-    profile = dag.root / "profile.yaml"
-    profile.write_text("model: rt_detr\n", encoding="utf-8")
-    run = ["run", "--run-id", "fixture", "--config", str(profile)]
-
-    dag.failure = "cancel"
-    cancelled = client.invoke(cli.app, [*run, "--until", "transform"])
-    assert cancelled.exit_code == 130, cancelled.output
-    assert "elapsed" in cancelled.stdout and "ETA" in cancelled.stdout
-    interrupted = client.invoke(cli.app, ["status", "--run-id", "fixture"])
-    assert "transform   interrupted" in interrupted.stdout
-    dag.failure = None
-    resumed = client.invoke(cli.app, ["resume", "--run-id", "fixture", "--config", str(profile)])
-    assert resumed.exit_code == 0, resumed.output
-    assert "source reused" in resumed.stdout
-    selected = client.invoke(cli.app, [*run, "--from", "side", "--until", "report"])
-    assert selected.exit_code == 0, selected.output
-    preview = client.invoke(cli.app, [*run, "--only", "report", "--dry-run", "--force"])
-    assert preview.exit_code == 0, preview.output
-    assert "transform   reuse prerequisite" in preview.stdout
-    assert "report   run" in preview.stdout
-    forced = client.invoke(cli.app, [*run, "--only", "report", "--force"])
-    assert forced.exit_code == 0, forced.output
-    assert dag.calls == {"source": 1, "transform": 2, "side": 1, "report": 2}
-
-
-def test_cli_does_not_accept_a_credential_as_a_run_id(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.chdir(tmp_path)
-    monkeypatch.setenv("AIHUB_API_KEY", SECRET)
-    result = CliRunner().invoke(cli.app, ["run", "--run-id", SECRET])
-    assert result.exit_code == 1
-    assert SECRET not in result.output
-    assert not (tmp_path / "runs").exists()

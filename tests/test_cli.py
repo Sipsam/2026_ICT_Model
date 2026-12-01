@@ -6,26 +6,17 @@ from pathlib import Path
 from textwrap import dedent
 
 import pytest
+from typer.main import get_command
 from typer.testing import CliRunner
 
 from ict_pipeline.cli import app
 
-COMMANDS = (
-    "doctor",
-    "setup",
-    "run",
-    "status",
-    "runs",
-    "resume",
-    "data",
-    "train",
-    "detect",
-    "evaluate",
-    "inspect",
-    "compare",
-    "report",
-    "clean",
-)
+COMMANDS = {
+    "doctor", "data", "train", "detect", "anomaly", "evaluate", "evaluation", "compare",
+    "inspect", "export", "bundle", "serve", "weights", "integrity", "clean",
+}
+LEGACY_COMMANDS = {"setup", "run", "resume", "status", "runs", "runtime", "pilot", "history", "multimodal", "report"}
+
 
 runner = CliRunner()
 
@@ -57,9 +48,9 @@ def test_doctor_core_options(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) ->
     result = runner.invoke(app, ["doctor", "--precision", "fp16"])
     assert result.exit_code == 2
     assert "incompatible" in result.stderr
-    result = runner.invoke(app, ["--workspace", "external", "setup", "--dry-run"])
+    result = runner.invoke(app, ["--workspace", "external", "clean", "--dry-run"])
     assert result.exit_code == 2
-    assert "apply to doctor, V2 data, train and detect" in result.stderr
+    assert "apply to V2 research commands" in result.stderr
 
 
 def test_help_lists_all_commands() -> None:
@@ -67,7 +58,9 @@ def test_help_lists_all_commands() -> None:
 
     assert result.exit_code == 0
     assert "--version" in result.stdout
-    assert set(COMMANDS).issubset(result.stdout.split())
+    assert COMMANDS.issubset(result.stdout.split())
+    assert set(get_command(app).commands) == COMMANDS
+    assert LEGACY_COMMANDS.isdisjoint(get_command(app).commands)
 
 
 def test_version_matches_installed_package() -> None:
@@ -113,8 +106,9 @@ def test_cli_load_and_help_do_not_import_ml_libraries(tmp_path: Path) -> None:
         app(["bundle", "--help"], standalone_mode=False)
         app(["serve", "--help"], standalone_mode=False)
         app(["compare", "--help"], standalone_mode=False)
-        app(["runs", "--help"], standalone_mode=False)
-        app(["report", "--help"], standalone_mode=False)
+        app(["weights", "--help"], standalone_mode=False)
+        app(["evaluation", "external-crops", "--help"], standalone_mode=False)
+        app(["evaluation", "external-regions", "--help"], standalone_mode=False)
         app(["data", "audit", "--help"], standalone_mode=False)
         app(["data", "prepare", "--help"], standalone_mode=False)
         app(["data", "inspect-views", "--help"], standalone_mode=False)

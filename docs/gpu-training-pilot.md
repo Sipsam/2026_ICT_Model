@@ -796,7 +796,54 @@ Step 9 exercised actual SMT original-image inspection and labeled component-leve
 
 **Passed** on Windows and Linux for 41 focused external adapter, prepared/composition evaluation, inspection and API regression tests on each platform. The seven focused adapter tests also passed on both platforms after the count serialization fix. Python compilation, `pip check`, staged whitespace and local documentation link checks passed. All three CUDA diagnostic prediction artifacts matched their completion receipts and reproduced their metrics. **Not run** for protected Historical Test, independent Final Test, production acceptance, and the unrelated full CPU training suite.
 
+## V2 Step 10 research delivery
+
+The frozen P0 composition is RF-DETR Large at 512 px, ConvNeXt V2-Tiny and Sharded PatchCore. The common Development Protocol supported 19 Architecture/Scale Pilot candidates across nine model families, 12 Full Training or Expanded Fit runs and 24 End-to-End compositions. [Candidate inventory](#candidate-inventory) ? [Composition evaluation](#step-8-detector-generated-roi-selection)
+
+| Internal Selection comparison | Observed results |
+| --- | --- |
+| Classification | Macro F1 was 0.9689 for ConvNeXt V2-Tiny, 0.9682 for EfficientNetV2-S and 0.9536 for partially tuned DINOv3 ViT-L/16. Tiny detected 1,277/1,299 known defects and flagged 19/904 supplier normals on supplied ROIs. |
+| Detection | RF-DETR Small led mAP50:95 at 0.9188. Large scored 0.9080, localized 3,845/3,928 regions and hit 1,088/1,139 small regions. Faster R-CNN V2 missed 69 regions, Large missed 83 and YOLO26s missed 218 at the documented cutoff. |
+| Anomaly | PatchCore pooled AUROC/AP was 0.9449/0.9477. Dinomaly Base reached 0.9228/0.9367, Dinomaly Small 0.9010/0.9203 and EfficientAD Small 0.5639/0.6624. |
+| Predicted ROI | Raw Selection recovered 1,658/2,297 automatic hits and 1,959/2,297 evidence interceptions. P0 on the same Selection role yielded 1,569 and 2,025 respectively. |
+| Calibration | On the reserved development calibration sample, RF-DETR localization Brier score moved from 0.03814 to 0.01762 and ConvNeXt Brier score from 0.04339 to 0.04011. PatchCore logistic calibration had Brier 0.07559. |
+| P0 Policy | 1,477/2,182 automatic hits and 1,942/2,182 evidence interceptions. Known automatic hits were 1,138/1,176, correct Known type was 1,118/1,176, and Other automatic hits were 339/1,006 with Known class assignment. There were 55 detector-caused defect misses and 4/1,572 supplier-normal automatic flags. |
+| Runtime | The recorded 32-image CUDA benchmark measured median 116.98 ms and p95 267.97 ms for synchronous FP32 batch-one inspection. PatchCore dominated mean component time at 107.90 ms per image. |
+
+The captured detector score floor is 0.001, the raw ROI gate is 0.25, and the calibrated localization threshold is 0.19429536184157603. Classification uses 0.90 on calibrated defect evidence with non-normal argmax. The anomaly review cutoff is 0.7433697291566431. Anomaly-only evidence requires review. The bundle, policy, calibration, matching, fusion and model artifacts retain their existing IDs. [P0 bindings and error decomposition](#step-81-inspection-error-and-policy-diagnostics)
+
+| External diagnostic | Population | Stored outcome |
+| --- | --- | --- |
+| SolDef_AI | 428 original images with partial annotated-region coverage | Localization 67/541. Automatic defect recall 10/355. Evidence interception 42/355. Known automatic recall 10/116 and Other 0/239. |
+| ?lger | 3,177 deduplicated labeled crops | Classifier defect recall 95/487. Supplier-normal FPR 20/2,690. PatchCore AUROC 0.1592, with 2,690/2,690 supplier normals flagged. |
+| PCBSPDefect | 3,519 binary-labeled crops from the supplier split | Classifier defect recall 1,058/2,727. Supplier-normal FPR 267/792. PatchCore AUROC 0.4627, with 792/792 supplier normals flagged. |
+
+The two crop studies assessed component predictors on supplied crops. SolDef_AI tested original-image localization and fusion against partial, view-dependent annotation geometry. PCBSPDefect is binary-only, and ?lger uses a limited supplier taxonomy. Supplier normals have no verified production-normal implication. The Step 9 access receipts, sealed reports and saved predictions retain their recorded identities. [External contracts and fingerprints](#v2-step-9-external-generalization)
+
+Verified Normal remains zero. Board and imaging-session independence, complete inspection-region and background labels, customer acceptance requirements, and production auto-normal remain unverified. The independent Tier A Final Test prerequisite is outstanding. Research bundle `bf5e7287fb40d9dde5bb9e79e632f84a1009be50ad09469af6bb0cf94b2d747d` remains `research_only=true` and `deployment_eligible=false`.
+
+A subsequent research version can study broader product and view coverage, multi-session imaging, verified normals, complete region labels and an expanded defect taxonomy. Candidate experiments include product-conditioned inspection, domain-specific anomaly memory banks, domain adaptation, multi-domain fine-tuning, stress tests for illumination and magnification, external calibration, independent production validation and human review workflow validation. Any evaluation cohort reused for model development loses independence for the resulting model. Reserve a fresh independent population for its final validation.
+
+### Delivery changes
+
+The current CLI uses `data` for image-only acquisition, audit and preparation, `weights` for official assets, `train` for PreparedDataset fitting and `evaluate`, `compare` and `evaluation` for the research protocol. The inspection boundary uses `inspect`, `export`, `bundle` and `serve`. Explicit stages and verified reuse are documented in the [user guide](inspection-interface.md). Local batch inspection loads one composition and returns ordered image records.
+
+Removed surfaces include the legacy setup wizard, pipeline controller and runtime job wrapper, old detector training and evaluation flags, sensor classification CLI, hardware pilot and report wrappers, streaming, persistence and dashboard API. The old MLflow extra and unused Docker job directory were removed. V2 profiles, packaged compatibility resources and the official asset catalog are retained. The source tree went from 224 to 165 tracked files, including 214 to 159 Python files. The test tree went from 57 to 40 tracked files, and the package extras went from 14 to 13.
+
+The shared image loading, predictor, Workspace, artifact and Test custody code remains where the pinned engine or historical contracts depend on it. Existing research records and the original reproduction paths are documented in the [historical index](README.md#historical-research). The Step 10 engine fingerprint matched the original P0 manifest. No successor bundle was required.
+
+### Step 10 verification
+
+- **Passed** for a clean Windows wheel build, core and optional API/image installs, root and 17 command help paths, OpenAPI generation, dependency checks, compilation and Markdown links. The code-only wheel contains 169 files.
+- **Passed** for the existing PreparedDataset and Development Protocol, a pinned RF-DETR Full training dry run, the three staged P0 initialization assets, all 12 selected checkpoint byte and metadata contracts, the sealed 24-composition Selection record, and the six Predicted ROI calibration and policy bindings. The three external completion receipts matched the recorded predictions and reproduced their metrics.
+- **Passed** on Linux CUDA for P0 manifest verification, CLI single and batch inspection, and loopback API startup, health, readiness, model metadata, single and batch predictions, request IDs, input and upload guards, and OpenAPI. CLI and HTTP matched both prior PCB development samples in decisions, boxes, types, scores and reasons within 10??. One sample was defective with two ROIs and one required review with one ROI.
+- **Passed** on Windows for 31 focused CLI, inspection and external adapter regressions and seven final CLI and acquisition interface checks. A broader Windows run recorded 336 passed and two symlink-related skips. Its group finalization and Faster R-CNN allocation failures passed on isolated retry. The isolated PatchCore development test also passed after whole-suite runs encountered native PyTorch access violations. A native PatchCore access violation reproduced at Step 9.
+- **Passed** for 374 Linux cases in the CPU-selected broad suite. **Failed** for two historical checkpoint resume cases on each host with incompatible legacy library pins. Two historical Windows sensor embedding exact-equality cases also failed at Step 9. The Linux DataLoader worker test timed out in both revisions. The default-visible CUDA fixture also had the same CPU versus CUDA PatchCore numerical mismatch on Step 9. These outcomes bound the regression claim.
+- **Not run** for protected Historical Test, independent Final Test, production acceptance, new model training, or external diagnostic inference. The baseline and candidate checks used synthetic fixtures and stored artifacts, with limited actual CUDA inspection on prior development samples.
+
 ## Hardware-adaptive detector pilots
+
+The remaining sections document historical V1 commands and measurements. Use the [pinned Step 9 checkout](https://github.com/Sipsam/2026_ICT_Model/tree/1da6bf6e9674e2185f6f9166a2db72175a86caa4) to reproduce them.
 
 Run hardware checks in the Python environment that will execute the models. Use the local shell on Windows, Linux, WSL2 or macOS, an SSH session on a remote host, or a shell inside a provisioned container. Use paths visible there and mount input bundles and weight caches read-only where possible. The commands use existing packages, data, and weights. [Runtime guide](runtime.md)
 

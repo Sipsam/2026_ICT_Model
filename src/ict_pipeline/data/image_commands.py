@@ -17,7 +17,6 @@ from .model import DataError
 from .object_dataset import prepare_objects
 from .prepared_dataset import PreparedDataset
 
-IMAGE_COMMANDS = {"audit", "prepare", "prepare-objects", "inspect-views"}
 PolicyPath = Annotated[Path, typer.Option(help="JSON source, label review and split policy.")]
 AuditCache = Annotated[str | None, typer.Option(help="Verified audit cache directory relative to the Workspace.")]
 

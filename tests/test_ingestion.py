@@ -11,18 +11,12 @@ from zipfile import ZipFile, ZipInfo
 
 import pytest
 from pydantic import SecretStr
-from typer.testing import CliRunner
 
-from ict_pipeline import cli
-from ict_pipeline.cli import app
-from ict_pipeline.data import commands, ingestion, providers
+from ict_pipeline.data import ingestion, providers
 from ict_pipeline.data.archives import Archive, IncompleteArchive, bundle_archives
 from ict_pipeline.data.ingestion import Acquisition, ArchiveSet, ExtractProvider, publish_dataset, verify_dataset
 from ict_pipeline.data.model import DataError, Progress, Selection, Split, load_selection
 from ict_pipeline.data.providers import AIHubProvider, MockProvider, RetryableDownload
-from ict_pipeline.data.stages import DataStages
-from ict_pipeline.pipeline import StageRunner
-from ict_pipeline.pipeline.stages import pipeline_stages
 
 STEM = "SD_DEF_CC_A_20250807-135503_00011"
 CONTENT = {".jpg": b"\xff\xd8\xfffixture", ".json": b'{"annotations":[]}', ".xlsx": b"PK\x03\x04fixture"}
@@ -206,46 +200,6 @@ def test_wsl_discovers_available_curl(monkeypatch: pytest.MonkeyPatch) -> None:
         providers._curl_command(True, "missing")
 
 
-def test_existing_dataset_skips_download(
-    tmp_path: Path, selection: Selection, monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    monkeypatch.chdir(tmp_path)
-    monkeypatch.setattr(commands, "load_selection", lambda: selection)
-    monkeypatch.setattr(AIHubProvider, "preflight", lambda _: pytest.fail("network invoked"))
-    monkeypatch.delenv("AIHUB_API_KEY", raising=False)
-    make_existing(tmp_path / selection.extracted_root, selection)
-    for name in ("status", "download", "extract", "verify"):
-        result = CliRunner().invoke(app, ["data", name])
-        assert result.exit_code == 0, result.output
-        assert "train 1 samples" in result.stdout
-        assert "validation 1 samples" in result.stdout
-    assert not (tmp_path / selection.raw_root).exists()
-
-
-def test_cli_preview_and_environment_precedence(
-    tmp_path: Path, selection: Selection, monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    monkeypatch.chdir(tmp_path)
-    monkeypatch.setattr(commands, "load_selection", lambda: selection)
-    (tmp_path / ".env").write_text("AIHUB_API_KEY=dotenv-fixture\n", encoding="utf-8")
-    monkeypatch.setenv("AIHUB_API_KEY", "environment-fixture")
-
-    def denied(provider: AIHubProvider) -> None:
-        assert provider.key == SecretStr("environment-fixture")
-        raise DataError("Test provider preflight failure.")
-
-    monkeypatch.setattr(AIHubProvider, "preflight", denied)
-    preview = CliRunner().invoke(app, ["data", "download"])
-    assert preview.exit_code == 0
-    assert "Preview only" in preview.stdout
-    assert not (tmp_path / selection.raw_root).exists()
-    approved = CliRunner().invoke(app, ["data", "download", "--approve-download"])
-    assert approved.exit_code == 1
-    assert "Test provider preflight failure" in approved.stderr
-    assert "dotenv-fixture" not in approved.output
-    assert "environment-fixture" not in approved.output
-
-
 def test_bundle_retry_resume_and_atomic_publish(
     tmp_path: Path, selection: Selection, monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -375,52 +329,3 @@ def test_disk_and_permission_preflight(
     monkeypatch.setattr(ingestion, "NamedTemporaryFile", no_write)
     with pytest.raises(DataError, match="permissions"):
         acquisition.acquire(provider, for_split, approved=True)
-
-
-def test_runner_ingests_and_reuses_artifacts(tmp_path: Path, selection: Selection) -> None:
-    provider = MockProvider(make_bundles(tmp_path / "fixtures", selection))
-    acquisition = Acquisition(selection, tmp_path / "raw")
-    stages = DataStages(acquisition, provider, approved=True)
-    runner = StageRunner(pipeline_stages(stages), tmp_path, {"dataset_source": "aihub"})
-    state = runner.run("ingestion", ("download", "extract"))
-    extract = state.stages["extract"]
-    output = tmp_path / "runs" / "ingestion" / "artifacts" / "extract" / extract.attempt / "dataset"
-    assert verify_dataset(output, selection).samples == {"train": 1, "validation": 1}
-    assert len(provider.requests) == 2
-    assert runner.resume("ingestion").stages["extract"].attempt == extract.attempt
-    assert len(provider.requests) == 2
-
-
-def test_runner_reuses_existing_and_rechecks_changed_input(tmp_path: Path, selection: Selection) -> None:
-    existing = tmp_path / "existing"
-    make_existing(existing, selection)
-    provider = MockProvider({})
-    stages = DataStages(Acquisition(selection, tmp_path / "raw"), provider, existing)
-    runner = StageRunner(pipeline_stages(stages), tmp_path, {"dataset_source": "existing"})
-    state = runner.run("local", ("download", "extract"))
-    sample = next(existing.rglob("*.json"))
-    sample.write_bytes(b'{"updated": true}')
-    updated = runner.resume("local")
-    assert updated.stages["extract"].attempt != state.stages["extract"].attempt
-    assert provider.requests == []
-
-
-def test_run_command_uses_configured_existing_dataset(
-    tmp_path: Path, selection: Selection, monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    monkeypatch.chdir(tmp_path)
-    monkeypatch.setattr(cli, "load_selection", lambda: selection)
-    monkeypatch.setattr(AIHubProvider, "preflight", lambda _: pytest.fail("network invoked"))
-    make_existing(tmp_path / "existing", selection)
-    (tmp_path / "profile.yaml").write_text(
-        "dataset_source: existing\ndata_path: existing\n", encoding="utf-8",
-    )
-    client = CliRunner()
-    result = client.invoke(app, [
-        "run", "--config", "profile.yaml", "--until", "extract", "--run-id", "configured",
-    ])
-    assert result.exit_code == 0, result.output
-    assert "Run configured completed." in result.stdout
-    result = client.invoke(app, ["resume", "--config", "profile.yaml", "--run-id", "configured"])
-    assert result.exit_code == 0, result.output
-    assert "extract reused" in result.stdout

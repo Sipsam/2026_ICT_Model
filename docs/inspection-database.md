@@ -1,5 +1,7 @@
 # Inspection database
 
+This page records historical research and commands. Use the original checkout to reproduce legacy CLI or API workflows. [Historical source and guide](https://github.com/Sipsam/2026_ICT_Model/blob/1da6bf6e9674e2185f6f9166a2db72175a86caa4/docs/inspection-database.md)
+
 Set `ICT_API_CONFIG` to a JSON settings file and use the same file for the API and `ict history`. Paths are relative to the working directory. A minimal SQLite settings file is:
 
 ```json
@@ -33,7 +35,7 @@ statistics exclude simulated, untrained, and unavailable product records.
 
 ## Browse and export
 
-See the [API filter and response contracts](rest-api.md#history-filters-and-statistics) for the full filter list. The CLI takes shared filters before the subcommand.
+See the [API filter and response contracts](https://github.com/Sipsam/2026_ICT_Model/blob/1da6bf6e9674e2185f6f9166a2db72175a86caa4/docs/rest-api.md#history-filters-and-statistics) for the full filter list. The CLI takes shared filters before the subcommand.
 
 ```text
 ict history --mode real --model-id line-3 list --limit 50 --offset 0

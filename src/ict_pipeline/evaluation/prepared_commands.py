@@ -362,11 +362,11 @@ def verify(
         body = read_artifact(settings.workspace, reference)
         if body.get("input_contract") == "detector_generated_roi":
             from ..inspection.visual_artifacts import verify_composition
-            from ..inspection.visual_config import VisualConfig
+            from ..inspection.visual_commands import read_visual_config
 
             if against is None:
                 raise EvaluationError("Provide --against with the visual configuration pinning this ROI artifact.")
-            config = VisualConfig.model_validate_json(json.dumps(_yaml(settings, against)))
+            config = read_visual_config(settings.workspace, settings.credentials, against)
             _, bindings, _ = verify_composition(settings.workspace, config)
             key = body["kind"]
             if not any(getattr(binding, key, {}).get("artifact_fingerprint") == body["artifact_fingerprint"]

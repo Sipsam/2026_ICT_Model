@@ -2,9 +2,7 @@ import json
 from pathlib import Path
 
 import pytest
-from typer.testing import CliRunner
 
-from ict_pipeline.cli import app
 from ict_pipeline.config.settings import Credentials
 from ict_pipeline.data.preprocessing.policy import label_policy
 from ict_pipeline.evaluation import runner
@@ -124,85 +122,6 @@ def test_empty_predictions_and_coco_detection_cap() -> None:
     capped = Prediction("s", ((0, 0, 5, 5),) * 100 + ((50, 50, 70, 70),), (1,) * 101, (0.9,) * 100 + (0.8,), preprocess)
     assert detection_metrics((sample,), {"s": empty}, EvaluationConfig())["map50"] == 0
     assert detection_metrics((sample,), {"s": capped}, EvaluationConfig())["recall"] == 0
-
-
-def test_cli_refuses_missing_checkpoint_and_ground_truth(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.chdir(tmp_path)
-    run = write_run(tmp_path, ModelName.YOLO)
-    result = CliRunner().invoke(app, ["evaluate", "--run", str(run), "--checkpoint", "last"])
-    assert result.exit_code == 1
-    assert "missing checkpoint" in result.stderr
-
-    data = tmp_path / "data"
-    write_split(data, "val", has_labels=False)
-    result = CliRunner().invoke(app, ["evaluate", "--run", str(run), "--dataset", str(data)])
-    assert result.exit_code == 1
-    assert "ground-truth" in result.stderr
-    attempts = sorted((tmp_path / "outputs/evaluation").glob("*/attempt.json"))
-    assert len(attempts) == 2
-    assert all(json.loads(path.read_text())["status"] == "failed" for path in attempts)
-    assert all(not (path.parent / "evaluation.json").exists() for path in attempts)
-
-    checkpoint_paths(ModelName.YOLO, run).best.write_bytes(b"changed")
-    result = CliRunner().invoke(app, ["evaluate", "--run", str(run), "--dataset", str(data)])
-    assert result.exit_code == 1
-    assert "fingerprint differs" in result.stderr
-
-
-def test_cross_adapter_evaluation_and_resume(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.chdir(tmp_path)
-    data = tmp_path / "detection"
-    write_split(data, "train")
-    write_split(data, "val")
-    models = tuple(ModelName)
-    references = inspect_data(data, "coco", Credentials()).split_fingerprints
-    runs = tuple(write_run(tmp_path, name, references) for name in models)
-    loaded = {}
-    ticks = iter(i / 4 for i in range(100))
-    monkeypatch.setattr(runner, "perf_counter", lambda: next(ticks))
-
-    def factory(name: ModelName, checkpoint: Path, training: TrainConfig, cfg: EvaluationConfig, out: Path) -> FakePredictor:
-        if name == models[1] and name not in loaded:
-            loaded[name] = None
-            raise KeyboardInterrupt
-        predictor = FakePredictor(name)
-        loaded[name] = predictor
-        return predictor
-
-    config = EvaluationConfig(warmup=1, image_size=64)
-
-    def run(resume: Path | None = None) -> tuple[Path, ...]:
-        return tuple(runner.evaluate_runs(
-            tmp_path, runs, data, EvaluationSplit.VALIDATION, config, tmp_path / "results",
-            "best", False, None, resume, lambda *_: None, factory,
-        ))
-
-    with pytest.raises(KeyboardInterrupt):
-        run()
-    directory, = (tmp_path / "results").iterdir()
-    events = [json.loads(row) for row in (directory / "events.jsonl").read_text().splitlines()]
-    assert {"model_index": 2, "stage": "load checkpoint", "status": "interrupted"}.items() <= events[-1].items()
-    catalog = CliRunner().invoke(app, ["compare", "--evaluation-root", "results"])
-    assert catalog.exit_code == 0, catalog.output
-    tracked = json.loads(catalog.stdout)
-    assert tracked["runs"][0]["status"] == "interrupted"
-    assert tracked["runs"][0]["models"][0]["status"] == "completed"
-    assert not tracked["comparison_groups"]
-    first = loaded[models[0]]
-    paths = run(directory)
-    assert loaded[models[0]] is first
-    assert first.events == ["val", "sync", "sync", "val", "sync", "sync", "val-normal", "sync"]
-    result = CliRunner().invoke(app, ["compare", *(str(path) for path in paths)])
-    assert result.exit_code == 0, result.stderr
-    comparison = json.loads(result.stdout)
-    assert comparison["dataset"]["role"] == "validation_for_tuning"
-    assert comparison["matching_speed_environment"]
-    reports = comparison["models"]
-    assert all(item["metrics"] == reports[0]["metrics"] for item in reports)
-    assert all(item["metrics"]["map50_95"] == 1 for item in reports)
-    assert all(item["speed"]["fps"] == 4 for item in reports)
-    assert all(item["speed"]["latency_ms"]["p95"] == 250 for item in reports)
-    assert {item["model"] for item in reports} == set(models)
 
 
 def test_held_out_requires_provenance_and_rejects_validation_comparison(tmp_path: Path) -> None:

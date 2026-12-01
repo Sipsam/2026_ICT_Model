@@ -1,5 +1,7 @@
 # Inspection service integration audit
 
+This page records historical research and commands. Use the original checkout to reproduce legacy CLI or API workflows. [Historical source and guide](https://github.com/Sipsam/2026_ICT_Model/blob/1da6bf6e9674e2185f6f9166a2db72175a86caa4/docs/inspection-e2e.md)
+
 ## Run the demonstration
 
 From the repository root, use an environment with the project CLI and its `api` and `test-api` extras already available. The demonstration uses Pillow, HTTPX, and the public FastAPI application factory. Both variants run on CPU with synthetic 80 × 40 PNGs and deterministic `mock-defect` predictions.

@@ -12,9 +12,10 @@ from ict_pipeline.inspection.visual_config import FusionPolicy, InspectionProfil
 from ict_pipeline.models.registry import AnomalyModel, ClassificationModel, DetectionModel
 from ict_pipeline.workspace import fingerprint_path
 
-from test_development_protocol import reserved
+from test_development_protocol import reserved as reserved
 from test_prepared_anomaly import _profile
-from test_roi_classification import cpu, run_cli, run_record
+from test_roi_classification import cpu as cpu
+from test_roi_classification import run_cli, run_record
 
 
 def test_roi_geometry():
@@ -341,6 +342,17 @@ def test_official_visual_cli(reserved, cpu, monkeypatch):
                                 "--expected-bundle-id", bundle_id, "--request-id", "from-cli"])
     cli_record = json.loads(inspected.stdout)
     assert cli_record["bundle_id"] == bundle_id and cli_record["objects"]
+
+    corrupt = workspace.root / "corrupt.png"
+    corrupt.write_bytes(b"not an image")
+    batched = cli.invoke(app, [*prefix, "inspect", str(image), str(corrupt), "--bundle", reference,
+                              "--expected-bundle-id", bundle_id])
+    assert batched.exit_code == 1, batched.output
+    first, second = json.loads(batched.stdout)["items"]
+    assert first["source"] == cli_record["source"] and first["state"] == cli_record["state"]
+    assert first["bundle_id"] == second["bundle_id"] == bundle_id
+    assert first["request_id"] != second["request_id"]
+    assert second["state"] == "inference_failed" and not second["objects"]
 
     for invalid_path in ("../bundle.json", str(workspace.path(reference)), "outputs/bundles/../bundle.json"):
         with pytest.raises(VisualError):

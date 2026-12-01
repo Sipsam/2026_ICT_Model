@@ -1,4 +1,6 @@
-﻿# FPN leakage and sensor analysis
+# FPN leakage and sensor analysis
+
+This page records historical research and commands. Use the original checkout to reproduce legacy CLI or API workflows. [Historical source and guide](https://github.com/Sipsam/2026_ICT_Model/blob/1da6bf6e9674e2185f6f9166a2db72175a86caa4/docs/multimodal-analysis.md)
 
 Run from the Ubuntu checkout after the analysis code is available there. Use the
 existing ICT environment with the Faster R-CNN runtime and the exact cohort and

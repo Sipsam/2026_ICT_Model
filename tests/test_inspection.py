@@ -1,4 +1,3 @@
-import csv
 import hashlib
 import json
 from pathlib import Path
@@ -6,15 +5,13 @@ from pathlib import Path
 import pytest
 from PIL import Image
 from pydantic import ValidationError
-from typer.testing import CliRunner
 
-from ict_pipeline.cli import app
 from ict_pipeline.config.settings import Credentials
 from ict_pipeline.data.preprocessing.policy import label_policy
 from ict_pipeline.data import detector_finalization
 from ict_pipeline.pipeline.store import digest_json
 from ict_pipeline.evaluation.contracts import EvaluationConfig, Prediction, Preprocessing, normalize_prediction
-from ict_pipeline.inspection import records, service as implementation
+from ict_pipeline.inspection import service as implementation
 from ict_pipeline.inspection.contracts import (
     ImageSize, InspectionError, InspectionRequest, InspectionResult, InspectionThresholds, MockScenario,
     ModelProvenance, SensorInput,
@@ -375,121 +372,3 @@ def test_reject_incompatible_contract_values(image: Path) -> None:
             InspectionRequest.model_validate_json(json.dumps({
                 **request_for(image).model_dump(mode="json"), "schema_version": value,
             }))
-
-
-def test_single_cli_exports_stable_mock_records(tmp_path: Path, image: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.chdir(tmp_path)
-    args = ["inspect", image.name, "--mock", "defect", "--source-id", "=1+1", "--output-dir", "records"]
-    result, repeat = (CliRunner().invoke(app, args) for _ in range(2))
-    assert result.exit_code == repeat.exit_code == 0, result.output
-    output, another_output = (Path(run.stdout.strip()) for run in (result, repeat))
-    assert output.parent == another_output.parent == tmp_path / "records" and output != another_output
-    for name in ("inspection.json", "inspection.csv"):
-        assert (output / name).read_bytes() == (another_output / name).read_bytes()
-    item = json.loads((output / "inspection.json").read_bytes())["records"][0]
-    assert item["source_id"] == "=1+1" and item["provenance"]["mode"] == "mock"
-    with (output / "inspection.csv").open(encoding="utf-8", newline="") as stream:
-        row, = csv.DictReader(stream)
-    assert row["source_id"] == "'=1+1" and row["outcome"] == "review_required"
-    assert json.loads(row["detections_json"]) == item["detections"]
-
-
-def test_batch_cli_keeps_order_and_publishes_failures(tmp_path: Path, image: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.chdir(tmp_path)
-    monkeypatch.setenv("AIHUB_API_KEY", "sensitive-batch-secret")
-    manifest = tmp_path / "batch.jsonl"
-    request = {
-        "schema_version": 1, "request_id": "q1", "source_id": "camera-1", "image_path": image.name,
-        "expected_size": {"width": 80, "height": 40},
-        "sensor": {"source_id": "sensor-2", "values": {"temperature": 21.5}},
-        "metadata": {"lot": 4, "password": "sensitive-batch-secret"},
-    }
-    manifest.write_text("\n".join([
-        json.dumps(request), "{bad", json.dumps({**request, "schema_version": 2}),
-        json.dumps({**request, "request_id": "q2", "image_path": "missing.png"}),
-    ]), encoding="utf-8")
-    result = CliRunner().invoke(app, ["inspect", "--batch", manifest.name, "--mock", "empty", "--output-dir", "reports"])
-    assert result.exit_code == 1, result.output
-    assert "inspect images 0/4" in result.stderr and "inspect images 4/4" in result.stderr
-    output = Path(result.stdout.strip())
-    document = (output / "inspection.json").read_text(encoding="utf-8")
-    rows = json.loads(document)["records"]
-    assert [row["input_line"] for row in rows] == [1, 2, 3, 4]
-    assert [row["reason"] for row in rows] == ["simulated_prediction", "invalid_request", "invalid_request", "missing_image"]
-    assert rows[0]["sensor_source_id"] == "sensor-2" and rows[0]["metadata"]["lot"] == 4
-    assert "sensitive-batch-secret" not in document
-
-
-@pytest.mark.parametrize("changed_image", (False, True))
-def test_batch_resume_validates_image_bytes_and_rejects_changed_options(
-    tmp_path: Path, image: Path, monkeypatch: pytest.MonkeyPatch, changed_image: bool,
-) -> None:
-    monkeypatch.chdir(tmp_path)
-    manifest = tmp_path / "batch.jsonl"
-    row = request_for(Path(image.name)).model_dump_json()
-    manifest.write_text(f"{row}\n{row}\n", encoding="utf-8")
-    calls: list[str] = []
-    predict = MockPredictor.predict
-
-    def interrupt(self: MockPredictor, sample: Sample) -> Prediction:
-        calls.append(sample.image.name)
-        if len(calls) == 2:
-            raise KeyboardInterrupt
-        return predict(self, sample)
-
-    monkeypatch.setattr(MockPredictor, "predict", interrupt)
-    args = ["inspect", "--batch", manifest.name, "--mock", "defect", "--output-dir", "records"]
-    first = CliRunner().invoke(app, args)
-    assert first.exit_code == 130, first.output
-    attempt, = (tmp_path / "records").iterdir()
-    assert not (attempt / "reports").exists()
-    resume = args + ["--resume-from", str(attempt)]
-    mismatch = CliRunner().invoke(app, resume + ["--confidence", "0.5"])
-    assert mismatch.exit_code == 1 and "original manifest" in mismatch.stderr
-    if changed_image:
-        Image.new("RGB", (80, 40), "red").save(image)
-    second = CliRunner().invoke(app, resume)
-    assert second.exit_code == 0, second.output
-    assert len(calls) == (4 if changed_image else 3)
-    assert Path(second.stdout.strip()) == attempt / "reports"
-    assert CliRunner().invoke(app, resume).exit_code == 1
-
-
-def test_resume_rejects_corrupt_recovery_records(tmp_path: Path, image: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.chdir(tmp_path)
-    manifest = tmp_path / "batch.jsonl"
-    manifest.write_text(f"{request_for(Path(image.name)).model_dump_json()}\n", encoding="utf-8")
-
-    publish = records.write_result
-
-    def interrupt_after_checkpoint(path: Path, payload: dict[str, object]) -> None:
-        publish(path, payload)
-        raise KeyboardInterrupt
-
-    monkeypatch.setattr(records, "write_result", interrupt_after_checkpoint)
-    args = ["inspect", "--batch", manifest.name, "--mock", "empty", "--output-dir", "records"]
-    assert CliRunner().invoke(app, args).exit_code == 130
-    attempt, = (tmp_path / "records").iterdir()
-    journal, = (attempt / "recovery").iterdir()
-    original_document = json.loads(journal.read_bytes())
-    original_document["result"]["source_id"] = "altered"
-    journal.write_text(json.dumps(original_document), encoding="utf-8")
-    result = CliRunner().invoke(app, args + ["--resume-from", str(attempt)])
-    assert result.exit_code == 1 and "recovery record is invalid" in result.stderr
-    assert not (attempt / "reports").exists()
-
-
-def test_cli_only_loads_trusted_real_runs(tmp_path: Path, image: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    run, _ = make_run(tmp_path, ModelName.FASTER_RCNN)
-    monkeypatch.chdir(tmp_path)
-    predictor = AdapterFixture(ModelName.FASTER_RCNN)
-    monkeypatch.setattr(implementation, "load_predictor", lambda *_: predictor)
-    args = ["inspect", image.name, "--run", str(run)]
-    assert CliRunner().invoke(app, args).exit_code == 2
-    assert CliRunner().invoke(app, args + ["--trust-run", "--output-dir", str(run)]).exit_code == 1
-    assert predictor.calls == 0
-    result = CliRunner().invoke(app, args + ["--trust-run"])
-    assert result.exit_code == 0, result.output
-    document = json.loads((Path(result.stdout.strip()) / "inspection.json").read_bytes())
-    assert document["records"][0]["provenance"]["mode"] == "real"
-    assert document["records"][0]["outcome"] == "defect_detected"

@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "ict-pipeline"
 version = "0.1.0"
-description = "CLI for the ICT manufacturing defect detection pipeline"
+description = "Image-only PCB solder-joint inspection and research workflows"
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [
@@ -19,9 +19,11 @@ dependencies = [
 [project.optional-dependencies]
 preprocess = ["Pillow>=10", "openpyxl>=3.1"]
 test = ["pytest>=8", "Pillow>=10", "openpyxl>=3.1"]
-api = ["fastapi>=0.139,<1", "starlette>=1,<2", "python-multipart>=0.0.27,<1", "uvicorn>=0.46,<1", "Pillow>=10"]
+api = [
+    "fastapi>=0.139,<1", "starlette>=1,<2", "python-multipart>=0.0.27,<1", "uvicorn>=0.46,<1",
+    "Pillow>=10", "numpy", "scipy", "scikit-learn",
+]
 test-api = ["httpx>=0.28,<1"]
-mlflow = ["mlflow>=2.17,<4"]
 train-yolo = ["torch>=2.6", "torchvision>=0.21", "ultralytics==8.3.228"]
 train-yolo26 = ["torch==2.9.1", "torchvision==0.24.1", "ultralytics==8.4.218"]
 train-rf-detr = ["torch==2.9.1", "torchvision==0.24.1", "rfdetr[train]==1.12.1"]
@@ -44,7 +46,6 @@ namespaces = false
 "ict_pipeline.config" = ["default.yaml"]
 "ict_pipeline.data" = ["aihub_smt.yaml"]
 "ict_pipeline.models" = ["*.yaml", "pretrained_assets.json"]
-"ict_pipeline.api.dashboard" = ["*.html", "*.css", "*.mjs"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

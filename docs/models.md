@@ -49,7 +49,7 @@ Step 3.3 covers anomaly adapters and fit artifacts for the memory bank or learne
 
 ### Step 7.0 official assets and Pilot profiles
 
-The [machine-readable asset catalog](../src/ict_pipeline/models/pretrained_assets.json) pins the publisher URL, revision, filename, exact download bytes and publisher fingerprint. `ict weights list` reports expected paths and receipt presence locally. The reference Workspace has no staged Step 7.0 assets. The selected defaults total **3,088,636,452 bytes** including EfficientAD's auxiliary archive. Including YOLO26 m, RF-DETR Medium and Dinomaly Small, the complete catalog totals **3,626,130,275 bytes**. Reserve additional space for extracted Train images, temporary verified copies and Run checkpoints.
+The [machine-readable asset catalog](../src/ict_pipeline/models/pretrained_assets.json) pins the publisher URL, revision, filename, exact download bytes and publisher fingerprint. `ict weights list` reports expected paths and receipt presence locally. A fresh Workspace has no staged assets. The selected defaults total **3,088,636,452 bytes** including EfficientAD's auxiliary archive. Including YOLO26 m, RF-DETR Medium and Dinomaly Small, the complete catalog totals **3,626,130,275 bytes**. Reserve additional space for extracted Train images, temporary verified copies and Run checkpoints.
 
 | ICT model | Asset IDs and exact files | Download bytes and publisher fingerprint | Access and use |
 | --- | --- | --- | --- |
@@ -233,7 +233,7 @@ ict --workspace $Workspace --config $Core evaluate --run $Run --dataset $Draft -
 ict --workspace $Workspace --config $Core evaluate --run $Run --dataset $Draft --expected-id $DatasetId --artifact-sha256 $CheckpointSha --role research-validation --reuse $Evaluation
 ict --workspace $Workspace evaluation inspect $Evaluation
 ict --workspace $Workspace evaluation verify $Evaluation
-ict --workspace $Workspace compare --prepared $EvaluationA $EvaluationB $EvaluationC
+ict --workspace $Workspace compare $EvaluationA $EvaluationB $EvaluationC
 ```
 
 Select `inspection_region`, `defect_aware`, or `anomaly` with `evaluation population --task` to inspect other views. Evaluation takes its task and preprocessing from the Run. Checkpoint defaults to `best` for classification and detection and `last` for anomaly. Use `evaluate --profile <yaml>` to override `score_floor: 0.001`, `confidence: 0.25`, `match_iou: 0.5`, `anomaly_threshold: null`, `error_limit: 20`, `warmup: 0`, `bootstrap_replicates: 0` and `bootstrap_seed: 42`. Confidence and IoU apply to detection fixed-point metrics. `score_floor` is the detector capture floor and an AP input. Bootstrap is optional and resamples whole prepared groups for classification accuracy, detection localization recall or pooled anomaly AUROC. The `evaluation` extra declares NumPy, SciPy and scikit-learn, which are already present in the verified V2 environment.
@@ -318,6 +318,8 @@ Policy requirements can specify `min_defect_recall`, `max_normal_fpr`, `max_fnr`
 Step 5 consumers can verify the prediction contract, load calibration against the expected model and score contract, apply its stored parameters, and load policy against that contract and the calibration fingerprint. These are per-model research artifacts. See [artifact management](artifact-management.md#prepared-evaluation-artifacts). The reference verification uses the existing Windows Python 3.11 / PyTorch 2.9.1 CPU V2 environment and synthetic runs. The isolated role, calibration, and threshold calculations do not establish real PCB or GPU performance.
 
 ## Historical detector initialization and fine-tuning
+
+The legacy CLI examples in this section apply to the Step 9 checkout. Current training uses a pinned PreparedDataset and a V2 model ID. [Historical source](https://github.com/Sipsam/2026_ICT_Model/tree/1da6bf6e9674e2185f6f9166a2db72175a86caa4)
 
 Omitting `initialization` uses `scratch`. The packaged profiles specify that mode explicitly. To fine-tune, put a checkpoint from a provider you trust in a local cache outside the dataset and pipeline runs directories. Stage the file only after approval for any large download, and obtain its full SHA-256 from trusted publisher metadata or an independently verified copy. ICT reads the file from disk and performs no checkpoint downloads.
 

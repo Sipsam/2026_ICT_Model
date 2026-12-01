@@ -1,5 +1,7 @@
 # 최종화 유지보수 점검
 
+This page records historical research and commands. Use the original checkout to reproduce legacy CLI or API workflows. [Historical source and guide](https://github.com/Sipsam/2026_ICT_Model/blob/1da6bf6e9674e2185f6f9166a2db72175a86caa4/docs/maintenance-audit.md)
+
 ## 작업 전 상태와 디렉터리
 
 작업은 `main`의 `fad06e3`에서 시작했다. 당시 로컬 HEAD와 확인한 원격 `main`은 같은 커밋이었다. 스테이징된 변경은 없었고 `.gitignore`의 최종 아카이브 무시 규칙만 수정되어 있었다. 최종 규칙은 보호 범위를 `/outputs/final/` 전체로 적용한다.

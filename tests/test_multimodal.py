@@ -4,11 +4,9 @@ from datetime import timedelta
 from pathlib import Path
 
 import pytest
-from typer.testing import CliRunner
 
 from ict_pipeline import smoke
 from ict_pipeline.classification.sensors import SampleIssue
-from ict_pipeline.cli import app
 from ict_pipeline.data.preprocessing.common import CsvRow, write_csv, write_json
 from ict_pipeline.data.preprocessing.leakage import AnalysisConfig, analyze_leakage
 from ict_pipeline.data.preprocessing.policy import SENSOR_FIELDS, label_policy
@@ -16,7 +14,7 @@ from ict_pipeline.data.preprocessing.revision import read_dataset_seal
 from ict_pipeline.data.preprocessing.split import SplitConfig, plan_split
 from ict_pipeline.inspection.contracts import SensorInput
 from ict_pipeline.models.optimization.config import Augmentation, Geometric
-from ict_pipeline.multimodal.audit import Cohort, audit_cohort, audit_report
+from ict_pipeline.multimodal.audit import audit_cohort, audit_report
 from ict_pipeline.multimodal.contracts import SensorSequence, sensor_step
 from ict_pipeline.multimodal.dataset import MultimodalDataset, collate
 from ict_pipeline.multimodal.features import FEATURE_NAMES, statistical_features
@@ -265,33 +263,6 @@ def test_product_model_accepts_real_dataset_views_on_synthetic_files(tmp_path: P
             assert not batch.sensor_observed[0][0][0]
     dataset = MultimodalDataset(cohort, root, "validation", mode="paired", preprocessing=state)
     assert model(collate((dataset[0],))).split == "validation"
-
-
-def test_cli_audit_and_resumable_index(tmp_path: Path) -> None:
-    root = tmp_path / "source"
-    rows = (make_sample(root, 1), make_sample(root, 2))
-    manifest = _manifest(tmp_path / "manifest.csv", *rows)
-    checkpoint = tmp_path / "cache.sqlite"
-
-    def interrupt(done: int, total: int | None) -> None:
-        if done == 1:
-            raise KeyboardInterrupt
-
-    with pytest.raises(KeyboardInterrupt):
-        audit_cohort(root, manifest, checkpoint=checkpoint, progress=interrupt)
-    out = tmp_path / "output"
-    args = ["multimodal", "audit", "--root", str(root), "--manifest", str(manifest), "--out", str(out),
-            "--export-index", "--checkpoint", str(checkpoint)]
-    result = CliRunner().invoke(app, args)
-    assert result.exit_code == 0, result.output
-    assert json.loads(result.stdout)["verified_pairs"] == 2
-    assert "2/2" in result.stderr
-    saved = Cohort.load(out / "cohort.json")
-    assert saved == audit_cohort(root, manifest)
-    assert CliRunner().invoke(app, args).exit_code == 2
-    # A removed workbook invalidates its cached observation.
-    (root / rows[0]["sensor_path"]).unlink()
-    assert audit_cohort(root, manifest, checkpoint=checkpoint).records[0].sequence is None
 
 
 def test_optional_cpu_tensor_shapes_and_dtypes(tmp_path: Path) -> None:

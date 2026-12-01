@@ -1,5 +1,7 @@
 # Multimodal inspection and evaluation
 
+This page records historical research and commands. Use the original checkout to reproduce legacy CLI or API workflows. [Historical source and guide](https://github.com/Sipsam/2026_ICT_Model/blob/1da6bf6e9674e2185f6f9166a2db72175a86caa4/docs/multimodal-inference.md)
+
 ## Integration audit and schema plan
 
 The existing image inspection service verifies image bytes and reuses the detector evaluation adapters for original-image boxes. Its version 1 sensor field carries source metadata. It supplies neither a sensor window nor evidence of a pairing. Product inference already has a label-free `ProductInput`, branch availability masks, and a `MultimodalModel.predict` method. Its tensor-only checkpoint loader validates the architecture, preprocessing fingerprint, and parameter shapes. The product integration will reuse these interfaces and keep detection filtering and coordinate validation in the existing service.
