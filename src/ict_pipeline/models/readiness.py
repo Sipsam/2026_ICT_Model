@@ -48,11 +48,33 @@ STEP6_CODE = {
 }
 
 
+# Code identities of the Step 7.3 checkout immediately before adding new scales.
+PRE_MULTISCALE_CODE = {
+    "models/registry.py": ("40042c8f090ce946d64de080627c668db39d1ccb8319d248c9612d9739e503be",
+                           "e0a636280337b4ff98bd9e098b54e1c327bc0be5f8cb598445bb7fb8938ee7d2"),
+    "models/detection/config.py": ("a782f27f4f98ce6d0fce20f48bece12387d59b9b2e651f400d2baf29bef81156",
+                                   "07281782cb8b8e2cd22ad679c4b1f3a662749d1d2de35777c2097c4a301c1aa4"),
+    "models/detection/rf_detr.py": ("993f2cc7abbc6f7cc25240640083d4a8cc3e702aeb9f6d4fc241efadf3ac30c6",
+                                    "0cbf20e7f0f83ba4c6839e8dfc5912ae36c1c5d9087324bac4b1b66a5e92bca0"),
+    "models/detection/training.py": ("e278d2e6f04a3687a774dd76e6c393090e95f88ce0f452ecc23a62ead734745e",
+                                      "0a82d9ba32590a9d15be9fd4dd5f6ddf0e9fa3c62d6f6dbeb311d0460a43810c"),
+    "models/roi/adapter.py": ("78f9a6386f2cfc749eb42e112f1739706dbc6e971aec9a79abeaafc47aea0854",
+                              "adb720a97c27153e73543ddb534ef43ba8419d26ed503e9d992ede05ad5dcd0e"),
+    "models/roi/checkpoint.py": ("c5f010476b3dd7af691fe5463f3df86bbabd167332ee728fa9caf408a83c0874",
+                                 "fd4456c9247e1260451021d1dacbe146510c5bad001f96aa6748e74b78020f41"),
+    "models/roi/training.py": ("b6c6278a30b1d021c0b284894452417d42fe884c924689fc7e586097aa5b6bf3",
+                               "c2fde80cd512709fdfaf1394142d17a2905bf3dee3d8aa948a548594f53f1f6d"),
+    "models/readiness.py": ("87f136b1f8138eef5cd233921581e53c1ba887f122220b61cc89add5d7254dad",
+                            "369411c84e7cc543278c9acc6ce60ef5def3c5670620a880b56c280d76917ad2"),
+}
+
+
 def step6_resume_candidate(current: dict, saved: dict) -> dict:
     code = current["code"].copy()
     pinned = saved["code"]
-    for path, fingerprints in STEP6_CODE.items():
-        if path in code and pinned.get(path) in fingerprints:
+    for path in code:
+        if (pinned.get(path) in STEP6_CODE.get(path, ())
+                or pinned.get(path) in PRE_MULTISCALE_CODE.get(path, ())):
             code[path] = pinned[path]
     for added in ("models/detection/initialization.py", "models/readiness.py"):
         if added in code and added not in pinned:

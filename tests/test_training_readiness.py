@@ -250,14 +250,34 @@ def test_checked_in_pilot_templates_resolve():
         assert detection(root / f"{model}.yaml").resolved(model).limits("pilot")[0]
     for model in AnomalyModel:
         assert anomaly(root / f"{model}.yaml").resolved(model).limits("pilot")[0]
+    assert detection(root / "rf_detr_large.yaml").resolved(DetectionModel.RF_DETR).image_size == 704
+    assert anomaly(root / "efficientad_medium.yaml").resolved(AnomalyModel.EFFICIENTAD).scale == "medium"
+    large = pretrained_assets.assets()["rf-detr-large"]
+    assert REGISTRY[DetectionModel.RF_DETR].weight_for_scale("Large") == large["filename"]
 
 
-def test_step6_resume_keeps_the_rest_of_the_contract_pinned():
-    from ict_pipeline.models.readiness import STEP6_CODE, step6_resume_candidate
+def test_rf_detr_position_resize_requires_the_selected_native_grid(cpu):
+    pytest.importorskip("rfdetr")
+    from ict_pipeline.models.detection.rf_detr import POSITION_EMBEDDINGS, resize_pretrained_grid
 
-    file = "models/detection/yolo26.py"
+    embeddings = cpu.arange(20, dtype=cpu.float32).reshape(1, 5, 4)
+    state = {POSITION_EMBEDDINGS: embeddings, "other": embeddings}
+    with pytest.raises(TrainingError, match="official grid"):
+        resize_pretrained_grid(state, source_grid=3, target_grid=2)
+    resize_pretrained_grid(state, source_grid=2, target_grid=3)
+    assert state[POSITION_EMBEDDINGS].shape == (1, 10, 4)
+    assert cpu.equal(state[POSITION_EMBEDDINGS][:, :1], embeddings[:, :1])
+    assert state["other"] is embeddings
+
+
+@pytest.mark.parametrize("baseline", ["step6", "pre_multiscale"])
+def test_step6_resume_keeps_the_rest_of_the_contract_pinned(baseline):
+    from ict_pipeline.models.readiness import PRE_MULTISCALE_CODE, STEP6_CODE, step6_resume_candidate
+
+    file = "models/detection/rf_detr.py"
+    known = STEP6_CODE if baseline == "step6" else PRE_MULTISCALE_CODE
     saved = {"development": {"identity": "original"}, "device": "cpu",
-             "code": {file: STEP6_CODE[file][1], "other.py": "unchanged"}}
+             "code": {file: known[file][1], "other.py": "unchanged"}}
     current = {**saved, "code": {file: "step7", "other.py": "unchanged",
                                   "models/detection/initialization.py": "new", "models/readiness.py": "new"}}
     assert step6_resume_candidate(current, saved) == saved

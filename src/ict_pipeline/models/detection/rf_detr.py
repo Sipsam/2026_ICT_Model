@@ -14,6 +14,22 @@ from ..contracts import TrainingError
 
 MEAN = (0.485, 0.456, 0.406)
 STD = (0.229, 0.224, 0.225)
+POSITION_EMBEDDINGS = "backbone.0.encoder.encoder.embeddings.position_embeddings"
+
+
+def resize_pretrained_grid(state, source_grid: int, target_grid: int) -> None:
+    if source_grid == target_grid:
+        return
+    from rfdetr.models.weights import interpolate_position_embeddings
+
+    embeddings = state.get(POSITION_EMBEDDINGS)
+    if (not isinstance(embeddings, torch.Tensor) or embeddings.ndim != 3
+            or embeddings.shape[:2] != (1, source_grid ** 2 + 1)
+            or not embeddings.is_floating_point() or not embeddings.isfinite().all()):
+        raise TrainingError("RF-DETR positional embeddings do not match the selected scale's official grid.")
+    resized = {POSITION_EMBEDDINGS: embeddings}
+    interpolate_position_embeddings(resized, target_grid)
+    state.update(resized)
 
 
 class RFDETR:
@@ -61,6 +77,9 @@ class RFDETR:
 
             state = trained_state(training, 91)
             source_cfg = self.model_config(cfg, "cpu")
+            if cfg.scale in ("Medium", "Large"):
+                native_grid = type(source_cfg).model_fields["positional_encoding_size"].default
+                resize_pretrained_grid(state, native_grid, source_cfg.positional_encoding_size)
             source_cfg.num_classes = 90
             source = RFDETRModelModule(source_cfg, TrainConfig(dataset_dir=".", use_ema=False),
                                         load_encoder_weights=False)

@@ -212,9 +212,9 @@ def _fit(request: Request, store: RunStore, metadata: dict, progress: Progress, 
     model = classifier.model.to(device)
     train = CropDataset(train_rows, dataset.identity, "train", preprocess, config.horizontal_flip)
     val = CropDataset(val_rows, dataset.identity, "validation", preprocess)
-    if (request.model == ClassificationModel.EFFICIENTNET and config.strategy == "full"
+    if (backend.adapter == "EfficientNetV2" and config.strategy == "full"
             and config.image_size == 32 and (resources.batch_size == 1 or len(train) % resources.batch_size == 1)):
-        raise TrainingError("EfficientNetV2-S full tuning at 32 pixels needs at least two samples in every batch. Increase image_size.")
+        raise TrainingError("EfficientNetV2 full tuning at 32 pixels needs at least two samples in every batch. Increase image_size.")
     parameters = classifier.parameter_counts()
     if classifier.source_tensor_count is not None:
         metadata["weight_transfer"] = {

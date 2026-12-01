@@ -162,7 +162,7 @@ def _fit(request: Request, store: RunStore, metadata: dict, progress: Progress, 
     model_record = {
         "id": request.model, "family": backend.family, "architecture": backend.architecture.format(scale=cfg.scale),
         "scale": cfg.scale, "backend": backend.library, "backend_version": libraries[backend.library],
-        "libraries": libraries, "candidate_weight_id": backend.weight_id.format(scale=cfg.scale.lower()),
+        "libraries": libraries, "candidate_weight_id": backend.weight_for_scale(cfg.scale),
     }
     root = Path(__file__).parents[2]
     code = (*Path(__file__).parent.glob("*.py"), root / "models/registry.py", root / "data/prepared_dataset.py",

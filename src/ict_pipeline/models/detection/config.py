@@ -49,8 +49,8 @@ class DetectionConfig(BaseModel):
             raise TrainingError("This RF-DETR profile uses the official AdamW optimizer.")
         if self.checkpoint and self.checkpoint.trusted_pickle and name != DetectionModel.YOLO:
             raise TrainingError("Native Ultralytics pickle is supported only by YOLO26.")
-        if self.checkpoint and name == DetectionModel.RF_DETR and scale not in ("Small", "Medium"):
-            raise TrainingError("Pinned RF-DETR COCO initialization supports Small and Medium.")
+        if self.checkpoint and name == DetectionModel.RF_DETR and scale not in ("Small", "Medium", "Large"):
+            raise TrainingError("Pinned RF-DETR COCO initialization supports Small, Medium and Large.")
         return self.model_copy(update={"scale": scale})
 
     def limits(self, stage: str) -> tuple[int | None, int | None]:

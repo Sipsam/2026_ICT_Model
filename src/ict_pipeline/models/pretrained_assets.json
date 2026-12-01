@@ -41,7 +41,23 @@
     "publisher_fingerprint": "sha256:401cea9ab23ad19246ff7744859816bc599f350e93c9dd30367b6f0a0745d0b7",
     "license": "AGPL-3.0 / Ultralytics Enterprise",
     "format": "ultralytics_pickle",
-    "license_reference": "https://www.ultralytics.com/license"
+    "license_reference": "https://www.ultralytics.com/license",
+    "research_review": "Step 7.3 acquisition pending. Ultralytics' published R&D guidance calls for AGPL-3.0 licensing of the project or an Enterprise license. ICT has no recorded basis under either option."
+  },
+  {
+    "id": "yolo26-l",
+    "model": "yolo26",
+    "scale": "l",
+    "architecture": "yolo26l.yaml",
+    "filename": "yolo26l.pt",
+    "url": "https://github.com/ultralytics/assets/releases/download/v8.4.0/yolo26l.pt",
+    "revision": "v8.4.0",
+    "bytes": 53211173,
+    "publisher_fingerprint": "sha256:9fe3c544f2b19bebad7ea41e76d7ad3d88b7c2f10d11d24430c5311f6b32db26",
+    "license": "AGPL-3.0 / Ultralytics Enterprise",
+    "format": "ultralytics_pickle",
+    "license_reference": "https://www.ultralytics.com/license",
+    "research_review": "Step 7.3 acquisition pending. Ultralytics' published R&D guidance calls for AGPL-3.0 licensing of the project or an Enterprise license. ICT has no recorded basis under either option."
   },
   {
     "id": "rf-detr-small",
@@ -72,6 +88,20 @@
     "license_reference": "https://rfdetr.roboflow.com/latest/faq/"
   },
   {
+    "id": "rf-detr-large",
+    "model": "rf_detr",
+    "scale": "Large",
+    "architecture": "RFDETRLarge",
+    "filename": "rf-detr-large-2026.pth",
+    "url": "https://repo.roboflow.com/rfdetr/rf-detr-large-2026.pth",
+    "revision": "1.12.1-COCO",
+    "bytes": 135954129,
+    "publisher_fingerprint": "md5:5cb72153541cbcb9aa6efa26222acc75",
+    "license": "Apache-2.0",
+    "format": "state_dict",
+    "license_reference": "https://rfdetr.roboflow.com/latest/faq/"
+  },
+  {
     "id": "dinov3-small",
     "model": "dinov3_vits16",
     "scale": "ViT-S/16",
@@ -81,6 +111,36 @@
     "revision": "3bf4720a82ec2066db88137180ff1f83a675cef0",
     "bytes": 86362376,
     "publisher_fingerprint": "sha256:2a1ec16ae28ffa07bc0ead0241ee7df9fc26451fe6f9f839b7b3afa0a906b040",
+    "license": "DINOv3 License",
+    "format": "safetensors",
+    "license_reference": "https://github.com/facebookresearch/dinov3/blob/main/LICENSE.md",
+    "research_review": "Step 7.3 acquisition pending authorized acceptance of Meta's DINOv3 agreement and access confirmation. The catalog pins the official timm conversion."
+  },
+  {
+    "id": "dinov3-base",
+    "model": "dinov3_vitb16",
+    "scale": "ViT-B/16",
+    "architecture": "vit_base_patch16_dinov3.lvd1689m",
+    "filename": "model.safetensors",
+    "url": "https://huggingface.co/timm/vit_base_patch16_dinov3.lvd1689m/resolve/c6a5fb7d12bbd3cf3b0079253141c3332aaed7da/model.safetensors",
+    "revision": "c6a5fb7d12bbd3cf3b0079253141c3332aaed7da",
+    "bytes": 342579728,
+    "publisher_fingerprint": "sha256:1f9ed8a2378d65e24bb710ba522ac9fa7be4e036d7aefb4384ce022833926332",
+    "license": "DINOv3 License",
+    "format": "safetensors",
+    "license_reference": "https://github.com/facebookresearch/dinov3/blob/main/LICENSE.md",
+    "research_review": "Step 7.3 acquisition pending authorized acceptance of Meta's DINOv3 agreement and access confirmation. The catalog pins the official timm conversion."
+  },
+  {
+    "id": "dinov3-large",
+    "model": "dinov3_vitl16",
+    "scale": "ViT-L/16",
+    "architecture": "vit_large_patch16_dinov3.lvd1689m",
+    "filename": "model.safetensors",
+    "url": "https://huggingface.co/timm/vit_large_patch16_dinov3.lvd1689m/resolve/30c1109559f65dea34316b0d4842d35c5771fe11/model.safetensors",
+    "revision": "30c1109559f65dea34316b0d4842d35c5771fe11",
+    "bytes": 1212347640,
+    "publisher_fingerprint": "sha256:45172f209c9583c40538afc26b60a07033e6fcc2e8c30228338e6b2e932e7941",
     "license": "DINOv3 License",
     "format": "safetensors",
     "license_reference": "https://github.com/facebookresearch/dinov3/blob/main/LICENSE.md",
@@ -102,6 +162,21 @@
     "research_review": "Used for Step 7.2 noncommercial research under the model card's CC BY-NC 4.0 terms."
   },
   {
+    "id": "convnextv2-base",
+    "model": "convnextv2_base",
+    "scale": "Base",
+    "architecture": "convnextv2_base.fcmae_ft_in1k",
+    "filename": "model.safetensors",
+    "url": "https://huggingface.co/timm/convnextv2_base.fcmae_ft_in1k/resolve/7b29800e499fdc06de5b612970f3384dc8d29ca5/model.safetensors",
+    "revision": "7b29800e499fdc06de5b612970f3384dc8d29ca5",
+    "bytes": 354909632,
+    "publisher_fingerprint": "sha256:ec152f1e375edc2b3dfac7a81155a449b4c5cbb7c5cf0b9494838f6c87518d73",
+    "license": "CC BY-NC 4.0",
+    "format": "safetensors",
+    "license_reference": "https://huggingface.co/timm/convnextv2_base.fcmae_ft_in1k",
+    "research_review": "Acquisition approved for noncommercial research under the model card CC BY-NC 4.0 terms."
+  },
+  {
     "id": "efficientnetv2-s",
     "model": "efficientnetv2_s",
     "scale": "S",
@@ -111,6 +186,20 @@
     "revision": "IMAGENET1K_V1",
     "bytes": 86721253,
     "publisher_fingerprint": "sha256-prefix:dd5fe13b",
+    "license": "Provider terms review required",
+    "format": "state_dict",
+    "license_reference": "https://github.com/pytorch/vision/tree/v0.24.1#pre-trained-model-license"
+  },
+  {
+    "id": "efficientnetv2-m",
+    "model": "efficientnetv2_m",
+    "scale": "M",
+    "architecture": "efficientnet_v2_m",
+    "filename": "efficientnet_v2_m-dc08266a.pth",
+    "url": "https://download.pytorch.org/models/efficientnet_v2_m-dc08266a.pth",
+    "revision": "IMAGENET1K_V1",
+    "bytes": 218114489,
+    "publisher_fingerprint": "sha256-prefix:dc08266a",
     "license": "Provider terms review required",
     "format": "state_dict",
     "license_reference": "https://github.com/pytorch/vision/tree/v0.24.1#pre-trained-model-license"
@@ -144,6 +233,22 @@
     "member": "efficientad_pretrained_weights/pretrained_teacher_small.pth",
     "license_reference": "https://github.com/open-edge-platform/anomalib/issues/3710",
     "research_review": "Official public Anomalib release acquired for Step 7.2 internal research. Teacher-specific permission and redistribution terms remain unresolved."
+  },
+  {
+    "id": "efficientad-medium",
+    "model": "efficientad",
+    "scale": "medium",
+    "architecture": "pretrained_teacher_medium",
+    "filename": "efficientad_pretrained_weights.zip",
+    "url": "https://github.com/open-edge-platform/anomalib/releases/download/efficientad_pretrained_weights/efficientad_pretrained_weights.zip",
+    "revision": "efficientad_pretrained_weights",
+    "bytes": 39960466,
+    "publisher_fingerprint": "sha256:c09aeaa2b33f244b3261a5efdaeae8f8284a949470a4c5a526c61275fe62684a",
+    "license": "Provider terms review required",
+    "format": "state_dict",
+    "member": "efficientad_pretrained_weights/pretrained_teacher_medium.pth",
+    "license_reference": "https://github.com/open-edge-platform/anomalib/issues/3710",
+    "research_review": "Official public Anomalib release approved for Step 7.3 internal research. Teacher-specific permission and redistribution terms remain unresolved."
   },
   {
     "id": "imagenette2",

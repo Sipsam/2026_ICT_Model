@@ -20,7 +20,7 @@ def model_record(name: ClassificationModel, backend: ClassificationBackend, libr
     return {
         "id": str(name), "family": backend.family, "architecture": backend.architecture, "scale": backend.scale,
         "backend": backend.library, "backend_version": libraries[backend.library], "weight_id": backend.weight_id,
-        "pooling": "class_token" if name == ClassificationModel.DINOV3 else "global_average",
+        "pooling": "class_token" if backend.adapter == "DINOv3" else "global_average",
     }
 
 

@@ -157,10 +157,10 @@ class DINOv3(TimmClassifier):
 
 class EfficientNetV2(ClassificationAdapter):
     def create(self, backend: ClassificationBackend, size: int) -> tuple[nn.Module, Preprocessing]:
-        from torchvision.models import EfficientNet_V2_S_Weights, efficientnet_v2_s
+        from torchvision.models import get_model, get_weight
 
-        model = efficientnet_v2_s(weights=None)
-        official = EfficientNet_V2_S_Weights.IMAGENET1K_V1.transforms()
+        model = get_model(backend.architecture, weights=None)
+        official = get_weight(backend.weight_id).transforms()
         return model, Preprocessing(
             size, tuple(official.mean), tuple(official.std), official.interpolation.value,
             (official.crop_size[0],) * 2, None, tuple(official.resize_size), "center",

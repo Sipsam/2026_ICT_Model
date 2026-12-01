@@ -15,8 +15,12 @@ if TYPE_CHECKING:
 
 class ClassificationModel(StrEnum):
     DINOV3 = "dinov3_vits16"
+    DINOV3_BASE = "dinov3_vitb16"
+    DINOV3_LARGE = "dinov3_vitl16"
     CONVNEXT = "convnextv2_tiny"
+    CONVNEXT_BASE = "convnextv2_base"
     EFFICIENTNET = "efficientnetv2_s"
+    EFFICIENTNET_MEDIUM = "efficientnetv2_m"
 
 
 class DetectionModel(StrEnum):
@@ -81,6 +85,11 @@ class DetectionBackend(Backend):
     library: str
     weight_id: str
     pinned_version: str
+
+    def weight_for_scale(self, scale: str) -> str:
+        if self.library == "rfdetr" and scale == "Large":
+            return "rf-detr-large-2026.pth"
+        return self.weight_id.format(scale=scale.lower())
 
     def versions(self) -> dict[str, str]:
         versions = super().versions()
@@ -164,20 +173,37 @@ REGISTRY: dict[ModelName | ClassificationModel | DetectionModel | AnomalyModel, 
         "detection.rf_detr", "RFDETR", "coco_view", "train-rf-detr",
         ("torch", "torchvision", "rfdetr", "transformers", "pytorch-lightning", "Pillow", "numpy"),
         "Apache-2.0 (standard sizes)", "ict-detection-state-v1", "ICT Validation metric", ("cpu", "cuda"),
-        family="RF-DETR", architecture="RFDETR{scale}", scales=("Nano", "Small", "Medium"),
+        family="RF-DETR", architecture="RFDETR{scale}", scales=("Nano", "Small", "Medium", "Large"),
         library="rfdetr", weight_id="rf-detr-{scale}.pth", pinned_version="1.12.1",
     ),
     ClassificationModel.DINOV3: _classifier(
         "DINOv3", "DINOv3", "vit_small_patch16_dinov3.lvd1689m", "ViT-S/16", "timm",
         "lvd1689m", "DINOv3 License", "Requires authorized acceptance and permitted downstream use",
     ),
+    ClassificationModel.DINOV3_BASE: _classifier(
+        "DINOv3", "DINOv3", "vit_base_patch16_dinov3.lvd1689m", "ViT-B/16", "timm",
+        "lvd1689m", "DINOv3 License", "Requires authorized acceptance and permitted downstream use",
+    ),
+    ClassificationModel.DINOV3_LARGE: _classifier(
+        "DINOv3", "DINOv3", "vit_large_patch16_dinov3.lvd1689m", "ViT-L/16", "timm",
+        "lvd1689m", "DINOv3 License", "Requires authorized acceptance and permitted downstream use",
+    ),
     ClassificationModel.CONVNEXT: _classifier(
         "TimmClassifier", "ConvNeXt V2", "convnextv2_tiny.fcmae_ft_in1k", "Tiny", "timm",
+        "fcmae_ft_in1k", "CC BY-NC 4.0", "Noncommercial only absent separate rights",
+    ),
+    ClassificationModel.CONVNEXT_BASE: _classifier(
+        "TimmClassifier", "ConvNeXt V2", "convnextv2_base.fcmae_ft_in1k", "Base", "timm",
         "fcmae_ft_in1k", "CC BY-NC 4.0", "Noncommercial only absent separate rights",
     ),
     ClassificationModel.EFFICIENTNET: _classifier(
         "EfficientNetV2", "EfficientNetV2", "efficientnet_v2_s", "S", "torchvision",
         "EfficientNet_V2_S_Weights.IMAGENET1K_V1", "Provider terms review required",
+        "Requires separate verification of weight and training-data terms",
+    ),
+    ClassificationModel.EFFICIENTNET_MEDIUM: _classifier(
+        "EfficientNetV2", "EfficientNetV2", "efficientnet_v2_m", "M", "torchvision",
+        "EfficientNet_V2_M_Weights.IMAGENET1K_V1", "Provider terms review required",
         "Requires separate verification of weight and training-data terms",
     ),
 }
