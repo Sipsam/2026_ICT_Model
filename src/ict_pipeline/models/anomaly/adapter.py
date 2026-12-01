@@ -77,6 +77,7 @@ class PatchCore:
         module = Patchcore(backbone=encoder, layers=config.feature_layers, pre_trained=False,
                            coreset_sampling_ratio=config.coreset_ratio, num_neighbors=config.neighbors,
                            **COMPONENTS_DISABLED)
+        module.model.feature_extractor.requires_grad_(False)
         if weights is not None:
             from timm import create_model
 

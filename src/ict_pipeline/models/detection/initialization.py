@@ -68,14 +68,15 @@ def trained_state(training, classes: int) -> dict:
     return state
 
 
-def transfer(state, reference, target, reset_prefixes, metadata) -> None:
+def transfer(state, reference, target, reset_prefixes, metadata, *, default_buffers: tuple[str, ...] = ()) -> None:
     expected, initialized = reference.state_dict(), target.state_dict()
     reset = {key for key in initialized if key.startswith(reset_prefixes)}
     if not reset or expected.keys() != initialized.keys():
         raise TrainingError("The detector source and target layouts do not have the expected prediction heads.")
     missing = expected.keys() - state.keys()
     unexpected = state.keys() - expected.keys()
-    retained = initialized.keys() - reset
+    defaulted = missing.intersection(default_buffers)
+    retained = initialized.keys() - reset - defaulted
     incompatible = [
         key for key in expected.keys() & state.keys()
         if not isinstance(state[key], torch.Tensor) or state[key].shape != expected[key].shape
@@ -89,7 +90,9 @@ def transfer(state, reference, target, reset_prefixes, metadata) -> None:
         "loaded_tensors": len(retained), "reset_keys": sorted(reset), "missing_keys": sorted(missing),
         "unexpected_keys": sorted(map(str, unexpected)), "incompatible_keys": sorted(incompatible),
     }
-    if missing or unexpected or incompatible:
+    if defaulted:
+        metadata["weight_transfer"]["defaulted_buffers"] = sorted(defaulted)
+    if missing - defaulted or unexpected or incompatible:
         metadata["weight_transfer"]["loaded_tensors"] = 0
         raise TrainingError("Pinned detector tensors do not match the selected architecture and source head.")
     target.load_state_dict({key: state[key] if key in retained else initialized[key] for key in initialized}, strict=True)

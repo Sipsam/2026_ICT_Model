@@ -217,6 +217,7 @@ def _fit(request, store, metadata, progress, started, *, dry_run=False):
         if not aux_path.is_dir() or fingerprint_path(aux_path) != cfg.auxiliary.sha256:
             raise TrainingError("EfficientAD auxiliary ImageFolder fingerprint mismatch.")
     if device.startswith("cuda:"):
+        torch.cuda.init()
         torch.cuda.reset_peak_memory_stats(device)
 
     def budget(projected_bytes: int = 0):

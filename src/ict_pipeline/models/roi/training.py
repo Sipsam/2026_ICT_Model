@@ -169,6 +169,7 @@ def _fit(request: Request, store: RunStore, metadata: dict, progress: Progress, 
     precision = "fp32" if resources.precision == "auto" else resources.precision
     device = resolve_torch_device(torch, resources.device, backend.devices, precision=precision)
     if device.startswith("cuda:"):
+        torch.cuda.init()
         torch.cuda.reset_peak_memory_stats(device)
     _check_budget(resources, device, started)
     draft_root = Workspace(request.workspace.path(request.draft))

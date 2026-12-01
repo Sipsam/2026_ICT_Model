@@ -139,6 +139,7 @@ def test_real_detector_tensor_layout_and_head_reset(tmp_path, cpu, name, scale):
     config = DetectionConfig(scale=scale, image_size=64).resolved(name)
     target = adapter.state_model(adapter.build(config, "cpu"))
     source = target.state_dict()
+    source_omissions = []
     if name == DetectionModel.YOLO:
         source = adapter.build(config, "cpu", source_classes=80).state_dict()
     elif name == DetectionModel.RF_DETR:
@@ -148,6 +149,8 @@ def test_real_detector_tensor_layout_and_head_reset(tmp_path, cpu, name, scale):
         settings = adapter.model_config(config, "cpu")
         settings.num_classes = 90
         source = RFDETRModelModule(settings, TrainConfig(dataset_dir="."), load_encoder_weights=False).model.state_dict()
+        assert source.pop("_kp_active_mask").numel() == 0
+        source_omissions = ["_kp_active_mask"]
     else:
         source = adapter._model(config.image_size, 91).state_dict()
     checkpoint = tmp_path / "fixture.pth"
@@ -160,6 +163,8 @@ def test_real_detector_tensor_layout_and_head_reset(tmp_path, cpu, name, scale):
     loaded = adapter.state_model(adapter._initialize(training))
     transfer = training.metadata["weight_transfer"]
     assert transfer["loaded_tensors"] > 0 and transfer["reset_keys"]
+    assert transfer["missing_keys"] == source_omissions
+    assert transfer.get("defaulted_buffers", []) == source_omissions
     retained = next(key for key in source if key not in transfer["reset_keys"] and source[key].ndim == 4)
     assert cpu.equal(loaded.state_dict()[retained], source[retained])
     assert any(loaded.state_dict()[key].shape != source[key].shape for key in transfer["reset_keys"])
@@ -176,7 +181,7 @@ def test_real_detector_tensor_layout_and_head_reset(tmp_path, cpu, name, scale):
     training = fixture_training(name, config, checkpoint, tmp_path)
     with pytest.raises(TrainingError, match="architecture and source head"):
         adapter._initialize(training)
-    assert training.metadata["weight_transfer"]["missing_keys"] == [retained]
+    assert training.metadata["weight_transfer"]["missing_keys"] == sorted([*source_omissions, retained])
     if name == DetectionModel.YOLO:
         training = fixture_training(name, config, checkpoint, tmp_path, format="ultralytics_pickle")
         with pytest.raises(TrainingError, match="published SHA-256"):

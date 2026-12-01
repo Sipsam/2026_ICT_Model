@@ -64,8 +64,11 @@ class RFDETR:
             source_cfg.num_classes = 90
             source = RFDETRModelModule(source_cfg, TrainConfig(dataset_dir=".", use_ema=False),
                                         load_encoder_weights=False)
+            # Detection checkpoints published before keypoint support omit this empty schema buffer.
+            default_buffers = ("_kp_active_mask",) if not source_cfg.use_grouppose_keypoints else ()
             transfer(state, source.model, target.model,
-                     ("class_embed.", "transformer.enc_out_class_embed."), training.metadata)
+                     ("class_embed.", "transformer.enc_out_class_embed."), training.metadata,
+                     default_buffers=default_buffers)
         return target
 
     @staticmethod

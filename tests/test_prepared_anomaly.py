@@ -106,6 +106,7 @@ def test_official_anomaly_cli_reload(prepared, cpu, monkeypatch, name):
         assert resumed["history"][-1]["effective"]["loss"]["loss"] > 0
         metadata = resumed
     else:
+        assert metadata["parameters"]["trainable"] == 0
         assert metadata["history"][0]["effective"]["memory_bank_size"] >= 3
     assert metadata["status"] == "completed"
     assert metadata["validation_metrics"]["research_pooled"]["auroc"] is not None
