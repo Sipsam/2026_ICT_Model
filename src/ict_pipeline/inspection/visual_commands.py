@@ -7,7 +7,6 @@ from contextlib import redirect_stdout
 from copy import deepcopy
 from dataclasses import replace
 from pathlib import Path
-from time import perf_counter
 from typing import Annotated
 
 import typer
@@ -62,8 +61,8 @@ def inspect_command(
     visualize: Annotated[bool, typer.Option(help="Save overlay and heatmaps with --visual-output.")] = False,
 ) -> None:
     """Inspect original images with one loaded visual composition."""
-    if (visual_config is None) == (bundle is None):
-        raise typer.BadParameter("Choose exactly one of --visual-config and --bundle.")
+    if visual_config is not None and bundle is not None:
+        raise typer.BadParameter("Choose at most one of --visual-config and --bundle.")
     if expected_bundle_id is not None and bundle is None:
         raise typer.BadParameter("--expected-bundle-id requires --bundle.")
     if request_id is not None and len(images) != 1:
@@ -91,19 +90,22 @@ def run_visual(ctx: typer.Context, images: list[Path], reference: Path | None, r
                 raise VisualError("invalid_output_path", "publication")
             credentials.protect_path(output, "Inspection output")
         with redirect_stdout(sys.stderr):
+            if bundle is None and reference is None:
+                from .distribution import resolve_default
+
+                bundle, expected_id = resolve_default(workspace)
             if bundle is None:
                 assert reference is not None
                 config = read_visual_config(workspace, credentials, reference)
                 manifest = None
                 inspector = VisualInspector.load(workspace, config, resources)
             else:
-                from .bundle import verify_bundle
+                from .bundle_selection import load_selected_bundle
 
-                started = perf_counter()
-                manifest, verified = verify_bundle(workspace, bundle, expected_id)
-                config = manifest.config
-                protect_visual_config(credentials, config)
-                inspector = VisualInspector.from_verified(config, resources, verified, started=started)
+                manifest, inspector = load_selected_bundle(
+                    workspace, bundle, resources, expected_id,
+                    check_research_config=lambda config: protect_visual_config(credentials, config),
+                )
             bundle_id = manifest.bundle_id if manifest else None
             records = [
                 _inspect_one(inspector, workspace, image, request_id, domain, output, visualize, bundle_id)
@@ -114,6 +116,8 @@ def run_visual(ctx: typer.Context, images: list[Path], reference: Path | None, r
         return int(any(record["execution"] != "complete" for record in records))
     except VisualError as exc:
         failure = {"stage": exc.stage, "code": exc.code}
+        if exc.code == "default_bundle_missing":
+            typer.echo("Install the default with ict bundle install <path-to-archive> in the same Workspace.", err=True)
     except ImportError:
         failure = {"stage": "configuration", "code": "required_runtime_unavailable"}
     except KeyboardInterrupt:
@@ -140,8 +144,13 @@ def _inspect_one(inspector, workspace: Workspace, image: Path, request_id: str |
     if output is not None:
         folder = workspace.path(f"{output}/{new_run_id()}", writable=True)
         config = inspector.config
-        for run in (config.detector.run, config.classifier.run, config.anomaly.run):
-            require_separate_output(workspace.path(run), folder)
+        if isinstance(config, VisualConfig):
+            for run in (config.detector.run, config.classifier.run, config.anomaly.run):
+                require_separate_output(workspace.path(run), folder)
+        else:
+            from .portable import PORTABLE_ROOT
+
+            require_separate_output(workspace.path(PORTABLE_ROOT), folder)
     result = inspector.inspect(source, new_run_id() if request_id is None else request_id,
                                domain=domain, heatmaps=visualize)
     if bundle_id is not None:

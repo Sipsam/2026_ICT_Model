@@ -17,7 +17,7 @@ from starlette.datastructures import UploadFile
 from starlette.exceptions import HTTPException
 
 from ..config.settings import ResourceSettings
-from ..inspection.bundle import load_bundle
+from ..inspection.bundle_selection import load_selected_bundle as load_bundle
 from ..inspection.contracts import Contract, Identifier, ImageSource, SchemaVersion, VisualError
 from ..inspection.visual_config import SHA256
 from ..workspace import Workspace, new_run_id
@@ -115,6 +115,8 @@ class ModelInfo(Contract):
     independent_system_evaluation: Literal[False] = False
     research_only: Literal[True]
     deployment_eligible: Literal[False]
+    source_research_bundle_id: SHA256 | None = None
+    redistribution_verified: Literal[False] | None = None
 
 
 class Readiness(Contract):
@@ -158,7 +160,10 @@ def _models(manifest) -> ModelInfo:
             "backend_license": component["license"]["backend"],
         } for family, component in manifest.components.items()},
         shared_protocol_verified=manifest.exposure["shared_protocol_verified"],
+        independent_system_evaluation=False,
         research_only=manifest.research_only, deployment_eligible=manifest.deployment_eligible,
+        **({"source_research_bundle_id": manifest.source.bundle_id,
+            "redistribution_verified": manifest.redistribution_verified} if hasattr(manifest, "portable_id") else {}),
     )
 
 
@@ -201,6 +206,9 @@ def _inspect(inspector, public: ModelInfo, uploads: list[ImageUpload], max_dimen
                     "shared_protocol_verified": public.shared_protocol_verified,
                     "independent_system_evaluation": public.independent_system_evaluation,
                     "profile_identity": public.profile_identity,
+                    **({"source_research_bundle_id": public.source_research_bundle_id,
+                        "redistribution_verified": public.redistribution_verified}
+                       if public.source_research_bundle_id else {}),
                 },
             }))
         except APIError as exc:
@@ -292,13 +300,14 @@ def create_visual_app(
                 del inspector
                 logger.info("Visual bundle ready in %.2f seconds", perf_counter() - started)
             except VisualError as exc:
-                if exc.code == "bundle_missing":
+                if exc.code in ("bundle_missing", "portable_file_missing"):
                     app.state.startup_error = "bundle_not_ready"
                 elif exc.code == "resource_exhaustion":
                     app.state.startup_error = exc.code
+                elif exc.stage in ("bundle", "artifact_verification", "portable_bundle"):
+                    app.state.startup_error = "incompatible_bundle"
                 else:
-                    app.state.startup_error = ("incompatible_bundle" if exc.stage in ("bundle", "artifact_verification")
-                                               else "model_initialization_failed")
+                    app.state.startup_error = "model_initialization_failed"
                 logger.error("Visual bundle startup failed (%s) after %.2f seconds", exc.code, perf_counter() - started)
             except Exception as exc:
                 app.state.startup_error = "model_initialization_failed"
@@ -370,7 +379,7 @@ def create_visual_app(
                           error=app.state.startup_error)
         return JSONResponse(state.model_dump(mode="json"), status_code=200 if active else 503)
 
-    @app.get("/v1/models", responses={503: {"model": ErrorResponse}})
+    @app.get("/v1/models", responses={503: {"model": ErrorResponse}}, response_model_exclude_unset=True)
     async def models() -> ModelInfo:
         if app.state.active is None:
             raise APIError(app.state.startup_error)

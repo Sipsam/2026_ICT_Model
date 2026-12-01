@@ -2,6 +2,10 @@
 
 상태는 설계 완료이며 구현은 Step 12–17에서 진행한다. 기준 브랜치는 `refactor/image-only-v2`, 소스 기준점은 `71bd212edfa264438f5f0f447b1557928ec3456b`이다. 조사 시 로컬과 원격이 일치했고 현재 트리에는 V2 모델 API와 CLI가 있다. 통합 앱과 React 프런트엔드는 신규다.
 
+Step 12의 모델 API는 설치된 기본 P0와 명시적으로 선택한 Portable 또는 Research Bundle을 사용한다.
+학습 Workspace가 없는 환경의 설치와 시작 명령은 [Portable Bundle 설치](artifact-management.md#install-and-run-offline)를 참조한다.
+`--app-root`와 `--frontend-dist`는 통합 애플리케이션 단계의 옵션이다.
+
 ## 과제 2 요구사항과 검증
 
 「특화산업연계 수요기반 참가기업 모집.pdf」의 PDF 뷰어 기준 11·12쪽을 직접 확인했다. 11쪽은 과제 2의 개발기능, 12쪽은 MVP 구현범위, 산출물 및 구현결과 예시를 담고 있다. 확인본 SHA-256은 `a7a0254a95e8ce2c920bf4cdab2391ae3ed2b3b9cb1fdeed512e8de3a275e8cd`이다. 원본은 로컬 참고 자료로 관리한다.

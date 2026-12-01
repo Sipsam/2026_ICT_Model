@@ -46,6 +46,7 @@ namespaces = false
 "ict_pipeline.config" = ["default.yaml"]
 "ict_pipeline.data" = ["aihub_smt.yaml"]
 "ict_pipeline.models" = ["*.yaml", "pretrained_assets.json"]
+"ict_pipeline.inspection" = ["default-bundle.json"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

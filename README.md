@@ -14,17 +14,22 @@ ict --help
 ict doctor
 ```
 
-For model execution or serving, install the matching extras and point ICT at an existing Workspace. Use an independently supplied manifest ID to verify the referenced model and policy artifacts before inspection.
+For model execution, install a [validated model runtime](docs/runtime.md#step-12-portable-inference-runtime)
+and obtain the pinned P0 ZIP through an approved channel. Put the installation
+in a dedicated Workspace. It needs only the bundle and the images submitted
+for inspection.
 
 ```powershell
-$Workspace = 'path/to/ict-workspace'
-$Id = 'bf5e7287fb40d9dde5bb9e79e632f84a1009be50ad09469af6bb0cf94b2d747d'
-$Bundle = "outputs/bundles/$Id/bundle.json"
-ict --workspace $Workspace bundle verify $Bundle --expected-bundle-id $Id
-ict --workspace $Workspace inspect image.jpg --bundle $Bundle --expected-bundle-id $Id
+$Workspace = 'D:/ICT_Inspection'
+ict --workspace $Workspace bundle install dist/ict-model-p0-v1.0.0.zip
+ict --workspace $Workspace bundle resolve-default
+ict --workspace $Workspace inspect 'D:/inspection-inputs/pcb.jpg'
+ict --workspace $Workspace serve
 ```
 
-The wheel contains code and the asset catalog. The reference Bundle requires the separately provisioned Workspace and compatible model backends.
+The wheel includes the P0 distribution pin. A clone and model runtime still
+require separate access to the ZIP. GitHub Releases and Google Drive provider
+links are currently unset. [Portable export and installation](docs/artifact-management.md#v2-portable-inference-bundle-design)
 
 - [Install and configure the runtime](docs/runtime.md)
 - [Run individual workflow stages and reuse existing artifacts](docs/inspection-interface.md)

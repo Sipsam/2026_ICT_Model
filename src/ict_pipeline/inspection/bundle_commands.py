@@ -4,6 +4,7 @@ import json
 import sys
 from contextlib import redirect_stdout
 from pathlib import Path
+from time import monotonic
 from typing import Annotated
 
 import typer
@@ -16,6 +17,8 @@ bundle_app = typer.Typer(help="Verify and inspect published Architecture D bundl
 
 def _failed(exc: Exception, fallback: str) -> typer.Exit:
     typer.echo(exc.code if isinstance(exc, VisualError) else fallback, err=True)
+    if isinstance(exc, VisualError) and exc.code == "default_bundle_missing":
+        typer.echo("Install the default with ict bundle install <path-to-archive> in the same Workspace.", err=True)
     return typer.Exit(1)
 
 
@@ -37,13 +40,14 @@ def export_command(
 
 
 def _read(ctx: typer.Context, reference: str, expected_id: str | None):
-    from .bundle import verify_bundle
+    from .bundle_selection import verify_selected_bundle
 
     workspace, _, credentials = visual_context(ctx)
     credentials.protect_path(reference, "Bundle manifest")
     with redirect_stdout(sys.stderr):
-        manifest, _ = verify_bundle(workspace, reference, expected_id)
-    protect_visual_config(credentials, manifest.config)
+        manifest = verify_selected_bundle(workspace, reference, expected_id)
+    if hasattr(manifest.config, "draft"):
+        protect_visual_config(credentials, manifest.config)
     return manifest
 
 
@@ -73,9 +77,127 @@ def info(
         raise _failed(exc, "bundle_verification_failed") from None
 
 
+@bundle_app.command("runtime-profile")
+def probe_runtime(device: Annotated[str, typer.Option()] = "cpu") -> None:
+    """Print an exact runtime profile after exercising its compiled operators."""
+    try:
+        from .portable_predictors import runtime_profile
+
+        with redirect_stdout(sys.stderr):
+            profile = runtime_profile(device)
+        typer.echo(profile.model_dump_json(indent=2))
+    except Exception as exc:
+        raise _failed(exc, "unsupported_portable_runtime") from None
+
+
+@bundle_app.command("export-portable")
+def portable_export(
+    ctx: typer.Context, reference: str,
+    expected_bundle_id: Annotated[str, typer.Option(help="Independently pinned Research Bundle ID.")],
+    runtime_profile: Annotated[list[Path], typer.Option(help="Verified runtime-profile JSON, repeatable.")],
+) -> None:
+    """Verify a Research Bundle and export its selected models and runtime contracts."""
+    try:
+        from .portable import RuntimeProfile, export_portable, read_small
+
+        workspace, _, credentials = visual_context(ctx)
+        credentials.protect_path(reference, "Research Bundle manifest")
+        profiles = tuple(RuntimeProfile.model_validate_json(read_small(path)) for path in runtime_profile)
+        with redirect_stdout(sys.stderr):
+            root, manifest = export_portable(workspace, reference, expected_bundle_id, profiles)
+        typer.echo(json.dumps({"bundle": (root / "portable.json").relative_to(workspace.root).as_posix(),
+                               "bundle_id": manifest.portable_id}))
+    except Exception as exc:
+        raise _failed(exc, "portable_export_failed") from None
+
+
+@bundle_app.command("archive")
+def archive_bundle(
+    ctx: typer.Context, reference: str,
+    expected_bundle_id: Annotated[str, typer.Option()],
+    output: Annotated[Path, typer.Option()],
+) -> None:
+    """Write a new ZIP from a verified portable bundle and print its inventory."""
+    try:
+        from ..workspace import Workspace
+        from .distribution import create_archive
+        from .portable import PortableError, portable_reference
+
+        workspace, _, credentials = visual_context(ctx)
+        for value in (reference, str(output)):
+            credentials.protect_path(value, "Artifact path")
+        root = portable_reference(workspace, reference)
+        if root is None or root.name != expected_bundle_id:
+            raise PortableError("invalid_portable_reference")
+        dest = Workspace(output.absolute().parent).path(output.name, writable=True)
+        typer.echo(json.dumps(create_archive(root, expected_bundle_id, dest), indent=2))
+    except Exception as exc:
+        raise _failed(exc, "portable_archive_failed") from None
+
+
+@bundle_app.command("install")
+def install_bundle(ctx: typer.Context, archive: Path, distribution: Annotated[Path | None, typer.Option()] = None):
+    """Verify and install a local ZIP using a trusted Distribution Manifest."""
+    try:
+        from .distribution import DEFAULT_DISTRIBUTION, install_archive, read_distribution
+
+        workspace, _, credentials = visual_context(ctx)
+        credentials.protect_path(str(archive), "Local archive")
+        root, manifest = install_archive(workspace, read_distribution(distribution or DEFAULT_DISTRIBUTION), archive)
+        typer.echo(json.dumps({"bundle": (root / "portable.json").relative_to(workspace.root).as_posix(),
+                               "bundle_id": manifest.portable_id}))
+    except Exception as exc:
+        raise _failed(exc, "portable_install_failed") from None
+
+
+@bundle_app.command("download")
+def download_bundle(
+    ctx: typer.Context, provider: Annotated[str, typer.Option(help="github or drive")],
+    distribution: Annotated[Path | None, typer.Option()] = None,
+) -> None:
+    """Download and install a pinned bundle from a configured provider."""
+    try:
+        from .distribution import DEFAULT_DISTRIBUTION, download_install, read_distribution
+
+        if provider not in ("github", "drive"):
+            raise typer.BadParameter("Choose github or drive.", param_hint="--provider")
+        workspace, _, _ = visual_context(ctx)
+        last = 0.
+
+        def progress(done: int, total: int):
+            nonlocal last
+            now = monotonic()
+            if done == total or now - last >= 2:
+                typer.echo(f"Download {done:,}/{total:,} bytes", err=True)
+                last = now
+
+        root, manifest = download_install(
+            workspace, read_distribution(distribution or DEFAULT_DISTRIBUTION), provider, progress,
+        )
+        typer.echo(json.dumps({"bundle": (root / "portable.json").relative_to(workspace.root).as_posix(),
+                               "bundle_id": manifest.portable_id}))
+    except typer.BadParameter:
+        raise
+    except Exception as exc:
+        raise _failed(exc, "portable_download_failed") from None
+
+
+@bundle_app.command("resolve-default")
+def resolve_default_command(ctx: typer.Context) -> None:
+    """Print the reference and trusted ID of the installed default model."""
+    try:
+        from .distribution import resolve_default
+
+        workspace, _, _ = visual_context(ctx)
+        reference, expected_id = resolve_default(workspace)
+        typer.echo(json.dumps({"bundle": reference, "bundle_id": expected_id}))
+    except Exception as exc:
+        raise _failed(exc, "default_bundle_resolution_failed") from None
+
+
 def serve_command(
     ctx: typer.Context,
-    bundle: Annotated[str, typer.Option(help="Workspace-relative Architecture D bundle manifest.")],
+    bundle: Annotated[str | None, typer.Option(help="Workspace-relative bundle manifest. Defaults to installed P0.")] = None,
     expected_bundle_id: Annotated[str | None, typer.Option(help="Independently pinned bundle SHA-256.")] = None,
     host: Annotated[str, typer.Option(help="HTTP bind address. Loopback by default.")] = "127.0.0.1",
     port: Annotated[int, typer.Option(min=1, max=65535)] = 8000,
@@ -94,6 +216,12 @@ def serve_command(
         if log_level not in uvicorn.config.LOG_LEVELS:
             raise typer.BadParameter("Choose a Uvicorn log level.", param_hint="--log-level")
         workspace, resources, credentials = visual_context(ctx)
+        if bundle is None:
+            from .distribution import resolve_default
+
+            if expected_bundle_id is not None:
+                raise typer.BadParameter("--expected-bundle-id requires --bundle.")
+            bundle, expected_bundle_id = resolve_default(workspace)
         credentials.protect_path(bundle, "Bundle manifest")
         limits = VisualUploadSettings(max_request_bytes=max_request_bytes, max_batch_size=max_batch_size,
                                       max_dimension=max_dimension)

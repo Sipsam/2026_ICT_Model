@@ -1,5 +1,58 @@
 # Installation and runtime
 
+## Step 12 Portable Inference Runtime
+
+Install the release's exact portable profile from the distribution manifest.
+The reference Windows CPU environment uses Python 3.11.9 x64, FP32, PyTorch
+`2.9.1+cpu` and TorchVision `0.24.1+cpu`. In a fresh Windows environment,
+install the CPU wheels first and then the model and API dependencies.
+
+```powershell
+py -3.11 -m venv .venv
+.venv/Scripts/Activate.ps1
+python -m pip install torch==2.9.1 torchvision==0.24.1 --index-url https://download.pytorch.org/whl/cpu
+$Release = Get-Content -Raw src/ict_pipeline/inspection/default-bundle.json | ConvertFrom-Json
+$Profile = $Release.runtime_profiles | Where-Object { $_.system -eq 'Windows' -and $_.device -eq 'cpu' }
+$Pins = $Profile.libraries.PSObject.Properties | ForEach-Object { "$($_.Name)==$($_.Value)" }
+python -m pip install -c configs/training/v2-constraints.txt -e '.[api,train-rf-detr,train-classification,train-anomaly]' @Pins
+python -m pip check
+ict bundle runtime-profile --device cpu
+```
+
+Use the exact Python patch and versions listed in the manifest. The probe
+checks PyTorch and TorchVision build identities and executes NMS and ROI Align
+on the selected device. A probe passing establishes operator availability.
+The corresponding profile must also appear in the pinned bundle for portable
+predictor startup. Start with one image at a time, FP32, no workers and gradient
+accumulation 1. An archive and extraction each need about 1.89 GB before
+filesystem overhead. Keep enough memory for the three predictors, including the
+PatchCore bank and its nearest-neighbor working tensors.
+
+The Linux CPU profile uses Python 3.11.18 x86_64 and the `2.9.1+cu126` /
+`0.24.1+cu126` wheel pair, with execution explicitly on CPU. Set
+`ICT_DEVICE=cpu` on a host where automatic device selection would choose an
+unlisted GPU. The CUDA profile is pending verification because the reference
+server reported an NVML initialization failure and zero visible CUDA devices.
+Install the cu126 wheel pair for the Linux CPU profile using the corresponding
+PyTorch index, then use the Linux entry's exact libraries from the release pin.
+
+The Linux CPU release check measured 9.0 s to verify and initialize the
+bundle, 2.44 s and 1.16 s for the two development images, and 3.40 GB peak
+RSS with four threads. Runtime costs vary with host, image and ROI count.
+
+The Windows CPU check installed the ZIP in a separate Workspace, reached
+HTTP readiness in 36.7 s, and completed both development images through
+CLI and loopback API with identical inspection evidence. Linux CPU also
+produced exact Research/Portable semantic agreement on those images.
+The portable processes used isolated weight-cache paths and a Python audit
+guard for network and Research Workspace access.
+
+`unsupported_portable_runtime` means the device or package profile differs,
+or native operators failed. Check the selected Python, exact wheel pair,
+package versions and CUDA visibility with the probe and `ict doctor`. Research
+Bundle loaders continue to require the source run's exact backend versions.
+[Portable install and verification](artifact-management.md#install-and-run-offline)
+
 ## V2 Step 7.0 CPU and Linux CUDA setup
 
 Use Python 3.11 in a fresh environment on a provisioned Linux host. Select the wheel index after checking the actual architecture, distribution, NVIDIA driver and wheel support. PyTorch 2.9.1 publishes `cpu`, `cu126`, `cu128` and `cu130` with TorchVision 0.24.1. NVIDIA lists minor-version compatibility floors for CUDA 12.x and 13.x. Check the exact toolkit release and device requirements with the administrator. A driver family or the maximum CUDA version displayed by `nvidia-smi` alone cannot establish wheel and operator compatibility. [PyTorch wheels](https://pytorch.org/get-started/previous-versions/#v291) · [NVIDIA compatibility](https://docs.nvidia.com/deploy/cuda-compatibility/minor-version-compatibility.html)

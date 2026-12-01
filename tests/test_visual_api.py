@@ -102,6 +102,9 @@ def assert_error(response, status, code):
 def test_request_validation_and_openapi(service, tmp_path):
     app, _, _, _ = service
     with TestClient(app) as client:
+        models = client.get("/v1/models").json()
+        assert models["independent_system_evaluation"] is False
+        assert "source_research_bundle_id" not in models
         doc = client.get("/openapi.json").json()
         operations = doc["paths"]
         schema = operations[SINGLE]["post"]["requestBody"]["content"]["multipart/form-data"]["schema"]

@@ -24,7 +24,16 @@ Use paths under the Workspace for draft, run and output references. Keep run out
 
 ## Inspect and visualize an image
 
-Use the Workspace with the pinned PreparedDataset, its source references, the detector and classifier runs, the anomaly run and its bank, and the linked Calibration and Policy artifacts. The reference manifest is portable within a compatible Workspace layout. Obtain those artifacts separately through approved research access. Preserve the artifact tree and hashes when changing hosts. [Bundle dependencies and licensing](rest-api.md#publish-and-serve)
+For installed P0, run `ict --workspace PATH inspect IMAGE` or
+`ict --workspace PATH serve`. Install and resolve the default under that same
+Workspace before starting. To select a custom portable model, provide its
+Workspace-relative `portable.json` reference and independently pinned ID.
+[Portable installation](artifact-management.md#install-and-run-offline)
+
+For explicit Research Bundle execution, use the Research Workspace with its
+pinned PreparedDataset, original source references, selected runs, and linked
+Calibration and Policy artifacts. Preserve the Workspace artifact tree and
+hashes when changing hosts.
 
 ```powershell
 $Workspace = 'path/to/ict-workspace'

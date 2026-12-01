@@ -10,7 +10,7 @@
 | Verify a bundle, serve it, and connect an application backend | [Bundle and REST API](rest-api.md#v2-visual-inspection-api) |
 | Review the Task 2 requirements, unified architecture, install plan and milestones | [Step 11 application design](application-design.md) |
 | Implement persistence, review, imports, reporting and the UI | [Application API](rest-api.md#v2-application-api-design) · [Database](inspection-database.md#v2-application-schema) · [Frontend](inspection-dashboard.md#v2-task-2-frontend-design) |
-| Package the selected models for offline inference | [Portable Inference Bundle design](artifact-management.md#v2-portable-inference-bundle-design) |
+| Package the selected models for offline inference | [Portable Inference Bundle export and distribution](artifact-management.md#v2-portable-inference-bundle-design) |
 | Review performance and external generalization | [Research delivery](gpu-training-pilot.md#v2-step-10-research-delivery) ? [Step 9 diagnostics](gpu-training-pilot.md#v2-step-9-external-generalization) |
 | Diagnose installation, Workspace or inference failures | [Troubleshooting](troubleshooting.md) ? [Licenses](licenses.md) |
 

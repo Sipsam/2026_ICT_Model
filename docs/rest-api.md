@@ -38,12 +38,15 @@ predictors. Serve performs both checks at startup. An engine or score contract
 change can require a fresh export. Keep source artifacts and their verification
 dependencies available and immutable while serving.
 
-Schema 1 supports Workspace references. The export contains only the manifest.
-Moving the complete Workspace preserves relative references if the engine and
-backends remain compatible. Self-contained portable export is unavailable.
-The manifest records research eligibility and backend and initialization licenses.
-Deployment and redistribution eligibility require separate evidence.
-See [license details](licenses.md).
+The Research Bundle export contains the Workspace reference manifest. Portable
+schema 1 packages selected checkpoints and runtime contracts for inference in
+a separate Workspace. Install the pinned ZIP with `ict bundle install` and run
+`ict serve` to load the installed P0. Explicit `--bundle` and
+`--expected-bundle-id` select a custom portable or research bundle. The same
+FastAPI lifecycle and request admission control apply to both types.
+Portable responses carry the active portable ID and expose
+`source_research_bundle_id` in model metadata and prediction provenance.
+Research eligibility continues to apply. [Installation and verification](artifact-management.md#install-and-run-offline)
 
 ### HTTP contract
 
