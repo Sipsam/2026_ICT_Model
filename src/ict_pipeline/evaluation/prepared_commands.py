@@ -24,6 +24,10 @@ from .contracts import EvaluationError
 from .prepared_population import Role, Task
 
 evaluation_app = typer.Typer(help="Inspect, calibrate and select policies for prepared evaluations.", no_args_is_help=True)
+external_app = typer.Typer(help="Run the frozen Step 9 external crop diagnostic.", no_args_is_help=True)
+evaluation_app.add_typer(external_app, name="external-crops")
+regions_app = typer.Typer(help="Run the frozen Step 9 SolDef_AI original-image diagnostic.", no_args_is_help=True)
+evaluation_app.add_typer(regions_app, name="external-regions")
 DEFAULT_OUTPUT = Path("outputs/evaluation/prepared")
 Artifact = Annotated[Path, typer.Argument(help="Workspace-relative or absolute path to an artifact JSON file.")]
 
@@ -91,6 +95,97 @@ def _yaml(settings: Local, path: Path):
 
 def print_json(body) -> None:
     typer.echo(json.dumps(body, allow_nan=False))
+
+
+@external_app.command("prepare")
+def prepare_external_crops(
+    ctx: typer.Context,
+    archive: Annotated[Path, typer.Option()],
+    output: Annotated[Path, typer.Option()],
+    corpus: Annotated[str, typer.Option()] = "ulger",
+) -> None:
+    from ..data.preprocessing.console import console_progress
+    from .external_crops import prepare
+
+    with guarded(ctx) as settings, redirect_stdout(sys.stderr):
+        identity = prepare(settings.workspace, settings.reference(archive), corpus, settings.reference(output),
+                           console_progress("External crop audit", file=sys.stderr))
+    print_json({"protocol": identity})
+
+
+@external_app.command("run")
+def run_external_crops(
+    ctx: typer.Context,
+    protocol: Artifact,
+    expected_id: Annotated[str, typer.Option()],
+    output: Annotated[Path, typer.Option()],
+) -> None:
+    from ..data.preprocessing.console import console_progress
+    from .external_crops import run
+
+    with guarded(ctx) as settings, redirect_stdout(sys.stderr):
+        fingerprint = run(settings.workspace, settings.reference(protocol), expected_id, settings.reference(output),
+                          settings.resources, console_progress("External GPU crops", file=sys.stderr))
+    print_json({"predictions_sha256": fingerprint})
+
+
+@external_app.command("verify")
+def verify_external_crops(
+    ctx: typer.Context,
+    protocol: Artifact,
+    expected_id: Annotated[str, typer.Option()],
+    output: Annotated[Path, typer.Option()],
+) -> None:
+    from .external_crops import verify
+
+    with guarded(ctx) as settings:
+        fingerprint = verify(settings.workspace, settings.reference(protocol), expected_id, settings.reference(output))
+    print_json({"status": "verified", "predictions_sha256": fingerprint})
+
+
+@regions_app.command("prepare")
+def prepare_external_regions(
+    ctx: typer.Context,
+    archive: Annotated[Path, typer.Option()],
+    output: Annotated[Path, typer.Option()],
+) -> None:
+    from ..data.preprocessing.console import console_progress
+    from .external_regions import prepare
+
+    with guarded(ctx) as settings, redirect_stdout(sys.stderr):
+        identity = prepare(settings.workspace, settings.reference(archive), settings.reference(output),
+                           console_progress("External region audit", file=sys.stderr))
+    print_json({"protocol": identity})
+
+
+@regions_app.command("run")
+def run_external_regions(
+    ctx: typer.Context,
+    protocol: Artifact,
+    expected_id: Annotated[str, typer.Option()],
+    output: Annotated[Path, typer.Option()],
+) -> None:
+    from ..data.preprocessing.console import console_progress
+    from .external_regions import run
+
+    with guarded(ctx) as settings, redirect_stdout(sys.stderr):
+        fingerprint = run(settings.workspace, settings.reference(protocol), expected_id, settings.reference(output),
+                          settings.resources, console_progress("External GPU original images", file=sys.stderr))
+    print_json({"predictions_sha256": fingerprint})
+
+
+@regions_app.command("verify")
+def verify_external_regions(
+    ctx: typer.Context,
+    protocol: Artifact,
+    expected_id: Annotated[str, typer.Option()],
+    output: Annotated[Path, typer.Option()],
+) -> None:
+    from .external_regions import verify
+
+    with guarded(ctx) as settings:
+        fingerprint = verify(settings.workspace, settings.reference(protocol), expected_id, settings.reference(output))
+    print_json({"status": "verified", "predictions_sha256": fingerprint})
 
 
 def run_prepared(ctx: typer.Context, runs: list[Path], draft: Path, dataset_id: str | None, role: Role,

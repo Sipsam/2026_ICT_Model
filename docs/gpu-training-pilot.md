@@ -639,6 +639,163 @@ The Workspace report `outputs/step8.1-development/replay/diagnostics.json` is pi
 
 P0 remains `research_only=true` and `deployment_eligible=false`. The candidate is frozen for Step 9. Independent evaluation still requires approved access and confirmed evaluation isolation. Future threshold or model changes require a fresh independent evaluation. Verified Normal remains zero, background completeness and product or imaging-session independence are unverified, and external generalization remains open.
 
+## V2 Step 9 external generalization
+
+Step 9 evaluated the frozen P0 research system on external optical PCB data. The [Step 7.2 pilots](#v2-step-72-multi-model-pilot), [Step 7.3 architecture and scale study](#v2-step-73-nine-model-training), and Step 8 and 8.1 sections above contain the candidate and selection records. The program screened 19 architecture/scale candidates, completed or expanded 12 fits, and compared 24 detector/classifier/anomaly compositions on a shared development protocol. RF-DETR Large 512, ConvNeXt V2-Tiny, and sharded PatchCore were selected for annotated-region coverage, retained correct known-type evidence, and anomaly-assisted review. P0 retained the 0.001 native capture floor, 0.25 raw ROI gate, 0.19429536184157603 localization threshold, 0.90 classifier threshold, 0.7433697291566431 anomaly review threshold, and the existing conservative normal rules.
+
+The Linux verification of bundle `bf5e7287fb40d9dde5bb9e79e632f84a1009be50ad09469af6bb0cf94b2d747d` checked the checkpoint, preprocessing, capture, calibration, policy, engine-code, and exposure bindings against the pinned manifest. The bundle JSON file SHA-256 is `bcb9b220e1b40280e3471b9db75156b30c0e4d5688af64cdfac8c07609c2565c`. Fusion identity is `f43a60cecadcd6803d28977b6bf58a2e02f8dc2614d84b53cad600b71edce05b` and profile identity is `7750cdbf7e1bcddf77f535373b39fb7e271ed35904d5c2569f9ec60ce52d5a1e`. The detector, classifier, and PatchCore checkpoint SHA-256 values are respectively `9bf90bdcf57daf4c2baa814545afec1285841956c79515d6b907c8d6da46765e`, `2c613b46d52326f90f21960b73bb7d1b64fb5565ddf8d78a6a3745e450d915cf`, and `d9c1c65f390fa0ba20a2303e992af7862b127a0c30a7c30405c94e23812c264f`. The existing calibration, policy, dataset and group assignment identities are listed under Step 8.1. Detector-generated crops retain clipped boxes, zero added margin, a minimum side of one pixel and a maximum of 100 processed ROIs per image. RF-DETR native capture uses sigmoid query/class top-k with a cap of 300. PatchCore retains its existing encoder, layers, 1% coreset, nine neighbors and 64-batch sharding configuration.
+
+### Source discovery and acquisition
+
+Before acquisition, the Windows project and the Linux project/Workspace inventory had no identified reserved independent cohort, company-supplied annotated lot, or existing external PCB evaluation data. The legacy external benchmark documents an unlabeled starter template and synthetic smoke results. Protected historical Test data and receipts governing access were outside the Step 9 input scope. [Legacy benchmark](detector-external-diagnosis.md) · [Historical Test protocols](dataset-integrity.md)
+
+| Source and release | Evidence and scope | Decision |
+| --- | --- | --- |
+| [SolDef_AI](https://www.mdpi.com/2504-4494/8/3/117), [author deposit](https://www.kaggle.com/datasets/mauriziocalabrese/soldef-ai-pcb-dataset-for-defect-detection), Kaggle v1, March 2024 | Original optical SMT resistor and capacitor images. The paper describes six PCBs, top, 45-degree and axonometric acquisition, and inspection polygons on an annotated subset. The archive provides 428 LabelMe pairs with exact links to 2560 × 1440 originals, including 228 top and 200 angled observations. The author deposit lists GPL-3.0. | Acquired. Tier A candidate supports an annotated-region and original-image diagnostic. Whole-image annotation completeness and verified-normal status are unavailable. |
+| [Ülger et al.](https://ieeexplore.ieee.org/document/10129988), [official repository](https://github.com/furkanulger/solder-joint-dataset), 2023, commit `2fddbaf6105f442faf760ba78a8f951d2e22ca97` | Public author-released research benchmark of cropped PCB passive SMD and IC joints. Class folders, supplier normal labels, no boxes, masks, splits, board IDs or session IDs in the archive. The release contains 3,389 images, one fewer insufficient-solder crop than the README count. No separate dataset license found. | Acquired. Tier B applies the component predictors to supplied crops for local research. |
+| [PCBSPDefect v1.0](https://zenodo.org/records/23307359), 21 September 2023, [paper](https://doi.org/10.1002/aisy.202300364) | DIP backside/frontside and flat-flex pins, camera and ring light at three brightness levels, supplier class folders and paired binary solder-region masks, CC BY 4.0. The release contains repeated nested Train subsets, Validation and Test. Test crop resolutions are 280 × 280, 140 × 370 and 141 × 370. | Acquired. Tier C uses the supplier Test JPGs as a binary crop domain diagnostic. Solder-region masks have a different target from defect masks. |
+| [PCB-SAID](https://ieeexplore.ieee.org/document/11375470), 2025 | 175 original RGB images and expert component boxes/polygons with 66 fine-grained classes. Publisher describes research access by request. Download size, exact release, completeness and terms could not be verified from a directly accessible archive. | Deferred pending the authors' access process. |
+| [ParsaVictor PCB Solder & Assembly Defect Detection](https://huggingface.co/datasets/ParsaVictor/pcb-solder-defect-detection), revision `219ff5062b63bd7de745a1669a3d336243695440` | Mixed-origin YOLO defect boxes with normal availability and full inspection-region coverage unverified. Source review is needed to resolve third-party rights and development overlap. | Deferred. Defect boxes have a different target from the frozen inspection-region detector. |
+| [VisA](https://github.com/amazon-science/spot-diff), 22 September 2022 | 10,821 images over 12 categories, four PCB categories, image labels, masks, supplier splits and CC BY 4.0. The official archive is 1,929,840,640 bytes. | Tier C alternative. PCBSPDefect supplied the chosen electronics crop stress test. |
+| [DeepPCB](https://github.com/tangsanli5201/DeepPCB) and [DsPCBSD+](https://www.nature.com/articles/s41597-024-03656-8) | DeepPCB contains 1,500 aligned template/test bare-board pairs with defect boxes. DsPCBSD+ contains 10,259 bare-board AOI images with nine types of circuit/surface defects. | Tier C alternatives with a different physical target and no direct SMT type mapping. |
+
+| Acquired archive | Download bytes | Regular files / virtual uncompressed bytes | Local SHA-256 |
+| --- | ---: | ---: | --- |
+| SolDef_AI | 1,178,779,597 | 2,545 / 1,243,915,457 | `4712db2e90f2b1541f40d61cfe5d170fd7ec3b6759a0804561b657563d41c7d0` |
+| Ülger | 19,694,928 | 3,390 / 19,742,986 | `db25a453f06574147a719cce0277cf96721705e27d02dbd3763e73fe4fca75d5` |
+| PCBSPDefect | 93,256,438 | 20,010 / 93,625,359 | `1e135795835f04deccb0bc5fc1dd071c7fc944963e2cd5b76c6deff399c0de98` |
+
+The archives are stored under `data/external/step9/source/` and used in place. SolDef_AI matched the supplier CRC32C `34hm9w==` and every ZIP member CRC. PCBSPDefect matched the supplier MD5 `e03643fdd3e467911b6994892f7412d6`. Ülger is pinned to the publisher's Git tree commit and the downloaded archive SHA-256. The frozen Workspace protocols retain source URLs, checksums, entry identities and eligibility; the archive reader checks traversal, portable collisions, special files and encryption before using members.
+
+### Independence, labeling and access
+
+The bundle verifies all three component Train and Selection exposures and the matched Calibration and Policy groups under the shared AI Hub 71900 v1.1 protocol. No auxiliary dataset was declared. The source ledger distinguishes the external university/lab releases from AI Hub. The comparison used 85,398 unique recorded SHA-256 values across the development parent images and crops. Development-wide decoded and dHash/thumbnail signatures were unavailable as a retained set. The protocols record the scope of the exact-file check and the unknown cross-source decoded, near-duplicate, product and capture-session overlap. Near-duplicate candidates inside each external source are grouped for resampling using dHash distance ≤4 and thumbnail MAE ≤3; these groups express similarity. No identity is inferred across unrelated source identifiers. RF-DETR uses official COCO weights and a DINOv2 backbone. ConvNeXt V2 initialization and the PatchCore encoder reference ImageNet-1k. The public initialization descriptions do not give exhaustive file-level exposure evidence for these external releases. [RF-DETR](https://rfdetr.roboflow.com/latest/learn/how-it-works/) · [ConvNeXt V2](https://huggingface.co/timm/convnextv2_tiny.fcmae_ft_in1k) · [PatchCore encoder](https://huggingface.co/timm/wide_resnet50_2.tv2_in1k)
+
+Ülger mapped `shifted_component` to `misalignment`, solder shorts to `short`, excessive and insufficient solder to Other Defect, and the supplier normal folder to supplier-normal crops. Of 3,389 entries, 212 redundant RGB duplicates were excluded, leaving 3,177. The audit found 214 file-identical pairs, the same 214 pairs after RGB decode, three near pairs, and zero cross-development byte hits. The retained labels were 2,690 normal, 101 misalignment, 192 short, 46 excessive and 148 insufficient. PCBSPDefect mapped `good` to supplier-normal crops and all other supplier labels to binary positive only. Pin bridges and missing solder retain their source meaning. All 3,519 supplier test JPGs were retained, with 2,727 defect and 792 supplier normal, zero byte or decoded duplicate pairs, 11 within-source near pairs, and zero cross-development byte hits. The audit used 334 supplier filename capture tokens to keep correlated exposures together. Neither source verifies normality beyond the supplied crop.
+
+The SolDef_AI original-image diagnostic uses the same bundle and class-agnostic one-to-one matching at IoU ≥0.50. Top-view placement `no_good` maps to misalignment, and top `good` contributes localization truth only. The angled joint polygons map `exc_solder` and `poor_solder` to Other Defect, and eligible `good` to supplier-normal joint. Angled good polygons intersecting a spike bounding rectangle count as unknown for condition metrics. Spike polygons describe the defect extent and contribute image-positive truth. The joint and placement rectangles are separately stratified by view for interpretation. All model inputs are archive originals. Ground-truth records enter only the metric and visualization passes. Unmatched predictions have unknown background truth, and whole-image normal specificity, verified-normal FPR, mAP and physical micro-defect localization are undefined under this contract.
+
+The protocols were frozen before model inference. Each run uses an external-diagnostic access receipt under `outputs/evaluation/external-access/<protocol-id>/access.json`. Formal independent Final Test access remained closed.
+
+The SolDef_AI archive contains 1,636 original JPG entries, 428 identical labeled copies, 428 LabelMe JSON files and 53 TXT entries. The evaluated 428 originals comprised 228 V1, 115 V2 and 85 V2.1 images across six supplier board identifiers. The population included 116 placement defects, 239 other joint defects, 66 supplier-normal joint polygons, 120 unknown-condition polygons including eight angled good polygons that intersected spikes, and 130 spike polygons. All 428 passed the source and eligibility checks. There were zero development file matches and zero within-source exact, decoded, or near pairs. Across the three external sources, there were zero exact RGB matches. Board labels and capture dates from the supplier allow within-release comparisons, while cross-release product and capture-session correspondence remains unknown.
+
+### Crop transfer results
+
+| Metric | Ülger, Tier B | PCBSPDefect, Tier C |
+| --- | ---: | ---: |
+| Classifier threshold defect recall / FNR | 95/487 (19.51%) / 392/487 (80.49%) | 1,058/2,727 (38.80%) / 1,669/2,727 (61.20%) |
+| Classifier threshold supplier-normal FPR | 20/2,690 (0.74%) | 267/792 (33.71%) |
+| Classifier argmax defect recall / supplier-normal FPR | 201/487 / 297/2,690 | 1,878/2,727 / 581/792 |
+| Known / Other classifier threshold recall | 80/293 / 15/194 | Undefined |
+| Correct Known type / incorrect automatic type | 69/293 / 26 of 95 threshold hits, including 15 Other Defects | Undefined |
+| PatchCore threshold defect recall / supplier-normal flag rate | 487/487 / 2,690/2,690 | 2,727/2,727 / 792/792 |
+| PatchCore raw AUROC / AP (positives vs supplier normals) | 0.1592 / 0.0882 (487 vs 2,690) | 0.4627 / 0.7670 (2,727 vs 792) |
+| Known and Other raw AUROC / AP | 0.1662 / 0.0559 (293 vs 2,690) and 0.1486 / 0.0373 (194 vs 2,690) | Undefined |
+| Inference failures | 0/3,177 in each component | 0/3,519 in each component |
+
+Ülger's three eligible target classes gave macro F1 0.6157 and balanced accuracy 0.5788 with all six output classes retained. Argmax recall was 2,393/2,690 for normal, 75/101 for misalignment, and 20/192 for short. Precision was 2,393/2,542, 75/100 and 20/23 respectively within that mapped truth subset. Short was predicted normal in 131/192 cases. At the frozen threshold, anomaly-only evidence flagged 179/194 other defects and every supplier-normal crop had anomaly evidence. The crop diagnostic bypassed localization and fusion, so these flag counts measure component behavior on supplied crops.
+
+The 500-replicate percentile intervals use 3,174 similarity clusters for Ülger and 334 capture-linked clusters for PCBSPDefect. Classifier threshold recall was 16.33–23.22% and 34.47–43.41%, and supplier-normal FPR was 0.45–1.12% and 25.09–42.49% respectively. Raw anomaly AUROC intervals were 0.143–0.177 and 0.416–0.508. PCBSPDefect defect prevalence was 77.49%, which is the no-skill AP reference for that cohort. Cluster intervals describe observed sampling variation, with unknown coverage for future boards or sessions.
+
+Ülger shortest-side bins below 32, 32–63, 64–127, and at least 128 px contained 1,940, 1,003, 216 and 18 crops. Classifier threshold defect recall was 1/32, 10/231, 75/207 and 9/17. The crop sizes reflect image framing. The 17 positives in the largest bin give limited evidence, and defect type frequencies can differ by size. The 3,519 PCBSPDefect crops all had shortest side ≥128 px.
+
+| PCBSPDefect cohort | Classifier threshold recall across light1 / light2 / light3 | Supplier-normal flag FPR across light1 / light2 / light3 |
+| --- | --- | --- |
+| DIP backside | 188/392, 309/392, 334/392 | 28/90, 77/90, 84/90 |
+| DIP frontside | 11/166, 24/166, 42/166 | 9/82, 29/82, 37/82 |
+| Front flat-flex pins | 13/351, 39/351, 98/351 | 0/92, 0/92, 3/92 |
+
+PatchCore flagged every crop in each illumination and component stratum. On Ülger the median raw response was 28.10 for supplier normals, 25.94 for Known, and 25.66 for Other Defects. PCBSPDefect medians were 26.98 for supplier normals and 26.85 for positives. The scores show a saturated operating point on both crop domains. The region experiment below checks transfer when the frozen detector supplies the crop.
+
+| Crop probability transfer | Ülger NLL / Brier / ECE | PCBSPDefect NLL / Brier / ECE |
+| --- | --- | --- |
+| ConvNeXt binary raw | 0.5744 / 0.1537 / 0.1750 | 1.2353 / 0.3168 / 0.2985 |
+| ConvNeXt binary frozen temperature | 0.5554 / 0.1786 / 0.2370 | 0.8368 / 0.2687 / 0.2363 |
+| PatchCore frozen logistic | 9.7481 / 0.8462 / 0.8462 | 2.1388 / 0.2250 / 0.2248 |
+
+Each binary score summary covers the complete retained dataset. The Ülger multiclass temperature evaluation covered 2,983 mapped normal/known crops. NLL changed from 0.6818 to 0.6721, multiclass Brier from 0.2733 to 0.3066, and top-label ECE from 0.0661 to 0.1465. The reliability tables use ten equal-width probability bins. Raw PatchCore distances were used for ranking and summarized separately from calibrated probabilities.
+
+Crop latency p50/p95 was 55.76/82.54 ms and 56.77/60.73 ms for Ülger and PCBSPDefect. Throughput was 16.79 and 16.96 crops/s with sequential FP32 inference on one RTX A5000 per process. Peak GPU allocation/reserve was 1.92/1.96 GiB in both runs, and process peak RSS was about 3.10 GiB. Model loading took 5.11 s and 4.63 s, excluding bundle verification. The latency covered decode and two component calls, with anomaly p50 of 48.09 and 48.77 ms. The initial synthetic warm-up took around 1.48 and 1.70 s and two subsequent warm-ups took about 51–72 ms.
+
+The saved examples include Ülger misalignment called `missing` at binary defect scores 0.901 and 0.918, correct misalignment at 0.987 and 0.985, and supplier-normal crops at anomaly scores 0.999994 and 0.9999997. PCBSPDefect includes a supplier-normal crop called `tombstone` with a calibrated defect score of 0.943 and an anomaly score of 0.99984. The Workspace examples include projected raw-response heatmaps and recorded scores with a reference to the supplier crop. The maps describe model response. Dataset scope prevented evaluation of patch-based defect masks.
+
+### SolDef_AI original-image results
+
+The full frozen Architecture D engine processed all 428 original images at 2560 × 1440. It processed 633 detector-generated ROIs, with median 1, p95 3 and maximum 6 per image. Results below use the eligible annotated object as the denominator at region level, including all misses. Whole-image counts use the original engine decisions with coverage, quality and domain safeguards in their frozen state.
+
+| Level and metric | Result |
+| --- | ---: |
+| Annotated inspection-region localization at raw gate 0.25 / calibrated operating point | 67/541 (12.38%) at both, 474 misses |
+| Known / Other localization | 42/116 / 0/239 |
+| Region automatic defect recall | 10/355 (2.82%) |
+| Known / Other automatic recall | 10/116 (8.62%) / 0/239 |
+| Region evidence interception | 42/355 (11.83%) |
+| Correct Known type / incorrect type | 4/116 (3.45%) / 6 of 10 matched automatic defect decisions |
+| Detector misses / matched defects without automatic decision | 313 / 32 |
+| Anomaly-assisted reviews / defects without matched positive evidence | 32 / 313 |
+| Supplier-normal joint automatic FPR | 0/66, with 0/66 normal regions localized |
+| ROI review / automatic coverage | 286/633 (45.18%) / 347/633 (54.82%) |
+| Annotated-defect image automatic recall | 215/311 (69.13%); 10 of the 215 had automatic evidence assigned to an eligible defect region |
+| All images automatic defective / review required | 285/428 / 143/428 |
+| Image automatic coverage | 285/428 (66.59%) |
+| Annotated-defect images with no positive evidence anywhere | 0/311 |
+| Actual normal / research normal candidates | 0/428 / 0/428 |
+| Failed image decisions / incomplete execution | 0/428 / 43/428 |
+
+The 633 ROI events included 67 one-to-one matches, eight duplicates and 558 unmatched predictions. Among the unmatched predictions, 332 carried an automatic defect decision. 70 of the 117 images without a labeled defect were classified defective. Background and whole-image normal truth are incomplete, so these counts have unknown false-positive status. Forty-three images retained decisions with incomplete execution due to 49 rejected candidate boxes. No image reached the terminal `inference_failed` state. The normal-region FPR measures matched automatic decisions over the annotated cohort and has limited diagnostic meaning with zero matched normals.
+
+| Original view | Images | Localized / regions | Automatic defects / eligible defects | Evidence interception | Median best ROI IoU |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| V1 top placement | 228 | 67/228 | 10/116 | 42/116 | 0.466 |
+| V2 angled joint | 115 | 0/171 | 0/127 | 0/127 | 0.130 |
+| V2.1 angled joint | 85 | 0/142 | 0/112 | 0/112 | 0.132 |
+
+Localization by supplier board was 13/137, 14/94, 5/30, 14/40, 12/40 and 9/200 across the six identifiers. By component it was 6/55 for C0805, 5/38 for R0603, 17/346 for R0805 and 39/102 for R1206. The three filename capture dates partition these images into 67/228, 0/161 and 0/152 localizations. View, capture date, component composition and annotation geometry co-vary. The smaller angled joint annotation versus the top component-with-pads annotation, perspective, and source imaging all contribute competing explanations. The quantified error is low overlap with the annotated target. Every missed eligible defect had at least one candidate overlapping its box below the matching threshold. This supports a location or extent mismatch without identifying its specific cause.
+
+The shortest region side was below 128 px for one region, between 128 and 255 px for 22, and at least 256 px for 518. Localization was 0/1, 0/22 and 67/518. Automatic defect recall was 0/1, 0/21 and 10/333. Evidence interception was 0/1, 0/21 and 42/333. The bins measure inspection-region geometry. The 130 spike polygons had a median area of 58,164 px² and had image-positive eligibility only. No physical defect size or small-defect segmentation sensitivity was inferred.
+
+The 95% percentile interval from 500 board-cluster bootstrap replicates was 7.31–23.36% for localization, 1.81–4.18% for automatic defect recall, 6.07–23.31% for interception and 52.07–84.95% for the image automatic recall. Six clusters constrain the precision and scope. All bootstrap replicates with relevant support returned zero angled localizations and zero matched normal defects, so those degenerate intervals cannot establish future sensitivity or specificity.
+
+### Calibration and failure analysis
+
+The original-image localization score was assessed on 67 unambiguous matches and eight duplicate negatives out of 633 processed ROIs. Raw NLL/Brier/ECE of 0.3699/0.1224/0.1897 changed to 0.2301/0.0818/0.0573 with the frozen logistic calibration. The retained development calibration, on 3,902 events from the reserved development role, had corresponding post-fit values of 0.0536/0.0176/0.0041. Coverage and distributions differ. External localization ECE is conditional on the 75 eligible predictions.
+
+Matched-ROI classification and anomaly probability coverage was 42/421 eligible binary-labeled regions, all top-view misalignment positives. Classification argmax predicted normal for 24/42, missing for 10/42 and misalignment for 8/42. At its fixed threshold it supplied 10 defect decisions, with four correct types. Its binary NLL/Brier/ECE changed from 1.5309/0.4225/0.5170 raw to 0.9490/0.3275/0.4693 calibrated. Multiclass NLL/Brier/top-label ECE changed from 3.8883/1.3716/0.6743 to 2.5649/1.1973/0.5773 on that positive-only class slice. PatchCore flagged 42/42 matched positives. The high scores on this one-class sample have no associated normal-separation AUROC/AP. The matched anomaly probability record is positive-only. Its small probability errors have limited meaning given the saturation on normal crops elsewhere. During development, the 2,105-event classifier calibration fit gave binary NLL/Brier/ECE of 0.0428/0.0098/0.0070, and the 3,741-event PatchCore calibration fit gave 0.2576/0.0756/0.0283. The corresponding raw development PatchCore AUROC/AP was 0.9575/0.9637. All probability summaries use fixed bins and existing artifacts.
+
+Eight original-image examples include two correctly typed top-view placements, two misplaced or low-overlap ROIs, two matched `missing` predictions on a misalignment target, and two runs with rejected boxes but a retained image decision. They show supplier annotation boxes, predicted ROIs, class and anomaly confidence, fusion rule and ROI-projected heatmaps. A missed placement example returned two anomaly-backed ROIs without an assigned target. Another missed placement still produced an image-level defective decision from a different ROI. The two correct samples scored 0.974 and 0.980 on calibrated classifier defect probability. The matched wrong types show that some top-view misalignments resemble missing evidence to the classifier. PatchCore evidence converted every localized defect without an automatic decision into review, while providing no evidence tied to missed annotations. The same frozen review threshold was saturated on supplier-normal crop inputs. These observations describe model behavior and the localization bottleneck. Heatmaps show anomaly response across the crop.
+
+### Runtime and development comparison
+
+Original-image p50/p95 latency was 118.83/231.08 ms. Per-image p50/p95 synchronized model time was 37.96/42.36 ms for detection, 11.18/28.27 ms for classification and 48.74/141.14 ms for anomaly. Model loading took 8.48 s excluding verification, and the three synthetic warm-ups took 262.43, 16.52 and 15.05 ms. The model loop represented 6.80 images/s from the sum of timed image calls including archive decode, with 4.96 images/s over the 86.24 s diagnostic loop including bounded example rendering. Peak allocated and reserved GPU memory were 2.05 and 2.18 GiB. Process peak host RSS was 3.35 GiB. The server used Python 3.11.18, PyTorch 2.9.1+cu126 and TorchVision 0.24.1+cu126 on an RTX A5000. The Step 8.1 development reference was 116.98/267.97 ms, 7.29 images/s and 2.05/2.77 GiB. Image sizes, ROI counts and instrumentation differ. PatchCore still used the largest mean predictor time per image at 70.58 ms, about 48% of the 147.00 ms mean in this diagnostic. The earlier benchmark attributed about 79% of total mean time to anomaly calls.
+
+The frozen P0 Policy population yielded 1,477/2,182 automatic defect hits, 1,942/2,182 interceptions, 1,138/1,176 Known automatic hits, 339/1,006 Other automatic hits, 1,118/1,176 correct Known types, 4/1,572 supplier-normal flags and 2,671/4,496 ROI reviews. SolDef_AI minus P0 Policy differences were −64.87, −77.17, −88.15, −33.70, −91.62 and −14.23 percentage points for automatic recall, interception, Known recall, Other recall, correct typing and ROI review respectively. These are observed differences between cohorts under the same frozen operating policy. The original annotation geometry, defect families, matching opportunity and case distribution differ. The separate RF-DETR Large Selection reference localized 3,845/3,928 (97.89%) versus 67/541 (12.38%) in this diagnostic. The raw Selection 1,658/2,297 automatic hits and 1,959/2,297 interceptions remain a distinct development reference. Comparing FPR across populations is especially limited by the 0/66 external normal-region coverage. No pooled external accuracy or estimated factory escape rate was computed.
+
+### Artifact verification and research status
+
+Each run records its frozen population in `data/external/step9/<source>/protocol.json`. Acquisition timestamps, source URLs, file sizes, checksums, and the archive-in-place handling are in `data/external/step9/source/acquisitions.json`. Reports, predictions and bounded visualization examples are under `outputs/evaluation/step9-<source>/`.
+
+| Source | Frozen protocol identity | Predictions SHA-256 | UTC diagnostic access |
+| --- | --- | --- | --- |
+| Ülger | `a9cfd93a5fcac32ac7b15d51042446c4a031c034d3b38bf1c36e266b0d146848` | `695a4376b96cf38b52a196439f532a4f724f50ebdcc62311513e3d38f51f4611` | 2026-12-01 18:30:00–18:33:12 |
+| PCBSPDefect | `375b04254c407db53f108b498b57e4c0c65b737928fd8e29007002269b6e515c` | `2787fcc489f15a27f77e789ebe3e4336a7be2b30a1d56e5102c405de29bc9639` | 2026-12-01 18:30:00–18:33:30 |
+| SolDef_AI | `9c597edf147ac75f1634667e135e3816909fc82f5c4f7b0cc05d7f33ee0aef01` | `72fb01e135e809751e5df59a6eb80661b14738f65590ca258a4e584fcc3217fd` | 2026-12-01 18:39:05–18:40:32 |
+
+Use `verify` on completed runs. It rechecks the access receipt, report and prediction hashes and recomputes metrics from the original frozen population and saved predictions.
+
+The original SolDef_AI result written by the frozen evaluator used JSON boolean values for some counts in the one-region size bin. The published CLI serializes those counts as integers. The original predictions, report, receipt and matching metric values were preserved. The fingerprinted evaluator used for that run is retained as `outputs/step9-code/frozen/external_region_metrics.py`. Verification of the saved results required no new inference.
+
+```bash
+ict --workspace "$workspace" evaluation external-crops verify data/external/step9/ulger/protocol.json \
+  --expected-id a9cfd93a5fcac32ac7b15d51042446c4a031c034d3b38bf1c36e266b0d146848 \
+  --output outputs/evaluation/step9-ulger
+```
+
+`ict evaluation external-crops prepare --corpus ulger|pcbspdefect --archive <workspace-zip> --output <new-folder>` and `ict evaluation external-regions prepare --archive <workspace-zip> --output <new-folder>` freeze the respective contracts. The `run` commands take the same arguments as `verify` and use `ICT_DEVICE=cuda:0` and `ICT_PRECISION=fp32` with a visible GPU. Each frozen protocol identity can acquire one execution receipt. The source adapters check release pins and avoid passing labels to the model.
+
+Step 9 exercised actual SMT original-image inspection and labeled component-level transfer. The independent Tier A Final Test criterion remains open given the partial annotation scope, normal-coverage gaps, unverified product and session correspondence, and unavailable cross-source image signature comparison. The frozen bundle remains `research_only=true` and `deployment_eligible=false`. The Step 9 results can inform a research follow-up. Production validation requires independent board lots and acquisition sessions, complete inspection-region ground truth, verified whole-image normal coverage, customer defect acceptance criteria, operational limits on misses and escalation, review workflow validation, and commercial and security checks. A future development version should study view-specific localization and anomaly score transfer on its designated development data, then reserve a fresh external evaluation cohort.
+
+**Passed** on Windows and Linux for 41 focused external adapter, prepared/composition evaluation, inspection and API regression tests on each platform. The seven focused adapter tests also passed on both platforms after the count serialization fix. Python compilation, `pip check`, staged whitespace and local documentation link checks passed. All three CUDA diagnostic prediction artifacts matched their completion receipts and reproduced their metrics. **Not run** for protected Historical Test, independent Final Test, production acceptance, and the unrelated full CPU training suite.
+
 ## Hardware-adaptive detector pilots
 
 Run hardware checks in the Python environment that will execute the models. Use the local shell on Windows, Linux, WSL2 or macOS, an SSH session on a remote host, or a shell inside a provisioned container. Use paths visible there and mount input bundles and weight caches read-only where possible. The commands use existing packages, data, and weights. [Runtime guide](runtime.md)
