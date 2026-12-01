@@ -84,6 +84,8 @@ Run the command sequence with each model's template under [configs/training](../
 
 The dry run uses the fit setup against the pinned draft and protocol, including the selected population, dependencies, device, checkpoint compatibility and model construction. It reports the resolved contract, parameters and usable output-volume space, and cleans up temporary working files. It exits before data export, optimizer steps, inference, feature extraction and checkpoint publication. A successful Dry-run establishes setup compatibility for the specified files and device. Substituting `--approve-train` requires separate authorization for that Pilot. Evaluate its selected checkpoint independently with the pinned Selection role using the commands below.
 
+For an uncapped template, pass `ict weights profile <asset> <template> --stage full` and use `ict train --stage full` with the resolved profile. The [Step 7.3 full templates](../configs/training/full/) keep the full Train and Selection populations.
+
 #### Pretrained transfer boundaries
 
 - Faster R-CNN V2 validates the 91-slot COCO tensor layout and replaces both the ROI classifier and box predictor for the ICT task. YOLO26 validates the registered COCO scale and retains the backbone and regression tensors while resetting both end-to-end classification towers. Native YOLO26 pickle deserialization requires an explicit trusted flag **and** the publisher's full SHA-256 for the selected scale. Flat local tensor fixtures use tensor-only loading.

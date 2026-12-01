@@ -1,8 +1,9 @@
-"""ICT commands for approved official assets and local Pilot profiles."""
+"""ICT commands for approved official assets and local training profiles."""
 
 import json
 import os
 from pathlib import Path
+from typing import Literal
 
 import typer
 import yaml
@@ -87,12 +88,13 @@ def _profile_source(source: Path, directory: Path) -> str:
 
 
 @app.command("profile")
-def pilot_profile(ctx: typer.Context, asset_id: str, template: Path, profile_dir: Path = Path(".")) -> None:
-    """Print a Pilot profile using verified local assets. Save it under --profile-dir."""
+def training_profile(ctx: typer.Context, asset_id: str, template: Path, profile_dir: Path = Path("."),
+                     stage: Literal["pilot", "full"] = "pilot") -> None:
+    """Print a Pilot or Full profile using verified local assets. Save it under --profile-dir."""
     asset = _asset(asset_id)
     try:
         if asset["format"] == "imagefolder":
-            raise TrainingError("Choose a model checkpoint asset for a Pilot profile.")
+            raise TrainingError("Choose a model checkpoint asset for a training profile.")
         workspace = _workspace(ctx)
         source, receipt = catalog.verify(workspace, asset)
         backend = REGISTRY[asset["model"]]
@@ -113,13 +115,13 @@ def pilot_profile(ctx: typer.Context, asset_id: str, template: Path, profile_dir
 
             config = read_profile(template)
             updates["initialization"] = "pretrained"
-            config.train_cap("pilot")
+            config.train_cap(stage)
         elif isinstance(backend, DetectionBackend):
             from .detection.config import read_profile
 
             config = read_profile(template)
             updates["scale"] = asset["scale"]
-            config.limits("pilot")
+            config.limits(stage)
         else:
             from .anomaly.config import AuxiliaryData, read_profile
 
@@ -133,7 +135,7 @@ def pilot_profile(ctx: typer.Context, asset_id: str, template: Path, profile_dir
                     source=_profile_source(images, profile_dir), sha256=record["local_sha256"],
                     provenance=auxiliary["url"], license=auxiliary["license"],
                 )
-            config.limits("pilot")
+            config.limits(stage)
         config = type(config).model_validate({**config.model_dump(), **updates})
         if isinstance(backend, DetectionBackend):
             config = config.resolved(DetectionModel(model))
@@ -143,7 +145,7 @@ def pilot_profile(ctx: typer.Context, asset_id: str, template: Path, profile_dir
     except TrainingError as exc:
         _error(str(exc))
     except (OSError, ValueError, SetupError):
-        _error("Cannot generate the Pilot profile from the supplied template and staged assets.")
+        _error("Cannot generate the training profile from the supplied template and staged assets.")
 
 
 def _error(message: str) -> None:

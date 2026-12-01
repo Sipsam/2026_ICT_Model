@@ -168,8 +168,8 @@ Step 7.3 uses the Step 7.2 dataset and protocol pins. The full eligibility views
 
 | Candidate and asset | Input, tuning, batch × accumulation, precision and workers | Optimizer and starting budget | Selection checkpoint and storage planning |
 | --- | --- | --- | --- |
-| EfficientNetV2-S, `efficientnetv2-s` | 384 px, full, 8 × 1 BF16 and 2 workers. Confirm batch 16 if using it with the full exposure. | AdamW 0.0001, weight decay 0.01, cosine, 8 epochs maximum with patience 2. | Macro F1. About 233 MiB per checkpoint. Plan 1 GiB per run. At batch 8 this is about 3,211 steps per full epoch. |
-| RF-DETR Small, `rf-detr-small` | 512 px, native transfer, 4 × 1 BF16 mixed and 2 workers. Confirm batch 8 with a controlled step budget. | AdamW 0.0001, weight decay 0.0001, cosine, 6 epochs maximum with patience 2. | mAP50:95. About 486 MiB per checkpoint. Plan 2 GiB per run for retained and transient checkpoints, plus the derived COCO manifest. Check actual native epoch exposure. |
+| EfficientNetV2-S, `efficientnetv2-s` | 384 px, full, 8 × 1 BF16 and 2 workers. | AdamW 0.0001, weight decay 0.01, cosine, 8 epochs maximum with patience 2. | Macro F1. About 233 MiB per checkpoint. Plan 1 GiB per run. At batch 8 this is about 3,211 steps per full epoch. |
+| RF-DETR Small, `rf-detr-small` | 512 px, native transfer, 4 × 1 BF16 mixed and 2 workers. | AdamW 0.0001, weight decay 0.0001, cosine, 6 epochs maximum with patience 2. | mAP50:95. About 486 MiB per checkpoint. Plan 2 GiB per run for retained and transient checkpoints, plus the derived COCO manifest. |
 | PatchCore, `patchcore-wrn50` | 224 px, fixed feature extractor, 8 × 1 FP32 and 2 workers. | Fit across all eligible Train normals. Use deterministic shards of up to 64 loader batches and a 1% native coreset per shard. | Merge coreset rows into a single bank with nine neighbors. Use the last bank for Selection AUROC and AP. |
 | Dinomaly Small, `dinomaly-small` | 252 px, frozen encoder, 8 × 1 BF16 and 2 workers. | Start with the official StableAdamW parameters above, four full epochs and the native step schedule. Reconfirm time and step counts with the full Train population. | Fixed budget and last checkpoint. Record Selection AUROC and AP each epoch. About 317 MiB per checkpoint. Plan 1 GiB for the last checkpoint, replacement writes and evaluation. |
 | ConvNeXt V2-Tiny, `convnextv2-tiny` | 224 px, full, 8 × 1 BF16 and 2 workers. | AdamW 0.0001, weight decay 0.01, cosine, up to 8 epochs with patience 2. About 3,211 steps per full epoch. | Macro F1 and per-class recall. About 319 MiB per checkpoint. Plan 2 GiB per run. |
@@ -181,6 +181,28 @@ Step 7.3 uses the Step 7.2 dataset and protocol pins. The full eligibility views
 The [Full profiles](../configs/training/full/) for staged assets use the existing ICT weights and training CLI. The two pending candidates use their Pilot templates once publisher requirements are satisfied. YOLO26s needs an established AGPL-3.0 or Enterprise licensing basis for ICT. DINOv3 needs authorized Meta license acceptance and access confirmation. [Ultralytics research licensing](https://www.ultralytics.com/license) · [Meta access FAQ](https://github.com/facebookresearch/dinov3/issues/108)
 
 PatchCore's optional sharding bounds the retained embedding rows and the per-shard projection and sampling workspace. Shard samples are moved to host memory until the banks are merged. This changes coreset selection to cover contiguous Train shards and rounds the sample count down within each shard. Prediction uses the same PatchCore bank and scorer. Unsharded profiles retain global sampling.
+
+The selected batches and precisions reuse successful CUDA runs. EfficientNetV2-S and RF-DETR retain the batches used in their quality Pilots. In EfficientAD's Pilot, the student–teacher term fell from 15.074 to 11.736 and the autoencoder term fell from 1.121 to 0.918. The student–autoencoder term rose from 0.011 to 0.042. The low Selection AUROC coexisted with finite, falling total loss. The expanded run checks how scores change with the full Train cohort and a longer optimizer schedule while holding the 256 px input, teacher, auxiliary preprocessing and FP32 path fixed.
+
+### Step 7.3 completion report
+
+| Model | Official assets | CUDA Smoke | Pilot | Full Training or expanded Fit | Independent Full Selection |
+| --- | --- | --- | --- | --- | --- |
+| EfficientNetV2-S | Verified | Passed | Complete | Full complete | Complete |
+| ConvNeXt V2-Tiny | Verified | Passed | Complete | Queued | Pending |
+| DINOv3 ViT-S/16 | Blocked on Meta acceptance and access | Pending | Pending | Blocked | Pending |
+| RF-DETR Small | Verified | Passed | Complete | Running | Pending |
+| Faster R-CNN ResNet50-FPN V2 | Verified | Passed | Complete | Running following profile-generation recovery | Pending |
+| YOLO26s | Blocked on licensing basis | Pending | Pending | Blocked | Pending |
+| PatchCore | Verified | Passed, including sharded CUDA Smoke and reload | Complete | Expanded Fit queued | Pending |
+| Dinomaly Small | Verified | Passed | Complete | Queued | Pending |
+| EfficientAD Small | Teacher and Imagenette Train verified | Passed | Complete | Queued | Pending |
+
+EfficientNetV2-S stopped at epoch 7 after 22,477 optimizer steps on 25,682 Train objects per epoch. Epoch 5 supplied the selected checkpoint. Independent FP32 evaluation on 2,203 Selection objects reached Macro F1 0.9682, defect recall 0.9815, FNR 0.0185 and FPR 0.0155. Full Training took 1,840.2 s and peaked at 2,626 MiB of sampled VRAM and 2.37 GiB peak child RSS. Batch-1 FP32 predictor latency averaged 7.05 ms. The run ID is `cae8e4a9-db75-4246-9cef-2fa9ce926de4` and the evaluation ID is `aa61ec5b-37ed-4a6f-a408-471dcf348429`.
+
+PatchCore's sharded CUDA Smoke processed 32 Train objects into 25,088 embedding rows and retained 250 rows from two shards. The reloaded checkpoint produced a finite CUDA prediction. The Smoke peaked at 664 MiB sampled VRAM. Its run ID is `d0a74bbe-f94f-42ba-ab7c-4300d4802230`.
+
+Step 8's private inventory enumerates 27 combinations and pins model inputs from verified Full Selection artifacts. A combination becomes available once each of its three members has a verified Full or expanded-Fit checkpoint and independent Selection evaluation. With seven completed models and the two access blockers, 12 combinations would meet that criterion.
 
 ## Hardware-adaptive detector pilots
 

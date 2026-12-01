@@ -73,7 +73,28 @@ def test_short_download_does_not_publish(tmp_path, monkeypatch):
     assert not list((tmp_path / pretrained_assets.ASSET_ROOT).iterdir())
 
 
-def test_efficientad_profile_requires_both_verified_payloads(tmp_path, monkeypatch):
+@pytest.mark.parametrize("asset_id", ("fasterrcnn-coco", "efficientnetv2-s"))
+def test_weights_profile_resolves_uncapped_template(tmp_path, monkeypatch, asset_id):
+    import yaml
+
+    asset = pretrained_assets.assets()[asset_id]
+    pin = "a" * 64
+    monkeypatch.setattr(pretrained_assets, "verify", lambda *_: (tmp_path / asset["filename"], {"local_sha256": pin}))
+    backend = REGISTRY[asset["model"]]
+    monkeypatch.setattr(type(backend), "versions", lambda _: {backend.library: "test-version"})
+    template = Path(__file__).parents[1] / "configs" / "training" / "full" / f"{asset['model']}.yaml"
+    command = ["--workspace", str(tmp_path), "weights", "profile", asset_id, str(template)]
+    runner = CliRunner()
+    assert runner.invoke(app, command).exit_code == 1
+    result = runner.invoke(app, [*command, "--stage", "full"])
+    assert result.exit_code == 0, result.output
+    config = yaml.safe_load(result.stdout)
+    assert "train_limit" not in config
+    assert config["checkpoint"]["sha256"] == pin
+
+
+@pytest.mark.parametrize("stage", ("pilot", "full"))
+def test_efficientad_profile_requires_both_verified_payloads(tmp_path, monkeypatch, stage):
     catalog = pretrained_assets.assets()
     teacher, auxiliary = (catalog[key].copy() for key in ("efficientad-small", "imagenette2"))
     teacher_bytes, auxiliary_bytes = io.BytesIO(), io.BytesIO()
@@ -100,9 +121,12 @@ def test_efficientad_profile_requires_both_verified_payloads(tmp_path, monkeypat
     monkeypatch.setattr(type(REGISTRY["efficientad"]), "versions", lambda _: {"anomalib": "2.6.2"})
     workspace = Workspace(tmp_path)
     pretrained_assets.fetch(workspace, teacher)
-    template = Path(__file__).parents[1] / "configs" / "training" / "efficientad.yaml"
+    templates = Path(__file__).parents[1] / "configs" / "training"
+    template = (templates / "full" if stage == "full" else templates) / "efficientad.yaml"
     command = ["--workspace", str(tmp_path), "weights", "profile", "efficientad-small", str(template),
                "--profile-dir", str(tmp_path)]
+    if stage == "full":
+        command.extend(("--stage", stage))
     runner = CliRunner()
     assert runner.invoke(app, command).exit_code == 1
     images, receipt = pretrained_assets.fetch(workspace, auxiliary)
@@ -114,6 +138,7 @@ def test_efficientad_profile_requires_both_verified_payloads(tmp_path, monkeypat
     from ict_pipeline.models.anomaly.config import read_profile
 
     parsed = read_profile(profile)
+    assert parsed.limits(stage) == ((None, None) if stage == "full" else (512, None))
     assert parsed.auxiliary.sha256 == receipt["local_sha256"]
     assert workspace.path(parsed.auxiliary.source) == images
 
