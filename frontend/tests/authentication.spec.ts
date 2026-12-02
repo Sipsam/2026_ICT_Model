@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect as baseExpect, test, type Page } from '@playwright/test'
 import { execFileSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import type { Schema } from '../src/lib/api'
@@ -7,7 +7,7 @@ test.skip(
   process.env.ICT_FRONTEND_WORKFLOW !== 'auth',
   'Requires a fresh isolated authentication fixture.',
 )
-expect.configure({ timeout: 15_000 })
+const expect = baseExpect.configure({ timeout: 15_000 })
 const password = 'synthetic fixture passphrase'
 const generator = fileURLToPath(new URL('./live-fixture.py', import.meta.url))
 

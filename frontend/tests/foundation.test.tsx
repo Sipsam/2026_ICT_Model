@@ -15,6 +15,7 @@ import {
   retryAfter,
   type Schema,
 } from '../src/lib/api'
+import { internalDestination } from '../src/lib/auth'
 import { browserLocalTimestamp } from '../src/lib/forms'
 import { keys, queryRetry } from '../src/lib/query'
 import { statusPath, submissionInterval, submitImages } from '../src/lib/submission'
@@ -85,6 +86,24 @@ describe('HTTP transport', () => {
       filename: 'inspections.csv',
     })
     await expect(downloadInspections('xlsx', {})).rejects.toMatchObject({ code: 'invalid_response' })
+  })
+
+  it('accepts an empty response for a documented 204 authentication operation', async () => {
+    const fetch = vi
+      .fn()
+      .mockResolvedValueOnce(Response.json({ csrf_token: 'a'.repeat(64) }))
+      .mockResolvedValueOnce(new Response(null, { status: 204 }))
+    vi.stubGlobal('fetch', fetch)
+    const result = await api.POST('/api/v1/auth/logout')
+    expect(result.response.status).toBe(204)
+    expect(fetch.mock.calls[1]?.[0].headers.get('X-CSRF-Token')).toBe('a'.repeat(64))
+  })
+
+  it('restores internal destinations and rejects cross-origin redirects', () => {
+    expect(internalDestination('/results?state=normal#latest')).toBe('/results?state=normal#latest')
+    expect(internalDestination('//outside.invalid')).toBe('/')
+    expect(internalDestination('/\\outside.invalid')).toBe('/')
+    expect(internalDestination('https://outside.invalid/results')).toBe('/')
   })
 
   it('uses safe UTF-8 export names and rejects path separators', () => {

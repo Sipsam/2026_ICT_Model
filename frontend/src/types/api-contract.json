@@ -2730,6 +2730,12 @@
         "$ref": "#/$defs/SignedIn"
       }
     },
+    "POST /api/v1/auth/logout 204": {
+      "": true
+    },
+    "POST /api/v1/auth/change-password 204": {
+      "": true
+    },
     "GET /api/v1/admin/users 200": {
       "application/json": {
         "$ref": "#/$defs/Page_PublicAccount_"

@@ -37,6 +37,7 @@ try {
           mime.split(';')[0],
           mime === 'application/json' ? include(entry.schema) : true,
         ])
+        if (status === '204' && !content.length) content.push(['', true])
         if (content.length)
           responses[`${method.toUpperCase()} ${path} ${status}`] = Object.fromEntries(content)
       }
