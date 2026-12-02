@@ -66,6 +66,17 @@ Cloudsmith instructions for Caddy. Caddy 2.11.9 was used on the Vultr host.
 Create the `ict` system user with home `/var/lib/ict`, a dedicated `ict`
 group and `/usr/sbin/nologin`. Keep source and venv root-owned and readable
 by the service. Grant ownership of app, model-workspace and cache to `ict`.
+
+```bash
+getent group ict >/dev/null || groupadd --system ict
+getent passwd ict >/dev/null || useradd --system --gid ict --home-dir /var/lib/ict --shell /usr/sbin/nologin ict
+install -d -m 0755 /opt/ict /opt/ict/releases /opt/ict/tools /var/cache/ict
+install -d -m 0751 /var/lib/ict
+install -d -m 0750 -o ict -g ict /var/lib/ict/app /var/lib/ict/model-workspace /var/lib/ict/cache
+install -d -m 0750 -o root -g ict /etc/ict
+git clone --branch main --single-branch https://github.com/Sipsam/2026_ICT_Model.git /opt/ict/repository
+```
+
 Build verified CPython source with `./configure --prefix=/opt/ict/tools/python-3.11.18`,
 `make -j4` and `make altinstall`. Verify the Node x64 tarball against the
 official release checksums and extract the toolchain into `/opt/ict/tools`.
@@ -128,7 +139,9 @@ Render the templates under [deploy/linux](../deploy/linux) with the exact DNS
 name replacing `inspection.example.com`. Save `app.env.example` as
 `/etc/ict/app.env` with mode `0600`. On first install generate the shared
 proxy token as root with `umask 077; openssl rand -hex 32 | tr -d '\n' > /etc/ict/proxy-token`.
-Retain it across ordinary updates. Generate a strong, unique application
+Set the proxy token owner to `root:ict` and its mode to `0640`. Caddy
+gets a copy through its systemd credential directory. Retain the token across
+ordinary updates. Generate a strong, unique application
 password in a password manager. Feed it to `caddy hash-password` through
 stdin or its interactive prompt. Store one `username hash` line in
 `/etc/caddy/ict-auth.caddy` with owner `root:caddy` and mode `0640`.
@@ -160,7 +173,9 @@ journalctl -u ict -n 50 --no-pager
 ```
 
 `/health` is liveness. `/ready` must return `ready` and the expected
-bundle ID. A running process can return `503` if the bundle fails. Verify
+bundle ID. The service startup check waits for HTTP readiness before systemd reports
+it active. A persistent startup failure triggers the four-minute timeout and
+bounded restart policy. Verify
 public HTTPS without relaxing certificate checks. Supply credentials at the
 prompt instead of embedding them in the command or URL.
 
@@ -206,3 +221,71 @@ runs. Compare thread counts on the same sample. End-to-end inference timing
 depends on ROI count and host contention. Benchmark results represent an MVP
 operating check. Final Test, cross-product generalization and multi-user
 isolation require separate evidence.
+
+## Vultr CPU benchmark
+
+The verified server reported Ubuntu 24.04.5, kernel 6.8.0-149, AMD EPYC Rome
+(x86_64, 4 vCPUs, SSE4.1/4.2, AVX, AVX2, FMA, BMI1/2 and AES), 7.7 GiB
+usable RAM and 180 GiB block storage with an ext4 root. Baseline RAM usage
+was 439 MiB, with 7.3 GiB available. The existing persistent 8 GiB swapfile
+was reused. The installed runtime occupied 7.4 GiB, and the archive plus
+extraction occupied 3.6 GiB.
+
+The table compares one cold and one warm API request per process on the same
+720x540 synthetic board, with four ROIs and FP32. Ready time is measured from
+process spawn through the first successful `/ready`. RSS is Linux process
+high-water memory. API read p95 is for authenticated-path-equivalent loopback
+reads during warm inference.
+
+| OMP/MKL threads | Ready (s) | Cold (s) | Warm (s) | Ready / inference peak RSS (GiB) | API read p95 (ms) |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 2 | 22.62 | 21.84 | 22.27 | 3.13 / 3.16 | 3.86 |
+| 3 | 22.02 | 20.26 | 20.70 | 3.09 / 3.12 | 3.36 |
+| 4 | 20.65 | 20.59 | 20.16 | 3.09 / 3.12 | 3.37 |
+
+Three OMP/MKL threads, one PyTorch inter-op thread and one Uvicorn worker
+provide similar warm latency and API read response to four threads with a
+lower thread ceiling. Each process initialized the predictors once. All
+observed concurrent reads succeeded. A second inference received HTTP 429.
+
+On the approved Step 17 development PCB, the selected configuration reached
+readiness in 19.30 s. Cold and warm requests took 10.03 s and 10.44 s.
+Startup peak RSS was 3.09 GiB, steady RSS at readiness 2.24 GiB, and inference
+peak RSS 3.12 GiB. After inference, 5.27 GiB RAM remained available.
+System swap usage was 524 KiB, with zero process swap. Average application
+CPU during warm inference was 1.93 core equivalents. Host CPU use and steal
+were 48.9% and 0.02%. During inference 124 system API reads succeeded with a
+3.40 ms p95.
+
+The actual inspection was `defective` with `complete` execution and two
+ROIs. The Windows reference used the same original bundle and approved
+image. Board and ROI decisions agreed. The maximum ROI coordinate difference
+was 0.000031 px. Maximum raw and calibrated anomaly score differences were
+approximately 0.0000134 and 0.00000154. The synthetic fixture also had
+matching decisions on both platforms. Request-generated identifiers varied.
+This measurement supports four vCPUs and 8 GB for the measured single-worker
+MVP workload. Higher ROI counts and different inputs can change latency.
+
+The original source Research Bundle ID is
+`bf5e7287fb40d9dde5bb9e79e632f84a1009be50ad09469af6bb0cf94b2d747d`.
+The remote operator probe exactly matched the pinned Linux profile and
+passed NMS and ROI Align. The P0 predictors initialized and processed the
+development image without a research Workspace or training corpus.
+
+A Windows Edge browser verified the actual Vultr application over pinned SSH
+with an isolated AppRoot. It exercised upload, submission tracking, ROI
+overlay, review, history, dashboard metrics, and CSV and XLSX import and
+export. A separate restart check verified four retained rows, the uploaded
+image, one review, and a direct detail-route refresh. Public IPv4 HTTP
+returned a 308 redirect. External IPv6 connections reached the staging ACME
+challenge and the CA completed validation.
+
+The running production service reached P0 readiness on the loopback socket.
+A transient loopback Caddy listener with an explicitly trusted test CA
+validated TLS hostname and chain checks, Basic Auth, an authenticated SPA and
+API, the Host/Origin rules, header spoofing, traversal, private-file access
+and upload limits. That listener and its CA were removed after the check.
+The public listener uses Caddy's automatic certificate management. At the
+first rollout, Let's Encrypt returned HTTP 429 for the shared `kro.kr`
+registered-domain quota. Public browser acceptance depends on a publicly
+trusted certificate. The staging ACME result verifies reachability only.
