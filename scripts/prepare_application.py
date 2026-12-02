@@ -187,13 +187,13 @@ def setup(args, config):
     status(f"Setup complete. Run start.bat and open http://{HOST}:{port}/ after readiness.")
 
 
-def readiness(process, url, expected_id, no_browser, stopped):
+def readiness(process, url, no_browser, stopped):
     opener = build_opener(ProxyHandler({}))
     while process.poll() is None and not stopped.is_set():
         try:
             with opener.open(url + "ready", timeout=2) as response:
                 payload = json.load(response)
-            if payload["status"] == "ready" and payload["bundle_id"] == expected_id:
+            if payload["status"] == "ready":
                 status(f"HTTP ready. Open {url}")
                 if not no_browser:
                     webbrowser.open(url)
@@ -253,7 +253,7 @@ def start(args, config):
     ), cwd=ROOT, env=env) as process:
         stopped = threading.Event()
         threading.Thread(target=readiness, daemon=True, args=(
-            process, f"http://{HOST}:{port}/", config["expected_bundle_id"], args.no_browser, stopped,
+            process, f"http://{HOST}:{port}/", args.no_browser, stopped,
         )).start()
         try:
             return process.wait()

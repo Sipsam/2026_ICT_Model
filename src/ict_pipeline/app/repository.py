@@ -10,6 +10,7 @@ from sqlalchemy import and_, case, exists, func, insert, or_, select, update
 from ..api.errors import APIError
 from ..workspace import digest_json, new_run_id
 from .db.models import DEFECTS, audit, image, import_record, inference, inspection, process, product, region, review
+from .identity import Actor
 from .schemas import InspectionFilters, now, utc
 
 
@@ -24,10 +25,13 @@ def one(conn, table, condition, error="not_found"):
     return row
 
 
-def audit_event(conn, actor, request_id, action, entity_kind, entity_id, details):
-    conn.execute(insert(audit).values(id=new_run_id(), actor_id=actor, request_id=request_id, action=action,
-                                     entity_kind=entity_kind, entity_id=entity_id, created_at=now(),
-                                     details_json=json_text(details)))
+def audit_event(conn, actor: Actor | None, request_id, action, entity_kind, entity_id, details, *, outcome="success"):
+    conn.execute(insert(audit).values(
+        id=new_run_id(), actor_id=actor.display_name if actor else "system",
+        actor_user_id=actor.id if actor else None, actor_role=actor.role if actor else None,
+        request_id=request_id, action=action, entity_kind=entity_kind, entity_id=entity_id,
+        created_at=now(), outcome=outcome, details_json=json_text(details),
+    ))
 
 
 def catalog_ids(conn, codes, *, active):
@@ -40,23 +44,23 @@ def catalog_ids(conn, codes, *, active):
     return tuple(result)
 
 
-def create_metadata(state, table, payload, request_id):
+def create_metadata(state, table, payload, actor: Actor):
     stamp = now()
     record = {**payload.model_dump(), "id": new_run_id(), "active": True, "created_at": stamp, "updated_at": stamp}
     with state.db.transaction(write=True) as conn:
         if conn.scalar(select(table.c.id).where(table.c.code == payload.code)):
             raise APIError("code_conflict")
         conn.execute(insert(table).values(**record))
-        audit_event(conn, state.settings.actor, request_id, "create", table.name, record["id"], {"code": payload.code})
+        audit_event(conn, actor, actor.request_id, "create", table.name, record["id"], {})
     return record
 
 
-def update_metadata(state, table, identity, payload, request_id):
-    values = payload.model_dump(exclude_unset=True)
+def update_metadata(state, table, identity, payload, actor: Actor):
+    values = {**payload.model_dump(exclude_unset=True), "updated_at": now()}
     with state.db.transaction(write=True) as conn:
         row = one(conn, table, table.c.id == identity)
-        conn.execute(update(table).where(table.c.id == identity).values(**values, updated_at=now()))
-        audit_event(conn, state.settings.actor, request_id, "update", table.name, identity, values)
+        conn.execute(update(table).where(table.c.id == identity).values(**values))
+        audit_event(conn, actor, actor.request_id, "update", table.name, identity, {"active": values["active"]} if "active" in values else {})
     return {**row, **values}
 
 
@@ -103,7 +107,7 @@ joined = (inspection.join(product, p.id == i.product_id).join(process, q.id == i
           .outerjoin(review, and_(r.inspection_id == i.id, r.revision == latest_revision)))
 
 BASE = select(
-    i.id, i.inspected_at, i.source_kind, i.source_id, i.source_namespace, i.import_job_id,
+    i.id, i.inspected_at, i.source_kind, i.source_id, i.source_namespace, i.import_job_id, i.created_by,
     p.id.label("product_id"), p.code.label("product_code"), p.name.label("product_name"),
     p.active.label("product_active"), q.id.label("process_id"), q.code.label("process_code"),
     q.name.label("process_name"), q.active.label("process_active"),
@@ -193,7 +197,7 @@ def detail(conn, identity):
     }
 
 
-def add_review(state, identity, payload, request_id):
+def add_review(state, identity, payload, actor: Actor):
     with state.db.transaction(write=True) as conn:
         row = detail(conn, identity)
         revision = row["review_revision"]
@@ -207,9 +211,10 @@ def add_review(state, identity, payload, request_id):
             raise APIError("review_note_required")
         record = {
             **payload.model_dump(exclude={"expected_revision"}), "inspection_id": identity,
-            "revision": revision + 1, "reviewer_id": state.settings.actor, "reviewed_at": now(),
+            "revision": revision + 1, "reviewer_id": actor.display_name, "reviewed_at": now(),
+            "reviewer_user_id": actor.id, "previous_revision": revision or None,
         }
         conn.execute(insert(review).values(**record))
-        audit_event(conn, state.settings.actor, request_id, "review", "inspection", identity,
+        audit_event(conn, actor, actor.request_id, "review_revision" if revision else "review", "inspection", identity,
                     {"revision": revision + 1})
     return record

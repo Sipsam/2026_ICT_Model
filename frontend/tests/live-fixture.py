@@ -20,6 +20,7 @@ def serve(port, frontend_dist=None):
     from ict_pipeline.app.settings import AppSettings
 
     sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tests"))
+    from auth_fixtures import seed_admin
     from test_visual_api import make_visual_fixture
 
     with TemporaryDirectory(prefix="ict-browser-") as root, MonkeyPatch.context() as patch:
@@ -28,6 +29,7 @@ def serve(port, frontend_dist=None):
         settings.ensure_layout()
         db = Database(settings)
         db.upgrade()
+        seed_admin(db)
         if frontend_dist is not None:
             # Simulate persisted work left by a stopped process. The real lifespan recovers it.
             with db.transaction(write=True) as connection:

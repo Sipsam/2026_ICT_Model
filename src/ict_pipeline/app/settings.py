@@ -1,4 +1,4 @@
-"""Configuration for the single-user, local application."""
+"""Persistent application and session configuration."""
 
 import os
 from pathlib import Path
@@ -12,7 +12,8 @@ from ..workspace import Workspace, is_link
 class AppSettings(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
     root: Path
-    actor: str = Field(default="local-operator", min_length=1, max_length=128)
+    session_idle_seconds: int = Field(default=1800, ge=60, le=86400)
+    session_absolute_seconds: int = Field(default=43200, ge=60, le=604800)
     timezone: str = "Asia/Seoul"
     page_size: int = Field(default=50, ge=1, le=100)
     import_bytes: int = Field(default=10 * 1024**2, ge=1024, le=10 * 1024**2)
@@ -41,18 +42,12 @@ class AppSettings(BaseModel):
             raise ValueError("Use an IANA timezone.") from None
         return name
 
-    @field_validator("actor")
-    @classmethod
-    def valid_actor(cls, value: str) -> str:
-        if not value.isprintable() or not value.strip():
-            raise ValueError("Use a printable local operator label.")
-        return value.strip()
-
     @classmethod
     def load(cls, root: Path) -> "AppSettings":
-        names = {"actor": "OPERATOR", "timezone": "TIMEZONE", "page_size": "PAGE_SIZE",
+        names = {"timezone": "TIMEZONE", "page_size": "PAGE_SIZE",
                  "import_bytes": "IMPORT_BYTES", "import_rows": "IMPORT_ROWS",
-                 "export_rows": "EXPORT_ROWS", "upload_timeout_seconds": "IMPORT_TIMEOUT_SECONDS"}
+                 "export_rows": "EXPORT_ROWS", "session_idle_seconds": "SESSION_IDLE_SECONDS",
+                 "session_absolute_seconds": "SESSION_ABSOLUTE_SECONDS", "upload_timeout_seconds": "IMPORT_TIMEOUT_SECONDS"}
         overrides = {field: value for field, suffix in names.items()
                      if (value := os.getenv(f"ICT_APP_{suffix}")) is not None}
         return cls.model_validate({"root": root, **overrides})

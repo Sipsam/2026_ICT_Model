@@ -1,5 +1,7 @@
 # Inspection database
 
+Revision `0002_authentication` adds account and session tables and nullable authenticated attribution. Earlier evidence, judgments, review revisions and audit rows keep their original values. [Authentication and migration](authentication.md#attribution-and-audit)
+
 ## V2 Application schema
 
 Step 13 구현은 Step 11 스키마를 따른다. SQLite DB는 `<app-root>/db/inspection.sqlite3`, 원본은 `<app-root>/images/`, 가져오기 임시 파일은 `<app-root>/staging/`에 둔다. 이 root는 모델 Workspace, 보호 데이터, 빌드 root, Git checkout과 분리한다. 파일 바이너리는 DB 밖에 둔다. [통합 구조](application-design.md) · [Application API](rest-api.md#v2-application-api-design)

@@ -796,3 +796,31 @@ main > .card + .detail-grid {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+
+.auth-layout {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+}
+.auth-card {
+  width: min(100%, 460px);
+  padding: clamp(20px, 6vw, 36px);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  display: grid;
+  gap: 16px;
+}
+.auth-brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--color-sidebar);
+  font-weight: 700;
+}
+.auth-card a {
+  width: fit-content;
+}
+.admin-actions {
+  min-width: 230px;
+}

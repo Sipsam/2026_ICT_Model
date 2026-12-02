@@ -95,25 +95,28 @@ describe('HTTP transport', () => {
 
   it('tracks an accepted submission with its existing idempotency key', async () => {
     const id = '11111111-2222-4333-8444-555555555555'
-    const get = vi.fn().mockResolvedValue(
-      Response.json(
-        {
-          id,
-          state: 'running',
-          item_count: 1,
-          completed_count: 0,
-          items: [],
-        },
-        { status: 202, headers: { Location: statusPath(id), 'Retry-After': '4' } },
-      ),
-    )
+    const get = vi
+      .fn()
+      .mockResolvedValueOnce(Response.json({ csrf_token: 'a'.repeat(64) }))
+      .mockResolvedValue(
+        Response.json(
+          {
+            id,
+            state: 'running',
+            item_count: 1,
+            completed_count: 0,
+            items: [],
+          },
+          { status: 202, headers: { Location: statusPath(id), 'Retry-After': '4' } },
+        ),
+      )
     vi.stubGlobal('fetch', get)
     const details = {
       items: [{ inspected_at: '2025-01-01T12:00:00+09:00', product_code: 'A', process_code: 'B' }],
     }
     const snapshot = await submitImages([new File(['fixture'], 'synthetic.png')], details, 'same-key')
     expect(snapshot.statusUrl).toBe(statusPath(id))
-    expect(get.mock.calls[0]?.[0].headers.get('Idempotency-Key')).toBe('same-key')
+    expect(get.mock.calls[1]?.[0].headers.get('Idempotency-Key')).toBe('same-key')
     expect(submissionInterval(snapshot)).toBeGreaterThan(2500)
     expect(sessionStorage.getItem('ict.latest-submission')).toBe(id)
     sessionStorage.clear()

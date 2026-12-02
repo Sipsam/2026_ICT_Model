@@ -5,6 +5,21 @@ from fastapi.responses import JSONResponse
 from .schemas import ErrorInfo, ErrorResponse
 
 ERRORS: dict[str, tuple[int, str]] = {
+    "authentication_required": (401, "Sign in to continue."),
+    "invalid_credentials": (401, "The username or password is incorrect."),
+    "permission_denied": (403, "Your role does not permit this action."),
+    "csrf_required": (403, "Refresh the page and retry the request."),
+    "account_pending": (403, "An administrator must approve this account."),
+    "account_rejected": (403, "The registration was rejected."),
+    "account_disabled": (403, "This account has been disabled."),
+    "password_change_required": (403, "Change the temporary password before continuing."),
+    "password_verification_failed": (403, "The current password is incorrect."),
+    "invalid_password": (422, "Use a different password of 15 to 128 characters."),
+    "username_conflict": (409, "The username is already in use."),
+    "account_conflict": (409, "The account does not support this operation in its current state."),
+    "last_administrator": (409, "At least one active administrator is required."),
+    "auth_rate_limited": (429, "Too many authentication requests. Retry later."),
+    "auth_busy": (429, "Authentication is busy. Retry shortly."),
     "malformed_request": (400, "Send a complete multipart form with the documented fields."),
     "unauthorized": (401, "Supply a valid bearer token."),
     "local_access_required": (403, "Use a loopback connection and a loopback Host header."),
@@ -54,7 +69,8 @@ ERRORS: dict[str, tuple[int, str]] = {
 
 
 class APIError(Exception):
-    def __init__(self, code: str) -> None:
+    def __init__(self, code: str, *, retry_after: int = 1) -> None:
+        self.retry_after = retry_after
         self.code = code
         self.status, message = ERRORS[code]
         self.info = ErrorInfo(code=code, message=message)
@@ -62,10 +78,10 @@ class APIError(Exception):
 
     def response(self, request_id: str, *, headers: dict[str, str] | None = None) -> JSONResponse:
         headers = dict(headers or {})
-        if self.status == 401:
+        if self.code == "unauthorized":
             headers["WWW-Authenticate"] = "Bearer"
         elif self.status == 429:
-            headers["Retry-After"] = "1"
+            headers["Retry-After"] = str(self.retry_after)
         return JSONResponse(
             status_code=self.status, headers=headers,
             content=ErrorResponse(request_id=request_id, error=self.info).model_dump(mode="json"),

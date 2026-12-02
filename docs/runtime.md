@@ -74,6 +74,7 @@ $AppRoot = 'D:/ICT_AppData'
 ict app config --app-root $AppRoot
 ict app db upgrade --app-root $AppRoot
 ict app db status --app-root $AppRoot
+ict app auth bootstrap-admin --app-root $AppRoot --username ict-admin --display-name 'ICT Administrator'
 ict --workspace $ModelWorkspace serve --app-root $AppRoot
 ```
 
@@ -86,9 +87,8 @@ root. The integrated server binds to loopback and applies the shared
 peer, Host and Origin checks. With a current DB revision, existing history,
 reviews, imports and exports remain available if model initialization fails.
 
-The application uses `ICT_APP_OPERATOR` for the local operator label and
-`ICT_APP_TIMEZONE` for date filters and reporting. Defaults are
-`local-operator` and `Asia/Seoul`. Set `ICT_APP_PAGE_SIZE` (1?100),
+The integrated API uses the signed-in account for actor attribution. Set
+`ICT_APP_TIMEZONE` to change the default `Asia/Seoul` date filters and reporting. Set `ICT_APP_PAGE_SIZE` (1?100),
 `ICT_APP_IMPORT_BYTES` (1 KiB?10 MiB), `ICT_APP_IMPORT_ROWS` (1?10,000),
 `ICT_APP_IMPORT_TIMEOUT_SECONDS` or `ICT_APP_EXPORT_ROWS` (1?50,000) in the
 server process environment to adjust defaults within those limits. Existing

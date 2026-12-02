@@ -12,7 +12,8 @@ from ..api.errors import APIError
 from ..api.visual_app import ImageDetails, ImageUpload, inspect_upload
 from ..workspace import digest_json, new_run_id
 from .db.models import image, inference, inspection, region, submission
-from .repository import catalog_ids, json_text
+from .identity import Actor
+from .repository import audit_event, catalog_ids, json_text
 from .schemas import InspectionInput, Submission, now, utc
 from .storage import checksum
 
@@ -36,7 +37,7 @@ def submission_result(row) -> Submission:
     return Submission.model_validate({**row, "items": json.loads(row["result_json"])})
 
 
-def persist_item(state, identity, index, submitted, outcome, catalog, bundle_id, started_at, progress, total):
+def persist_item(state, identity, index, submitted, outcome, catalog, bundle_id, started_at, progress, total, actor: Actor):
     source, result = outcome.source, outcome.item
     inspection_id = None
     if source is not None:
@@ -59,7 +60,7 @@ def persist_item(state, identity, index, submitted, outcome, catalog, bundle_id,
                 id=inspection_id, product_id=catalog[0], process_id=catalog[1],
                 inspected_at=utc(submitted.metadata.inspected_at), created_at=completed,
                 source_kind="direct_image", source_id=submitted.metadata.source_id,
-                submission_id=identity, submission_index=index,
+                submission_id=identity, submission_index=index, created_by=actor.id,
             ))
             conn.execute(insert(image).values(
                 inspection_id=inspection_id, storage_key=storage_key, sha256=source.sha256, byte_size=len(raw),
@@ -74,6 +75,8 @@ def persist_item(state, identity, index, submitted, outcome, catalog, bundle_id,
                 error_code=result.error.code if result.error else None, started_at=started_at,
                 completed_at=completed, elapsed_ms=record.elapsed_ms if record else outcome.elapsed_ms,
             ))
+            audit_event(conn, actor, actor.request_id, "inspect", "inspection", inspection_id, {},
+                        outcome="failed" if result.error else "success")
             if record:
                 for obj in record.objects:
                     x1, y1, x2, y2 = obj.roi["validated_box"]
@@ -89,7 +92,7 @@ def persist_item(state, identity, index, submitted, outcome, catalog, bundle_id,
 
 
 def run_submission(state, public, inspector, limit, key, uploads: list[SubmittedImage],
-                   notify: Callable[[Submission | Exception], None]) -> None:
+                   actor: Actor, notify: Callable[[Submission | Exception], None]) -> None:
     try:
         fingerprint = digest_json([{
             "sha256": item.fingerprint, "filename": item.filename,
@@ -98,7 +101,7 @@ def run_submission(state, public, inspector, limit, key, uploads: list[Submitted
         with state.db.transaction(write=True) as conn:
             old = conn.execute(select(submission).where(submission.c.idempotency_key == key)).mappings().one_or_none()
             if old:
-                if old["request_sha256"] != fingerprint:
+                if old["request_sha256"] != fingerprint or old["submitted_by"] != actor.id:
                     raise APIError("idempotency_conflict")
                 notify(submission_result(old))
                 return
@@ -107,9 +110,11 @@ def run_submission(state, public, inspector, limit, key, uploads: list[Submitted
             if any(None in pair for pair in catalogs):
                 raise APIError("invalid_catalog")
             record = {"id": new_run_id(), "idempotency_key": key, "request_sha256": fingerprint,
-                      "state": "running", "item_count": len(uploads), "completed_count": 0,
+                      "state": "running", "submitted_by": actor.id, "item_count": len(uploads), "completed_count": 0,
                       "created_at": now(), "updated_at": now(), "result_json": "[]"}
             conn.execute(insert(submission).values(**record))
+            audit_event(conn, actor, actor.request_id, "submit", "inspection_submission", record["id"],
+                        {"item_count": len(uploads)})
         identity = record["id"]
         notify(submission_result(record))
     except Exception as exc:
@@ -122,7 +127,7 @@ def run_submission(state, public, inspector, limit, key, uploads: list[Submitted
             started_at = now()
             result = inspect_upload(inspector, public, item.upload, limit, index)
             progress = persist_item(state, identity, index, item, result, catalog, public.bundle_id,
-                                    started_at, progress, len(uploads))
+                                    started_at, progress, len(uploads), actor)
     except Exception as exc:
         logger.error("Application submission interrupted (%s)", type(exc).__name__)
         try:

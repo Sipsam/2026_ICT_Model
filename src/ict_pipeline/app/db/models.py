@@ -23,8 +23,8 @@ def stamp(name, *, nullable=False):
     return Column(name, String(27), nullable=nullable)
 
 
-def fk(name, target, *, nullable=False, primary_key=False, index=False):
-    return Column(name, String(36), ForeignKey(target + ".id", ondelete="RESTRICT"),
+def fk(name, target, *, nullable=False, primary_key=False, index=False, ondelete="RESTRICT"):
+    return Column(name, String(36), ForeignKey(target + ".id", ondelete=ondelete),
                   nullable=nullable, primary_key=primary_key, index=index)
 
 
@@ -40,6 +40,36 @@ def catalog(name):
     )
 
 
+
+user = Table(
+    "app_user", metadata, id_key(),
+    Column("username", String(32), unique=True, nullable=False),
+    Column("display_name", String(128), nullable=False),
+    Column("password_hash", String(255), nullable=False),
+    Column("status", String(8), nullable=False), Column("role", String(8)),
+    stamp("created_at"), stamp("updated_at"), stamp("approved_at", nullable=True),
+    fk("approved_by", "app_user", nullable=True),
+    stamp("last_login_at", nullable=True), stamp("password_changed_at"),
+    Column("password_reset_required", Boolean, nullable=False, server_default="0"),
+    Check("status IN ('pending','active','rejected','disabled')", name="status"),
+    Check("role IN ('admin','reviewer','operator','viewer')", name="role"),
+    Check("(role IS NOT NULL) = (status IN ('active','disabled'))", name="assignment"),
+    Check("length(username) BETWEEN 3 AND 32 AND username NOT GLOB '*[^a-z0-9._-]*'", name="username"),
+)
+Index("ix_app_user_status_role", user.c.status, user.c.role)
+
+session = Table(
+    "app_session", metadata,
+    Column("token_hash", String(64), primary_key=True),
+    fk("user_id", "app_user", index=True),
+    Column("csrf_hash", String(64), nullable=False),
+    Column("created_at", Integer, nullable=False),
+    Column("last_activity", Integer, nullable=False),
+    Column("absolute_expiry", Integer, nullable=False, index=True),
+    Column("idle_expiry", Integer, nullable=False, index=True),
+    Column("revoked_at", Integer),
+)
+
 product = catalog("product")
 process = catalog("inspection_process")
 submission = Table(
@@ -50,6 +80,7 @@ submission = Table(
     Column("item_count", Integer, nullable=False),
     Column("completed_count", Integer, nullable=False),
     stamp("created_at"), stamp("updated_at"), Column("result_json", Text, nullable=False),
+    fk("submitted_by", "app_user", nullable=True, ondelete=None),
     Check("state IN ('running','completed','interrupted')", name="state"),
     Check("item_count BETWEEN 1 AND 32 AND completed_count BETWEEN 0 AND item_count "
           "AND (state != 'completed' OR completed_count = item_count)", name="counts"),
@@ -62,6 +93,7 @@ job = Table(
     Column("source_namespace", String(128)), Column("mapping_json", Text), Column("plan_sha256", String(64)),
     stamp("created_at"), stamp("expires_at"), stamp("committed_at", nullable=True),
     Column("summary_json", Text), Column("sheets_json", Text, nullable=False),
+    fk("uploaded_by", "app_user", nullable=True, ondelete=None), fk("committed_by", "app_user", nullable=True, ondelete=None),
     Check("format IN ('csv','xlsx')", name="format"),
     Check("status IN ('uploaded','previewed','committed','expired')", name="status"),
     Check("status NOT IN ('uploaded','previewed') OR storage_key IS NOT NULL", name="staged"),
@@ -78,7 +110,7 @@ inspection = Table(
     Column("external_defect_type", String),
     fk("import_job_id", "import_job", nullable=True, index=True),
     fk("submission_id", "inspection_submission", nullable=True),
-    Column("submission_index", Integer),
+    Column("submission_index", Integer), fk("created_by", "app_user", nullable=True, ondelete=None),
     UniqueConstraint("submission_id", "submission_index"),
     Check("(source_kind = 'direct_image' AND submission_id IS NOT NULL AND submission_index IS NOT NULL "
           "AND submission_index >= 0 AND import_job_id IS NULL AND source_namespace IS NULL "
@@ -136,6 +168,7 @@ review = Table(
     Column("revision", Integer, primary_key=True), Column("reviewer_id", String(128), nullable=False),
     Column("final_judgment", String, nullable=False), Column("final_defect_type", String),
     Column("note", Text, nullable=False), stamp("reviewed_at"),
+    fk("reviewer_user_id", "app_user", nullable=True, ondelete=None), Column("previous_revision", Integer),
     Check("revision >= 1", name="revision"),
     Check("(final_judgment = 'normal' AND final_defect_type IS NULL) OR "
           "(final_judgment = 'defective' AND (final_defect_type IS NOT NULL OR length(trim(note)) > 0))",
@@ -156,5 +189,9 @@ audit = Table(
     Column("action", String, nullable=False), Column("entity_kind", String, nullable=False),
     Column("entity_id", String(36), nullable=False), stamp("created_at"),
     Column("request_id", String(256), nullable=False), Column("details_json", Text, nullable=False),
+    fk("actor_user_id", "app_user", nullable=True, ondelete=None), Column("actor_role", String(8)),
+    Column("outcome", String(16)),
 )
 Index("ix_audit_event_entity", audit.c.entity_kind, audit.c.entity_id, audit.c.created_at)
+Index("ix_audit_event_time", audit.c.created_at, audit.c.id)
+Index("ix_audit_event_actor", audit.c.actor_user_id, audit.c.created_at, audit.c.id)

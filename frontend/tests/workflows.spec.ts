@@ -3,6 +3,7 @@ import { execFileSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { readFile } from 'node:fs/promises'
 import type { Schema } from '../src/lib/api'
+import { loginWorkflow } from './live-auth'
 
 const mode = process.env.ICT_FRONTEND_WORKFLOW
 const cpuReads = process.env.ICT_CPU_READS === '1'
@@ -67,11 +68,10 @@ test('browser image inspection, review, persistence and filtered exports', async
   test.setTimeout(180_000)
   const real = mode === 'cpu'
   const integrated = Boolean(process.env.ICT_FRONTEND_INTEGRATED_PORT)
-  const origin = { Origin: new URL(baseURL!).origin }
   const offOrigin: string[] = []
   page.on('request', (entry) => {
     const target = new URL(entry.url())
-    if (['http:', 'https:'].includes(target.protocol) && target.origin !== origin.Origin)
+    if (['http:', 'https:'].includes(target.protocol) && target.origin !== new URL(baseURL!).origin)
       offOrigin.push(target.origin)
   })
   const image = real ? process.env.ICT_CPU_IMAGE : info.outputPath('input.png')
@@ -82,6 +82,7 @@ test('browser image inspection, review, persistence and filtered exports', async
     (await request.get(`${app}/system`, { headers: { Origin: 'https://untrusted.invalid' } })).status(),
   ).toBe(403)
   expect((await request.post(`${app}/products`, { data: {} })).status()).toBe(403)
+  const origin = await loginWorkflow(page, request, baseURL!)
   await page.setViewportSize({ width: 1440, height: 960 })
   const entry = await page.goto('/')
   if (integrated) {
@@ -146,7 +147,7 @@ test('browser image inspection, review, persistence and filtered exports', async
   expect(response.headers().location).toBe(`${app}/inspection-submissions/${initial.id}`)
   const during = real && integrated ? measureReads(request, initial.id, 'during') : undefined
   if (!real && integrated) {
-    const busy = await request.post('/v1/predictions')
+    const busy = await request.post('/v1/predictions', { headers: origin })
     expect(busy.status()).toBe(429)
     expect((await busy.json()).error.code).toBe('busy')
   }
@@ -295,8 +296,10 @@ async function verifyViews(page: Page, info: TestInfo, row: Schema['InspectionSu
 test('integrated browser restores a submission interrupted on server startup', async ({
   page,
   request,
+  baseURL,
 }) => {
   test.skip(mode !== 'synthetic' || !process.env.ICT_FRONTEND_INTEGRATED_PORT)
+  await loginWorkflow(page, request, baseURL!)
   const id = '85e57c71-b482-4ccf-b204-8b84d48bcb9d'
   const submission = await request.get(`${app}/inspection-submissions/${id}`)
   expect((await submission.json()).state).toBe('interrupted')
@@ -306,9 +309,10 @@ test('integrated browser restores a submission interrupted on server startup', a
   await expect(page.getByText(/중단됨 · 처리/)).toBeVisible()
 })
 
-test('Windows CPU stored inspection and aggregate views', async ({ page, request }, info) => {
+test('Windows CPU stored inspection and aggregate views', async ({ page, request, baseURL }, info) => {
   test.skip(mode !== 'cpu' || !cpuReads, 'Optional read-only recheck against the CPU workflow database.')
   test.setTimeout(90_000)
+  await loginWorkflow(page, request, baseURL!)
   const { items } = (await (
     await request.get(`${app}/inspections`, { params: { source_kind: 'direct_image' } })
   ).json()) as { items: Schema['InspectionSummary'][] }
@@ -326,7 +330,7 @@ test('live CSV and XLSX mapping, validation, duplicates and filtered downloads',
 }, info) => {
   test.skip(mode !== 'synthetic', 'Needs the synthetic predictor isolated FastAPI instance.')
   test.setTimeout(90_000)
-  const origin = { Origin: new URL(baseURL!).origin }
+  const origin = await loginWorkflow(page, request, baseURL!)
   const stamp = new Date().toISOString()
   const baseline = (await (await request.get(`${app}/dashboard`)).json()) as Schema['Dashboard']
   for (const [kind, code] of [

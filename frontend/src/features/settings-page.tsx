@@ -10,6 +10,7 @@ import {
 } from '../components/common/presentation'
 import { Button } from '../components/ui/primitives'
 import { api, mebibytes, responseData, type Schema } from '../lib/api'
+import { usePermission } from '../lib/auth'
 import { catalogCode } from '../lib/forms'
 import { catalogQuery, keys, refreshInspectionReads, systemQuery } from '../lib/query'
 
@@ -17,6 +18,7 @@ type Kind = 'products' | 'processes'
 type CatalogAction = { create: Schema['MetadataInput'] } | { id: string; patch: Schema['MetadataPatch'] }
 
 function CatalogList({ kind, title }: { kind: Kind; title: string }) {
+  const editable = usePermission('admin')
   const query = useQuery(catalogQuery(kind, false))
   const client = useQueryClient()
   const [editing, setEditing] = useState<Schema['Metadata'] | 'new'>()
@@ -65,16 +67,18 @@ function CatalogList({ kind, title }: { kind: Kind; title: string }) {
     <SectionCard
       title={title}
       action={
-        <Button
-          onClick={() => {
-            setEditing('new')
-            setValidation('')
-            change.reset()
-          }}
-          disabled={change.isPending}
-        >
-          {title} 등록
-        </Button>
+        editable && (
+          <Button
+            onClick={() => {
+              setEditing('new')
+              setValidation('')
+              change.reset()
+            }}
+            disabled={change.isPending}
+          >
+            {title} 등록
+          </Button>
+        )
       }
     >
       {query.isPending && <LoadingState />}
@@ -90,24 +94,26 @@ function CatalogList({ kind, title }: { kind: Kind; title: string }) {
                     {item.code} · {item.active ? '활성' : '비활성'}
                   </small>
                 </div>
-                <Button
-                  aria-label={`${item.name} 수정`}
-                  disabled={change.isPending}
-                  onClick={() => {
-                    setEditing(item)
-                    setValidation('')
-                    change.reset()
-                  }}
-                >
-                  수정
-                </Button>
+                {editable && (
+                  <Button
+                    aria-label={`${item.name} 수정`}
+                    disabled={change.isPending}
+                    onClick={() => {
+                      setEditing(item)
+                      setValidation('')
+                      change.reset()
+                    }}
+                  >
+                    수정
+                  </Button>
+                )}
               </li>
             ))}
           </ul>
         ) : (
           <EmptyState message="등록된 항목이 없습니다." />
         ))}
-      {editing && (
+      {editable && editing && (
         <form key={editing === 'new' ? 'new' : editing.id} className="workflow" onSubmit={submit}>
           <fieldset disabled={change.isPending}>
             <TextField

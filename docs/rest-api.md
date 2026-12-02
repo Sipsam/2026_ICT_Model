@@ -241,7 +241,7 @@ and use your inspection time with an explicit offset.
 ```
 
 ```powershell
-curl.exe -i -H "Idempotency-Key: inspection-example" -F "details=<submission.json" -F "images=@pcb.jpg" http://127.0.0.1:8000/api/v1/inspection-submissions
+curl.exe -i -b $CookieJar -H "Origin: http://127.0.0.1:8000" -H "X-CSRF-Token: $Csrf" -H "Idempotency-Key: inspection-example" -F "details=<submission.json" -F "images=@pcb.jpg" http://127.0.0.1:8000/api/v1/inspection-submissions
 ```
 
 The `202` response includes `Location` and a submission receipt. Poll
@@ -255,7 +255,7 @@ revision as `expected_revision`.
 {"expected_revision":0,"final_judgment":"defective","final_defect_type":"short","note":"Inspected the connector joints."}
 ```
 
-The actor from `ICT_APP_OPERATOR` is a local display and audit label.
+The integrated API requires a server session. For writes, include the matching Origin and CSRF header. The signed-in account supplies the actor identity. [Authentication and permissions](authentication.md)
 The service preserves earlier revisions, original AI evidence and external
 source values.
 

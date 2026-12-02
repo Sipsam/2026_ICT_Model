@@ -13,6 +13,7 @@ from typing import TYPE_CHECKING, Literal
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 from pydantic import Field, JsonValue, TypeAdapter, ValidationError, field_validator
+from starlette.concurrency import run_in_threadpool
 from starlette.datastructures import UploadFile
 from starlette.exceptions import HTTPException
 
@@ -371,7 +372,13 @@ def create_visual_app(
                 app.state.active = None
                 app.state.startup_error = "bundle_not_ready"
 
-    app = FastAPI(title="ICT Visual Inspection", version="1.0.0", lifespan=lifespan)
+    authorize = None
+    if app_settings is not None:
+        from ..app.access import authorize
+
+    app = FastAPI(title="ICT Visual Inspection", version="1.0.0", lifespan=lifespan,
+                  docs_url=None if reverse_proxy else "/docs", redoc_url=None if reverse_proxy else "/redoc",
+                  openapi_url=None if reverse_proxy else "/openapi.json", redirect_slashes=app_settings is None)
     app.state.active = None
     app.state.admission = None
     app.state.executor = None
@@ -390,8 +397,8 @@ def create_visual_app(
                 origins = request.headers.getlist("origin")
                 local_origin = [f"{request.scope['scheme']}://{host}"]
                 path = request.scope["path"]
-                app_mutation = (frontend_dist is not None and request.method not in SAFE_METHODS
-                                and (path == "/api/v1" or path.startswith("/api/v1/")))
+                app_mutation = (app_settings is not None and request.method not in SAFE_METHODS
+                                and path.startswith(("/api/", "/v1/")))
                 try:
                     local_host = bool(host and is_loopback(request.url.hostname or ""))
                 except (UnicodeError, ValueError):
@@ -404,6 +411,8 @@ def create_visual_app(
                 if len(requested) != 1 or not requested[0].isascii():
                     raise APIError("invalid_request")
                 request.state.request_id = identifier.validate_python(requested[0])
+            if authorize is not None:
+                await run_in_threadpool(authorize, request, secure=reverse_proxy is not None)
             response = await call_next(request)
         except APIError as exc:
             response = exc.response(request.state.request_id)
@@ -413,6 +422,9 @@ def create_visual_app(
             logger.error("Visual HTTP request failed (%s)", type(exc).__name__)
             response = APIError("internal_error").response(request.state.request_id)
         response.headers["X-Request-ID"] = request.state.request_id
+        if app_settings is not None:
+            response.headers["X-Frame-Options"] = "DENY"
+            response.headers["Referrer-Policy"] = "no-referrer"
         cache = getattr(request.state, "frontend_cache_control", "no-store")
         response.headers["Cache-Control"] = cache if response.status_code in (200, 206, 304) else "no-store"
         return response
@@ -432,10 +444,13 @@ def create_visual_app(
         return {"status": "ok"}
 
     @app.get("/ready", response_model=Readiness, responses={503: {"model": Readiness}})
-    async def ready():
+    async def ready(request: Request):
         active = app.state.active
-        state = Readiness(status="ready" if active else "not_ready", bundle_id=active[0].bundle_id if active else None,
-                          error=app.state.startup_error)
+        principal = getattr(request.state, "principal", None)
+        details = app_settings is None or (principal is not None and not principal.account["password_reset_required"])
+        state = Readiness(status="ready" if active else "not_ready",
+                          bundle_id=active[0].bundle_id if active and details else None,
+                          error=app.state.startup_error if details else None)
         return JSONResponse(state.model_dump(mode="json"), status_code=200 if active else 503)
 
     @app.get("/v1/models", responses={503: {"model": ErrorResponse}}, response_model_exclude_unset=True)
@@ -475,7 +490,10 @@ def create_visual_app(
     if app_settings is not None:
         from ..app.routes import install_routes
 
+        from ..app.auth_routes import install_auth_routes
+
         install_routes(app, app_settings, limits)
+        install_auth_routes(app)
         if frontend_dist is not None:
             from ..app.frontend import install_frontend
 

@@ -20,6 +20,8 @@ import {
 import * as Dialog from '@radix-ui/react-dialog'
 import { Suspense, useEffect, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router'
+import { roles, useAccount, permits, usePermission } from '../../lib/auth'
+import { LogoutButton } from '../../features/auth-pages'
 import { systemQuery } from '../../lib/query'
 import { useLatestSubmission, useSubmission } from '../../lib/submission'
 import { LoadingState } from '../common/presentation'
@@ -90,6 +92,9 @@ function SystemStatus() {
 }
 
 function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
+  const { data: account } = useAccount()
+  const role = account?.role
+  const restricted = account?.password_reset_required
   return (
     <>
       <Link to="/" className="brand" onClick={onNavigate}>
@@ -100,14 +105,42 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
         </span>
       </Link>
       <nav aria-label="주 메뉴">
-        {navigation.map(([path, label, Icon]) => (
-          <NavLink end={path === '/'} to={path} key={path} onClick={onNavigate}>
-            <Icon size={17} aria-hidden="true" />
-            {label}
-          </NavLink>
-        ))}
+        {!restricted &&
+          navigation
+            .filter(([path]) => {
+              if (path === '/inspection-management') return permits(role, 'submit')
+              if (path === '/data-import') return permits(role, 'import')
+              return true
+            })
+            .map(([path, label, Icon]) => (
+              <NavLink end={path === '/'} to={path} key={path} onClick={onNavigate}>
+                <Icon size={17} aria-hidden="true" />
+                {label}
+              </NavLink>
+            ))}
       </nav>
-      <SystemStatus />
+      {!restricted && role === 'admin' && (
+        <nav aria-label="관리자 메뉴">
+          <NavLink to="/admin/users" onClick={onNavigate}>
+            사용자 관리
+          </NavLink>
+          <NavLink to="/admin/audit-logs" onClick={onNavigate}>
+            감사 로그
+          </NavLink>
+        </nav>
+      )}
+      <section className="system-status" aria-label="계정 메뉴">
+        <p>
+          {account?.display_name} · {role ? roles[role] : '—'}
+        </p>
+        <div className="actions">
+          <NavLink to="/profile" onClick={onNavigate}>
+            내 계정
+          </NavLink>
+          <LogoutButton />
+        </div>
+      </section>
+      {!restricted && <SystemStatus />}
     </>
   )
 }
@@ -118,6 +151,8 @@ function SubmissionTracker() {
 }
 
 export function Shell() {
+  const tracksSubmissions = usePermission('submit')
+  const { data: account } = useAccount()
   const [open, setOpen] = useState(false)
   const { pathname } = useLocation()
   useEffect(() => {
@@ -134,7 +169,7 @@ export function Shell() {
 
   return (
     <div className="shell">
-      <SubmissionTracker />
+      {tracksSubmissions && !account?.password_reset_required && <SubmissionTracker />}
       <a className="skip-link" href="#main-content">
         본문으로 건너뛰기
       </a>

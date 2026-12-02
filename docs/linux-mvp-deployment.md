@@ -147,11 +147,7 @@ address out of Git. Save `app.env.example` as
 proxy token as root with `umask 077; openssl rand -hex 32 | tr -d '\n' > /etc/ict/proxy-token`.
 Set the proxy token owner to `root:ict` and its mode to `0640`. Caddy
 gets a copy through its systemd credential directory. Retain the token across
-ordinary updates. Generate a strong, unique application
-password in a password manager. Feed it to `caddy hash-password` through
-stdin or its interactive prompt. Store one `username hash` line in
-`/etc/caddy/ict-auth.caddy` with owner `root:caddy` and mode `0640`.
-Keep the password local and separate from SSH credentials.
+ordinary updates. Follow the [account bootstrap guide](authentication.md#first-launch-and-account-administration) to create the first administrator. For a Step 22 migration, retain the existing Basic Auth configuration and its private hash file through HTTPS acceptance.
 
 On a dedicated Caddy instance, save the existing Caddyfile as an administrator
 backup. Install the rendered template as `/etc/caddy/Caddyfile` and
@@ -192,6 +188,7 @@ Install `ict.service` into `/etc/systemd/system/` and run
 
 ```bash
 runuser -u ict -- "$dir/venv/bin/ict" app db upgrade --app-root /var/lib/ict/app
+runuser -u ict -- "$dir/venv/bin/ict" app auth bootstrap-admin --app-root /var/lib/ict/app --username ict-admin --display-name 'ICT Administrator'
 ln -s "$dir" /opt/ict/current.next
 mv -Tf /opt/ict/current.next /opt/ict/current
 systemd-analyze verify /etc/systemd/system/ict.service
@@ -200,8 +197,7 @@ systemctl status ict caddy --no-pager
 journalctl -u ict -n 50 --no-pager
 ```
 
-`/health` is liveness. `/ready` must return `ready` and the expected
-bundle ID. The service startup check waits for HTTP readiness before systemd reports
+`/health` is liveness. Anonymous `/ready` returns readiness with the bundle ID omitted from its details. Confirm the exact bundle ID in the authenticated `/v1/models` response. The service startup check waits for HTTP readiness before systemd reports
 it active. A persistent startup failure triggers the four-minute timeout and
 bounded restart policy. Verify
 public HTTPS without relaxing certificate checks. Supply credentials at the
@@ -211,7 +207,8 @@ prompt instead of embedding them in the command or URL.
 domain=ict-bisang.kro.kr
 curl -sSI "http://$domain/"
 curl -sSI "https://$domain/"
-curl -fsS --user ict-mvp "https://$domain/ready"
+curl -fsS "https://$domain/ready"
+curl -sS -o /dev/null -w "%{http_code}\n" "https://$domain/api/v1/dashboard"
 printf 'X-ICT-Proxy-Token: %s\n' "$(cat /etc/ict/proxy-token)" |
   curl -fsS -H "Host: $domain" -H @- http://127.0.0.1:8000/ready
 ```
@@ -240,6 +237,33 @@ restore the pre-migration archive to a separate staging directory, verify it,
 and switch the AppRoot while the service is stopped. Restoring an earlier
 backup can exclude inspections written after the backup. Store any separate
 backup of the proxy configuration and Caddy's ACME state as private material.
+
+### Step 22 Caddy transition
+
+Preserve the current Caddyfile, authentication include, service
+configuration and previous release under a root-only backup. Keep Basic
+Auth in place while deploying the application revision and verifying
+HTTPS. Add `header_up X-ICT-Client-IP {http.request.remote.host}` to the
+trusted reverse proxy, replacing incoming values. Verify TLS normally and
+confirm that a request admitted by Basic Auth without an application
+session receives the application's JSON 401 on business and model routes.
+A Caddy 401 includes the Basic challenge and does not establish that test.
+
+Validate the candidate with `runuser -u caddy -- caddy validate --config
+/etc/caddy/Caddyfile` and reload with `systemctl reload caddy` when the
+application checks pass. Remove only the Basic Auth block during this
+switch. Preserve the issuer list, HSTS, proxy token, upload limits and
+redirect policy. Verify the login and signup SPA routes, public assets,
+anonymous API rejection and sign-in over HTTPS. Retain the former Caddyfile
+for rapid restoration of the outer access boundary.
+
+For the auth schema upgrade, verify a consistent stopped-service backup
+and compare the old columns of inspection, evidence, reviews and audit
+records before and after upgrade. Restore Basic Auth first if an incident
+requires restricting public access. If the prior release requires an old
+database, use the pre-migration snapshot only after verifying it would
+preserve operator work. Keep the current AppRoot intact and use a forward
+fix when post-migration data must remain available.
 
 ## Verification scope
 

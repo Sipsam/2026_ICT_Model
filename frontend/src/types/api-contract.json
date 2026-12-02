@@ -315,6 +315,17 @@
     },
     "InspectionSummary": {
       "properties": {
+        "created_by": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Created By"
+        },
         "id": {
           "type": "string",
           "format": "uuid",
@@ -515,6 +526,7 @@
       },
       "type": "object",
       "required": [
+        "created_by",
         "id",
         "product",
         "process",
@@ -539,6 +551,17 @@
     },
     "InspectionDetail": {
       "properties": {
+        "created_by": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Created By"
+        },
         "id": {
           "type": "string",
           "format": "uuid",
@@ -807,6 +830,7 @@
       },
       "type": "object",
       "required": [
+        "created_by",
         "id",
         "product",
         "process",
@@ -1204,6 +1228,28 @@
           "type": "string",
           "title": "Reviewer Id"
         },
+        "reviewer_user_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Reviewer User Id"
+        },
+        "previous_revision": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Previous Revision"
+        },
         "final_judgment": {
           "type": "string",
           "enum": [
@@ -1244,6 +1290,8 @@
         "inspection_id",
         "revision",
         "reviewer_id",
+        "reviewer_user_id",
+        "previous_revision",
         "final_judgment",
         "final_defect_type",
         "note",
@@ -2106,6 +2154,414 @@
         "redistribution_verified"
       ],
       "title": "ModelStatus"
+    },
+    "Csrf": {
+      "properties": {
+        "csrf_token": {
+          "type": "string",
+          "title": "Csrf Token"
+        }
+      },
+      "type": "object",
+      "required": [
+        "csrf_token"
+      ],
+      "title": "Csrf"
+    },
+    "RegistrationStatus": {
+      "properties": {
+        "status": {
+          "type": "string",
+          "enum": [
+            "pending",
+            "active",
+            "rejected",
+            "disabled"
+          ],
+          "title": "Status"
+        }
+      },
+      "type": "object",
+      "required": [
+        "status"
+      ],
+      "title": "RegistrationStatus"
+    },
+    "SignedIn": {
+      "properties": {
+        "id": {
+          "type": "string",
+          "title": "Id"
+        },
+        "username": {
+          "type": "string",
+          "title": "Username"
+        },
+        "display_name": {
+          "type": "string",
+          "title": "Display Name"
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "pending",
+            "active",
+            "rejected",
+            "disabled"
+          ],
+          "title": "Status"
+        },
+        "role": {
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": [
+                "admin",
+                "reviewer",
+                "operator",
+                "viewer"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Role"
+        },
+        "created_at": {
+          "type": "string",
+          "title": "Created At"
+        },
+        "updated_at": {
+          "type": "string",
+          "title": "Updated At"
+        },
+        "approved_at": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Approved At"
+        },
+        "approved_by": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Approved By"
+        },
+        "last_login_at": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Last Login At"
+        },
+        "password_changed_at": {
+          "type": "string",
+          "title": "Password Changed At"
+        },
+        "password_reset_required": {
+          "type": "boolean",
+          "title": "Password Reset Required"
+        },
+        "absolute_expiry": {
+          "type": "integer",
+          "title": "Absolute Expiry"
+        }
+      },
+      "type": "object",
+      "required": [
+        "id",
+        "username",
+        "display_name",
+        "status",
+        "role",
+        "created_at",
+        "updated_at",
+        "approved_at",
+        "approved_by",
+        "last_login_at",
+        "password_changed_at",
+        "password_reset_required",
+        "absolute_expiry"
+      ],
+      "title": "SignedIn"
+    },
+    "Page_PublicAccount_": {
+      "properties": {
+        "items": {
+          "items": {
+            "$ref": "#/$defs/PublicAccount"
+          },
+          "type": "array",
+          "title": "Items"
+        },
+        "next_cursor": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Next Cursor"
+        }
+      },
+      "type": "object",
+      "required": [
+        "items"
+      ],
+      "title": "Page[PublicAccount]"
+    },
+    "PublicAccount": {
+      "properties": {
+        "id": {
+          "type": "string",
+          "title": "Id"
+        },
+        "username": {
+          "type": "string",
+          "title": "Username"
+        },
+        "display_name": {
+          "type": "string",
+          "title": "Display Name"
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "pending",
+            "active",
+            "rejected",
+            "disabled"
+          ],
+          "title": "Status"
+        },
+        "role": {
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": [
+                "admin",
+                "reviewer",
+                "operator",
+                "viewer"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Role"
+        },
+        "created_at": {
+          "type": "string",
+          "title": "Created At"
+        },
+        "updated_at": {
+          "type": "string",
+          "title": "Updated At"
+        },
+        "approved_at": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Approved At"
+        },
+        "approved_by": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Approved By"
+        },
+        "last_login_at": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Last Login At"
+        },
+        "password_changed_at": {
+          "type": "string",
+          "title": "Password Changed At"
+        },
+        "password_reset_required": {
+          "type": "boolean",
+          "title": "Password Reset Required"
+        }
+      },
+      "type": "object",
+      "required": [
+        "id",
+        "username",
+        "display_name",
+        "status",
+        "role",
+        "created_at",
+        "updated_at",
+        "approved_at",
+        "approved_by",
+        "last_login_at",
+        "password_changed_at",
+        "password_reset_required"
+      ],
+      "title": "PublicAccount"
+    },
+    "Page_AuditEvent_": {
+      "properties": {
+        "items": {
+          "items": {
+            "$ref": "#/$defs/AuditEvent"
+          },
+          "type": "array",
+          "title": "Items"
+        },
+        "next_cursor": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Next Cursor"
+        }
+      },
+      "type": "object",
+      "required": [
+        "items"
+      ],
+      "title": "Page[AuditEvent]"
+    },
+    "AuditEvent": {
+      "properties": {
+        "id": {
+          "type": "string",
+          "title": "Id"
+        },
+        "created_at": {
+          "type": "string",
+          "title": "Created At"
+        },
+        "actor_user_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Actor User Id"
+        },
+        "actor_role": {
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": [
+                "admin",
+                "reviewer",
+                "operator",
+                "viewer"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Actor Role"
+        },
+        "actor_id": {
+          "type": "string",
+          "title": "Actor Id"
+        },
+        "action": {
+          "type": "string",
+          "title": "Action"
+        },
+        "entity_kind": {
+          "type": "string",
+          "title": "Entity Kind"
+        },
+        "entity_id": {
+          "type": "string",
+          "title": "Entity Id"
+        },
+        "outcome": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Outcome"
+        },
+        "details": {
+          "additionalProperties": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "integer"
+              },
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "type": "object",
+          "title": "Details"
+        }
+      },
+      "type": "object",
+      "required": [
+        "id",
+        "created_at",
+        "actor_user_id",
+        "actor_role",
+        "actor_id",
+        "action",
+        "entity_kind",
+        "entity_id",
+        "outcome",
+        "details"
+      ],
+      "title": "AuditEvent"
     }
   },
   "responses": {
@@ -2253,9 +2709,139 @@
       "application/json": {
         "$ref": "#/$defs/SystemInfo"
       }
+    },
+    "GET /api/v1/auth/csrf 200": {
+      "application/json": {
+        "$ref": "#/$defs/Csrf"
+      }
+    },
+    "POST /api/v1/auth/register 201": {
+      "application/json": {
+        "$ref": "#/$defs/RegistrationStatus"
+      }
+    },
+    "POST /api/v1/auth/login 200": {
+      "application/json": {
+        "$ref": "#/$defs/SignedIn"
+      }
+    },
+    "GET /api/v1/auth/me 200": {
+      "application/json": {
+        "$ref": "#/$defs/SignedIn"
+      }
+    },
+    "GET /api/v1/admin/users 200": {
+      "application/json": {
+        "$ref": "#/$defs/Page_PublicAccount_"
+      }
+    },
+    "GET /api/v1/admin/users/{id} 200": {
+      "application/json": {
+        "$ref": "#/$defs/PublicAccount"
+      }
+    },
+    "PATCH /api/v1/admin/users/{id} 200": {
+      "application/json": {
+        "$ref": "#/$defs/PublicAccount"
+      }
+    },
+    "POST /api/v1/admin/users/{id}/approve 200": {
+      "application/json": {
+        "$ref": "#/$defs/PublicAccount"
+      }
+    },
+    "POST /api/v1/admin/users/{id}/reject 200": {
+      "application/json": {
+        "$ref": "#/$defs/PublicAccount"
+      }
+    },
+    "POST /api/v1/admin/users/{id}/disable 200": {
+      "application/json": {
+        "$ref": "#/$defs/PublicAccount"
+      }
+    },
+    "POST /api/v1/admin/users/{id}/enable 200": {
+      "application/json": {
+        "$ref": "#/$defs/PublicAccount"
+      }
+    },
+    "POST /api/v1/admin/users/{id}/revoke-sessions 200": {
+      "application/json": {
+        "$ref": "#/$defs/PublicAccount"
+      }
+    },
+    "POST /api/v1/admin/users/{id}/reset-password 200": {
+      "application/json": {
+        "$ref": "#/$defs/PublicAccount"
+      }
+    },
+    "GET /api/v1/admin/audit-logs 200": {
+      "application/json": {
+        "$ref": "#/$defs/Page_AuditEvent_"
+      }
     }
   },
   "errors": {
+    "authentication_required": [
+      401,
+      "Sign in to continue."
+    ],
+    "invalid_credentials": [
+      401,
+      "The username or password is incorrect."
+    ],
+    "permission_denied": [
+      403,
+      "Your role does not permit this action."
+    ],
+    "csrf_required": [
+      403,
+      "Refresh the page and retry the request."
+    ],
+    "account_pending": [
+      403,
+      "An administrator must approve this account."
+    ],
+    "account_rejected": [
+      403,
+      "The registration was rejected."
+    ],
+    "account_disabled": [
+      403,
+      "This account has been disabled."
+    ],
+    "password_change_required": [
+      403,
+      "Change the temporary password before continuing."
+    ],
+    "password_verification_failed": [
+      403,
+      "The current password is incorrect."
+    ],
+    "invalid_password": [
+      422,
+      "Use a different password of 15 to 128 characters."
+    ],
+    "username_conflict": [
+      409,
+      "The username is already in use."
+    ],
+    "account_conflict": [
+      409,
+      "The account does not support this operation in its current state."
+    ],
+    "last_administrator": [
+      409,
+      "At least one active administrator is required."
+    ],
+    "auth_rate_limited": [
+      429,
+      "Too many authentication requests. Retry later."
+    ],
+    "auth_busy": [
+      429,
+      "Authentication is busy. Retry shortly."
+    ],
     "malformed_request": [
       400,
       "Send a complete multipart form with the documented fields."
@@ -2267,6 +2853,10 @@
     "local_access_required": [
       403,
       "Use a loopback connection and a loopback Host header."
+    ],
+    "proxy_access_required": [
+      403,
+      "Use the configured HTTPS proxy and same-origin requests."
     ],
     "not_found": [
       404,

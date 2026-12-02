@@ -26,6 +26,20 @@ CPU 모델 준비에 수 분이 걸릴 수 있습니다. 콘솔에 HTTP 준비 �
 당시 개발 브랜치를 받는 대체 경로로 사용할 수 있습니다. 일반 설치는 위의
 기본 브랜치 Clone 명령을 사용합니다.
 
+## Step 22 소스 설치의 로그인
+
+Step 22 기능을 포함한 브랜치에서는 설치 후 서버를 시작하기 전에 초기 관리자를
+생성합니다. 승인된 배포 브랜치 또는 Step 22 기능 브랜치의 소스를 사용할 때
+적용합니다. 기존 Step 17 배포 ZIP은 기존 실행 절차를 따릅니다.
+
+```powershell
+.\.ict-venv\Scripts\ict.exe app auth bootstrap-admin --app-root "$env:LOCALAPPDATA\ICT\PoC\application" --username ict-admin --display-name "ICT Administrator"
+```
+
+사용자 지정 AppRoot를 사용했다면 동일한 경로를 지정합니다. 터미널에서
+숨김 입력으로 새 비밀번호를 설정합니다. 시작한 뒤 브라우저에서 로그인하거나
+회원가입을 신청할 수 있습니다. [계정과 권한](../authentication.md)
+
 ## 모델 획득과 데이터 위치
 
 기본 설치는 이미 설치된 모델을 검증해 재사용합니다. 소스의

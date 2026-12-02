@@ -1,5 +1,7 @@
 # Step 11 · Task 2 통합 품질검사 애플리케이션 설계
 
+Step 22 integrates user accounts, server-side sessions and role checks into the same FastAPI process. The deployment uses Caddy for HTTPS and FastAPI for authentication, authorization and actor attribution. [Authentication design](authentication.md)
+
 Step 11에서 설계를 확정했고 Step 12에서 Portable Bundle, Step 13에서 통합 업무 백엔드를 구현했다. 기준 브랜치는 `refactor/image-only-v2`, 소스 기준점은 `71bd212edfa264438f5f0f447b1557928ec3456b`이다. 조사 시 로컬과 원격이 일치했고 현재 트리에는 V2 모델 API와 CLI가 있다. 통합 앱과 React 프런트엔드는 신규다.
 
 Step 12의 모델 API는 설치된 기본 P0와 명시적으로 선택한 Portable 또는 Research Bundle을 사용한다.

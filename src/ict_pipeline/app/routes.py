@@ -40,17 +40,21 @@ EXPORT_MEDIA = {"csv": "text/csv; charset=utf-8",
 
 
 class LimitedJSONRequest(Request):
+    body_limit = 128 * 1024
+
     async def stream(self):
         size = 0
         async with asyncio.timeout(15):
             async for chunk in super().stream():
                 size += len(chunk)
-                if size > 128 * 1024:
+                if size > self.body_limit:
                     raise APIError("request_too_large")
                 yield chunk
 
 
 class ApplicationRoute(APIRoute):
+    body_limit = LimitedJSONRequest.body_limit
+
     def get_route_handler(self):
         handle = super().get_route_handler()
 
@@ -58,6 +62,7 @@ class ApplicationRoute(APIRoute):
             if self.body_field is None:
                 return await handle(request)
             bounded = LimitedJSONRequest(request.scope, request.receive)
+            bounded.body_limit = self.body_limit
             try:
                 await bounded.body()
             except TimeoutError:
@@ -107,7 +112,7 @@ def _metadata_routes(router, route, table, settings):
 
     @router.post(route, status_code=201, name=f"create_{table.name}")
     def create(request: Request, payload: MetadataInput) -> Metadata:
-        return repository.create_metadata(request.app.state.application, table, payload, request.state.request_id)
+        return repository.create_metadata(request.app.state.application, table, payload, request.state.actor)
 
     @router.get(route + "/{id}", name=f"get_{table.name}")
     def get(request: Request, id: UUID) -> Metadata:
@@ -117,7 +122,7 @@ def _metadata_routes(router, route, table, settings):
     @router.patch(route + "/{id}", name=f"update_{table.name}")
     def patch(request: Request, id: UUID, payload: MetadataPatch) -> Metadata:
         return repository.update_metadata(request.app.state.application, table, str(id), payload,
-                                          request.state.request_id)
+                                          request.state.actor)
 
 
 async def _read_submission(request, limits, max_bytes):
@@ -160,7 +165,7 @@ def install_routes(app, settings, limits):
 
     router = APIRouter(prefix="/api/v1", route_class=ApplicationRoute,
                        responses={code: {"model": ErrorResponse}
-                                  for code in (400, 403, 404, 408, 409, 410, 413, 415, 422, 429, 500, 503)})
+                                  for code in (400, 401, 403, 404, 408, 409, 410, 413, 415, 422, 429, 500, 503)})
 
     @app.exception_handler(RequestValidationError)
     async def validation_error(request: Request, exc: RequestValidationError):
@@ -187,7 +192,7 @@ def install_routes(app, settings, limits):
             loop = asyncio.get_running_loop()
             accepted = loop.create_future()
             admission.start(run_submission, app.state.application, public, inspector, limits.max_dimension,
-                            key, uploads, lambda value: loop.call_soon_threadsafe(accepted.set_result, value))
+                            key, uploads, request.state.actor, lambda value: loop.call_soon_threadsafe(accepted.set_result, value))
             result = await asyncio.shield(accepted)
         if isinstance(result, Exception):
             raise result
@@ -233,7 +238,7 @@ def install_routes(app, settings, limits):
 
     @router.post("/inspections/{id}/reviews", status_code=201)
     def review_inspection(request: Request, id: UUID, payload: ReviewInput) -> Review:
-        return repository.add_review(request.app.state.application, str(id), payload, request.state.request_id)
+        return repository.add_review(request.app.state.application, str(id), payload, request.state.actor)
 
     @router.post("/imports", status_code=201, openapi_extra=_multipart("file"))
     async def create_import(request: Request, idempotency_key: KeyHeader) -> ImportJob:
@@ -255,7 +260,7 @@ def install_routes(app, settings, limits):
             await form.close()
         if len(data) > settings.import_bytes:
             raise APIError("request_too_large")
-        return await run_in_threadpool(imports.upload_import, request.app.state.application, data, extension, key)
+        return await run_in_threadpool(imports.upload_import, request.app.state.application, data, extension, key, request.state.actor)
 
     @router.get("/imports/{id}")
     def get_import(request: Request, id: UUID) -> ImportJob:
@@ -273,7 +278,7 @@ def install_routes(app, settings, limits):
     async def commit(request: Request, id: UUID, payload: ImportCommit) -> ImportResult:
         async with spreadsheet_operation():
             return await run_in_threadpool(imports.commit_import, request.app.state.application,
-                                           str(id), payload, request.state.request_id)
+                                           str(id), payload, request.state.actor)
 
     @router.get("/dashboard")
     def dashboard(request: Request, filters: Annotated[InspectionFilters, Query()]) -> Dashboard:
@@ -302,6 +307,15 @@ def install_routes(app, settings, limits):
             base, _ = repository.filtered(filters, settings.timezone)
             with request.app.state.application.db.transaction() as conn:
                 stream = reporting.export(conn, base, extension, settings.export_rows)
+
+            actor = request.state.actor
+            try:
+                with request.app.state.application.db.transaction(write=True) as conn:
+                    repository.audit_event(conn, actor, actor.request_id, "export", "inspection", "-",
+                                           {"format": extension})
+            except Exception:
+                stream.close()
+                raise
 
             def chunks():
                 try:

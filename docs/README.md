@@ -3,6 +3,7 @@
 | Task | Guide |
 | --- | --- |
 | Deploy the integrated application to an Ubuntu server with HTTPS | [Linux MVP deployment](linux-mvp-deployment.md) |
+| Create the first administrator, approve accounts, and use authenticated review | [Authentication and permissions](authentication.md) |
 | Install the Windows CPU PoC from the repository or application ZIP | [Windows CPU installation](step17/installation.md) |
 | Review the archived Step 17 Task 2 submission | [Requirement acceptance](step17/requirement-acceptance.md) · [Benchmark source](step17/benchmark.html) · [PoC manual source](step17/manual.html) |
 | Install, select a CPU or CUDA device, set workspace roots | [Runtime](runtime.md) ? [Local application](runtime.md#step-13-local-application-runtime) |

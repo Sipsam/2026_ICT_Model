@@ -11,6 +11,7 @@ pytest.importorskip("alembic")
 pytest.importorskip("openpyxl")
 pytest.importorskip("defusedxml")
 
+from auth_fixtures import login, seed_admin
 from test_visual_api import PIN, assert_error, upload
 from test_visual_api import visual_fixture as visual_fixture
 
@@ -25,6 +26,7 @@ CSS = "assets/index-Efgh5678.css"
 ROUTES = (
     "/", "/inspection-management", "/data-import", "/results",
     "/results/4442d392-1338-4310-a77b-12db36423b8e",
+    "/login", "/register", "/pending-approval", "/403", "/profile", "/admin/users", "/admin/audit-logs",
     "/defect-types", "/data-management", "/model-management", "/analytics", "/settings",
 )
 
@@ -52,6 +54,7 @@ def app_settings(tmp_path):
     db = Database(settings)
     try:
         db.upgrade()
+        seed_admin(db)
     finally:
         db.engine.dispose()
     return settings
@@ -64,6 +67,9 @@ def test_static_routes_assets_and_api(visual_fixture, app_settings, build):
     assert app.openapi() == app_only.openapi()
     for api in (model_only, app_only):
         with TestClient(api, base_url="http://127.0.0.1", client=("127.0.0.1", 1234)) as client:
+            if api is app_only:
+                assert_error(client.get("/v1/models"), 401, "authentication_required")
+                assert login(client).status_code == 200
             assert client.get("/v1/models").json()["bundle_id"] == PIN
             assert client.get("/api/v1/system").status_code == (200 if api is app_only else 404)
             assert_error(client.get("/"), 404, "not_found")
@@ -72,6 +78,7 @@ def test_static_routes_assets_and_api(visual_fixture, app_settings, build):
 
     del initialized[:]
     with TestClient(app, base_url="http://127.0.0.1", client=("127.0.0.1", 1234)) as client:
+        assert login(client).status_code == 200
         for path in ROUTES:
             page = client.get(path)
             assert page.status_code == 200
@@ -111,6 +118,7 @@ def test_static_routes_assets_and_api(visual_fixture, app_settings, build):
                 response = client.get(path, headers=headers)
                 assert_error(response, 403, "local_access_required")
                 assert response.headers["cache-control"] == "no-store"
+        del client.headers["Origin"]
         assert_error(client.post("/api/v1/products", json={}), 403, "local_access_required")
         assert_error(client.post("/api/v1/products", json={}, headers={"Origin": "null"}), 403, "local_access_required")
         assert client.post("/api/v1/products", json={"code": "SMT", "name": "Surface mount"},
@@ -222,7 +230,7 @@ def test_reverse_proxy_request_boundary(visual_fixture, app_settings, build):
     forwarded = {"X-Forwarded-For": "127.0.0.1", "X-Forwarded-Proto": "https", "X-Forwarded-Host": host,
                  "Forwarded": f"for=127.0.0.1;host={host};proto=https"}
 
-    with TestClient(app, base_url=f"http://{host}", client=("127.0.0.1", 1234)) as client:
+    with TestClient(app, base_url=f"https://{host}", client=("127.0.0.1", 1234)) as client:
         assert client.get("/", headers=trusted).status_code == 200
         asset = client.get(f"/{JS}", headers={**trusted, "Host": f"{host}:443"})
         assert asset.headers["cache-control"] == "public, max-age=31536000, immutable"
@@ -246,13 +254,14 @@ def test_reverse_proxy_request_boundary(visual_fixture, app_settings, build):
         for path in ("/api/v1/products", "/v1/predictions"):
             for headers in (trusted, {**trusted, **forwarded, "Origin": "https://untrusted.invalid"}):
                 assert_error(client.post(path, json={}, headers=headers), 403, "proxy_access_required")
+        assert login(client, origin=origin, request_headers=trusted).status_code == 200
         same_origin = {**trusted, "Origin": origin}
         assert client.post("/api/v1/products", json={"code": "PCB", "name": "Board"},
                            headers=same_origin).status_code == 201
         assert_error(client.post("/v1/predictions", files={"image": ("big.png", b"x" * 3000)},
                                  headers=same_origin), 413, "request_too_large")
 
-        external = TestClient(app, base_url=f"http://{host}", client=("192.0.2.2", 1234))
+        external = TestClient(app, base_url=f"https://{host}", client=("192.0.2.2", 1234))
         assert_error(external.get("/ready", headers={**trusted, **forwarded}), 403, "proxy_access_required")
     assert initialized == [True]
 

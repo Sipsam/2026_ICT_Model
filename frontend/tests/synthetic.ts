@@ -7,6 +7,7 @@ const time = '2025-01-05T03:25:00Z'
 
 export const summaryRow: Schema['InspectionSummary'] = {
   id,
+  created_by: null,
   product: metadata,
   process: { ...metadata, name: '합성 공정' },
   inspected_at: time,
@@ -132,4 +133,20 @@ export const detail: Schema['InspectionDetail'] = {
       },
     ],
   },
+}
+
+export const signedIn: Schema['SignedIn'] = {
+  id,
+  username: 'fixture-admin',
+  display_name: 'Fixture Admin',
+  status: 'active',
+  role: 'admin',
+  created_at: time,
+  updated_at: time,
+  approved_at: time,
+  approved_by: null,
+  last_login_at: time,
+  password_changed_at: time,
+  password_reset_required: false,
+  absolute_expiry: 2147483647,
 }

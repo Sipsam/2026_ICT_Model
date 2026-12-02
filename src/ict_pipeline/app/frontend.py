@@ -18,6 +18,7 @@ from ..workspace import is_link
 
 UI_ROUTES = (
     "/", "/inspection-management", "/data-import", "/results", "/results/{inspection_id}",
+    "/login", "/register", "/pending-approval", "/403", "/profile", "/admin/users", "/admin/audit-logs",
     "/defect-types", "/data-management", "/model-management", "/analytics", "/settings",
 )
 ASSET = re.compile(r"assets/[A-Za-z0-9_-]+-[A-Za-z0-9_-]{8}\.(?:js|css|png|jpe?g|webp|avif|gif|svg|ico|woff2?)")

@@ -25,9 +25,6 @@ inspection.example.com {
 		}
 	}
 	header Strict-Transport-Security "max-age=31536000"
-	basic_auth {
-		import /etc/caddy/ict-auth.caddy
-	}
 	request_body {
 		max_size 33MiB
 	}
@@ -35,6 +32,7 @@ inspection.example.com {
 		header_up -Authorization
 		header_up -Forwarded
 		header_up -X-Forwarded-*
+		header_up X-ICT-Client-IP {http.request.remote.host}
 		header_up X-ICT-Proxy-Token {file./run/credentials/caddy.service/ict-proxy-token}
 	}
 }

@@ -16,13 +16,16 @@ packages into `.ict-venv` in the checkout.
 git clone https://github.com/Sipsam/2026_ICT_Model.git
 cd 2026_ICT_Model
 .\setup.bat
+.\.ict-venv\Scripts\ict.exe app auth bootstrap-admin --app-root "$env:LOCALAPPDATA\ICT\PoC\application" --username ict-admin --display-name "ICT Administrator"
 .\start.bat
 ```
 
 Setup verifies and reuses an installed bundle, or checks the pinned ZIP in
 `dist/`, then tries the versioned GitHub asset with Google Drive fallback
 for provider availability failures. Setup also builds the frontend and runs
-the SQLite migration. Prebuilt delivery ZIPs include the frontend and application
+the SQLite migration. Bootstrap the first administrator with a hidden password, then sign in at the browser login screen. Use the same AppRoot in setup and bootstrap. [Account guide](docs/authentication.md)
+
+Prebuilt delivery ZIPs include the frontend and application
 wheel. Use the same scripts from the extracted directory. The ZIP requires
 Python and setup still needs to obtain external dependencies. An existing
 verified model or a local model ZIP can be used instead of downloading the model.
@@ -40,8 +43,7 @@ when acquisition is needed. The launcher starts one FastAPI server and opens
 **http://127.0.0.1:8000/** after model readiness by default. Model initialization
 can take several minutes on CPU. Use Ctrl+C in the launcher window to stop
 the server. If the port is occupied, close your running instance or pass an
-unused port. `/health`, `/ready`, and `/api/v1/system` expose server, model,
-and application readiness. Database and images are stored under
+unused port. `/health` and `/ready` expose basic readiness. Sign in to view model and application details. Database and images are stored under
 `%LOCALAPPDATA%\ICT\PoC\application` by default, alongside the separate
 `models` workspace under `PoC`. Use `-AppRoot` and `-ModelWorkspace` at setup
 to choose other locations. [Installation and troubleshooting](docs/step17/installation.md)

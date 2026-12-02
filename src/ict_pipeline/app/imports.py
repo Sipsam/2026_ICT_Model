@@ -22,6 +22,7 @@ from sqlalchemy.exc import OperationalError
 from ..api.errors import APIError
 from ..workspace import digest_json, new_run_id
 from .db.models import import_record, inspection, job, process, product
+from .identity import Actor
 from .repository import audit_event, json_text, one
 from .schemas import ImportMapping, code, external_id, now, utc
 from .settings import reject_link
@@ -260,13 +261,14 @@ def recover_staging(state):
             continue
 
 
-def upload_import(state, data, extension, key):
+def upload_import(state, data, extension, key, actor: Actor):
     fingerprint = checksum(data)
 
     def existing(conn):
         row = conn.execute(select(job).where(job.c.idempotency_key == key)).mappings().one_or_none()
         if row:
-            if row["upload_sha256"] != fingerprint or row["format"] != extension:
+            if (row["upload_sha256"] != fingerprint or row["format"] != extension
+                    or row["uploaded_by"] != actor.id):
                 raise APIError("idempotency_conflict")
             ensure_live(row)
             return describe(row)
@@ -282,7 +284,7 @@ def upload_import(state, data, extension, key):
     state.storage.publish(storage_key, "staging", data)
     record = {
         "id": identity, "idempotency_key": key, "upload_sha256": fingerprint, "format": extension,
-        "status": "uploaded", "storage_key": storage_key, "created_at": utc(stamp),
+        "status": "uploaded", "uploaded_by": actor.id, "storage_key": storage_key, "created_at": utc(stamp),
         "expires_at": utc(stamp + timedelta(hours=24)),
         "sheets_json": json_text([sheet.preview() for sheet in sheets]), "summary_json": None,
     }
@@ -292,6 +294,7 @@ def upload_import(state, data, extension, key):
             if (old := existing(conn)) is not None:
                 return old
             conn.execute(insert(job).values(**record))
+            audit_event(conn, actor, actor.request_id, "upload", "import_job", identity, {})
         saved = True
     finally:
         if not saved:
@@ -458,7 +461,7 @@ def preview_import(state, identity, mapping):
             "sample_rows": [item.record for item in plan.rows[:SAMPLE_ROWS]], "errors": errors[:MAX_ERRORS]}
 
 
-def commit_import(state, identity, payload, request_id):
+def commit_import(state, identity, payload, actor: Actor):
     def validate(row):
         ensure_live(row)
         if row["plan_sha256"] != payload.plan_id:
@@ -491,7 +494,7 @@ def commit_import(state, identity, payload, request_id):
                 target = new_run_id()
                 conn.execute(insert(inspection).values(
                     **fields, id=target, source_kind="spreadsheet", source_id=item.record["source_id"],
-                    source_namespace=mapping.source_namespace, import_job_id=identity, created_at=stamp,
+                    source_namespace=mapping.source_namespace, import_job_id=identity, created_at=stamp, created_by=actor.id,
                 ))
                 inserted[item.number] = target
                 outcome = "imported"
@@ -506,8 +509,8 @@ def commit_import(state, identity, payload, request_id):
         result = {"job_id": identity, "imported_count": counts["imported"], "duplicate_count": counts["duplicate"],
                   "committed_at": stamp}
         conn.execute(update(job).where(job.c.id == identity).values(
-            status="committed", committed_at=stamp, summary_json=json_text(result)))
-        audit_event(conn, state.settings.actor, request_id, "commit", "import_job", identity, result)
+            status="committed", committed_at=stamp, committed_by=actor.id, summary_json=json_text(result)))
+        audit_event(conn, actor, actor.request_id, "commit", "import_job", identity, result)
     try:
         reap_imports(state)
     except (OSError, OperationalError):

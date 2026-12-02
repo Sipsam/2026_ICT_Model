@@ -27,6 +27,7 @@ from ict_pipeline.app.schemas import now
 from ict_pipeline.app.settings import AppSettings
 from ict_pipeline.workspace import new_run_id
 
+from auth_fixtures import login, seed_admin
 from test_visual_api import PIN, assert_error, jpeg_or_png, upload
 from test_visual_api import visual_fixture as visual_fixture
 
@@ -46,7 +47,8 @@ def settings(tmp_path):
 def db(settings):
     settings.ensure_layout()
     db = Database(settings)
-    assert db.upgrade() == "0001_inspection"
+    assert db.upgrade() == "0002_authentication"
+    seed_admin(db)
     db.engine.dispose()
     yield db
     db.engine.dispose()
@@ -60,6 +62,7 @@ def app(db, settings, visual_fixture):
 @pytest.fixture
 def client(app):
     with TestClient(app[0], base_url="http://127.0.0.1", client=("127.0.0.1", 51900)) as client:
+        assert login(client).status_code == 200
         yield client
 
 
@@ -98,7 +101,7 @@ def test_migration_and_exclusive_root(settings):
     settings.ensure_layout()
     db = Database(settings)
     try:
-        assert db.revisions() == (None, "0001_inspection")
+        assert db.revisions() == (None, "0002_authentication")
         assert not settings.database.exists()
         with pytest.raises(DatabaseError, match="revision"):
             db.ready()
@@ -222,13 +225,14 @@ def test_inspection_review_restart_and_shared_admission(client, app, db, monkeyp
     assert request(client, "GET", "/dashboard", params=DAYS)["summary"]["ai_human_agreement"]["rate"] is None
     assert initialized == [True]
     with db.transaction() as conn:
-        assert len(conn.execute(select(audit).where(audit.c.action == "review")).all()) == 2
+        assert len(conn.execute(select(audit).where(audit.c.action.in_(("review", "review_revision")))).all()) == 2
         assert len(conn.execute(select(inspection)).all()) == 1
 
 
 def test_hard_failure_and_startup_recovery(app, db, monkeypatch):
     service = app[0]
     with TestClient(service, base_url="http://127.0.0.1", client=("127.0.0.1", 1)) as client:
+        assert login(client).status_code == 200
         catalogs(client)
         real = service.state.active[1].inspect
 
@@ -253,6 +257,7 @@ def test_hard_failure_and_startup_recovery(app, db, monkeypatch):
             id=interrupted, idempotency_key="old", request_sha256=PIN, state="running", item_count=1,
             completed_count=0, created_at=now(), updated_at=now(), result_json="[]"))
     with TestClient(service, base_url="http://127.0.0.1", client=("127.0.0.1", 1)) as client:
+        assert login(client).status_code == 200
         assert request(client, "GET", f"/inspection-submissions/{interrupted}")["state"] == "interrupted"
         assert request(client, "GET", f"/inspections/{identity}") == detail
 
@@ -452,6 +457,7 @@ def test_model_failure_keeps_database_workflows(settings, db, monkeypatch, tmp_p
     app = visual_app.create_visual_app(Workspace(tmp_path / "model"), None, ResourceSettings(),
                                        app_settings=settings)
     with TestClient(app, base_url="http://127.0.0.1", client=("127.0.0.1", 1)) as client:
+        assert login(client).status_code == 200
         assert client.get("/ready").status_code == 503
         assert request(client, "GET", "/system")["database"]["status"] == "ready"
         assert request(client, "GET", "/system")["model"]["error"] == "bundle_not_ready"

@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router'
 import { decisionExplanations } from '../components/inspection/decision-explanations'
 import type { ColumnDef } from '@tanstack/react-table'
+import { usePermission } from '../lib/auth'
 import { downloadInspections, inspectionImage, type InspectionFilters, type Schema } from '../lib/api'
 import { inspectionPageQuery, inspectionQuery, systemQuery } from '../lib/query'
 import {
@@ -67,6 +68,7 @@ export function historyColumns(timezone?: string, compact = false): ColumnDef<Ro
 }
 
 export function HistoryPage({ management = false }: { management?: boolean }) {
+  const canExport = usePermission('review')
   const [search, setSearch] = useSearchParams()
   const applied = filtersFromSearch(search)
   const judgment = applied.judgment
@@ -97,7 +99,7 @@ export function HistoryPage({ management = false }: { management?: boolean }) {
   return (
     <>
       <PageHeader title={management ? '데이터 관리' : '검사 결과'}>
-        {management ? (
+        {management && canExport ? (
           <>
             <Button disabled={download.isPending} onClick={() => download.mutate('csv')}>
               CSV 다운로드

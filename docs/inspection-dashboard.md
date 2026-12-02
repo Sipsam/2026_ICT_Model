@@ -1,5 +1,7 @@
 # Inspection dashboard
 
+Sign in at `/login`. New accounts register at `/register` and wait for an administrator to assign a role. The account menu shows your role and links to your profile. Reviewers and administrators can save final judgments and see the authenticated reviewer in revision history. [Account guide](authentication.md)
+
 ## V2 Task 2 frontend design
 
 Step 11 설계. PDF 12쪽의 하단 구현결과 예시에서 좌측 좁은 네이비 사이드바, 제목과 우측 필터·업로드 버튼, 한 줄 5개 KPI, 가운데 최근 검사 이미지 스트립·도넛과 집계 표, 하단 추이·TOP 5·최근 검사 이력의 조밀한 배치를 확인했다. 예시의 테마와 정보 순서를 채택한다. 실제 제목은 **AI 기반 반도체·전자부품 외관불량 판정 대시보드**로 하고 기간·제품 드롭다운과 **업로드** 메뉴(검사 이미지, CSV/Excel)를 우측에 둔다. PDF의 임의 건수, 날짜, 증감률, 예시 유형 및 정확도는 데이터로 사용하지 않는다. [과제 2 출처와 추적표](application-design.md#과제-2-요구사항과-검증)

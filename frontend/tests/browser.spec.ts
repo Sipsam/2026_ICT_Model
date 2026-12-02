@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import { fileURLToPath } from 'node:url'
-import { dashboard, detail, id, metadata, summaryRow, system } from './synthetic'
+import { loginWorkflow } from './live-auth'
+import { dashboard, detail, id, metadata, signedIn, summaryRow, system } from './synthetic'
 
 const imageFixture = fileURLToPath(new URL('./synthetic-exif.jpg', import.meta.url))
 const pcbFixture = fileURLToPath(new URL('./synthetic-pcb.png', import.meta.url))
@@ -13,6 +14,8 @@ async function fixture(page: Page) {
       return route.fulfill({ path: detailView ? imageFixture : pcbFixture })
     }
     const responses: Record<string, unknown> = {
+      '/api/v1/auth/me': signedIn,
+      '/api/v1/auth/csrf': { csrf_token: 'a'.repeat(64) },
       '/api/v1/system': system,
       '/api/v1/dashboard': dashboard,
       '/api/v1/products': { items: [metadata], next_cursor: null },
@@ -375,6 +378,7 @@ test('live FastAPI with an isolated empty application DB', async ({
   baseURL,
 }, testInfo) => {
   test.skip(!process.env.ICT_FRONTEND_LIVE, 'Set ICT_FRONTEND_LIVE for the isolated real backend.')
+  const origin = await loginWorkflow(page, request, baseURL!)
   for (const endpoint of [
     '/health',
     '/ready',
@@ -392,11 +396,7 @@ test('live FastAPI with an isolated empty application DB', async ({
     (await request.get('/api/v1/system', { headers: { Origin: 'https://untrusted.invalid' } })).status(),
   ).toBe(403)
   expect((await request.post('/api/v1/products', { data: {} })).status()).toBe(403)
-  expect(
-    (
-      await request.post('/api/v1/products', { headers: { Origin: new URL(baseURL!).origin }, data: {} })
-    ).status(),
-  ).toBe(422)
+  expect((await request.post('/api/v1/products', { headers: origin, data: {} })).status()).toBe(422)
   await page.setViewportSize({ width: 1440, height: 960 })
   await page.goto('/')
   await expect(page.getByText('표시할 검사 이미지가 없습니다.')).toBeVisible()

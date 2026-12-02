@@ -24,7 +24,7 @@ api = [
     "Pillow>=10", "numpy", "scipy", "scikit-learn",
 ]
 app = [
-    "ict-pipeline[api]", "SQLAlchemy>=2.0,<2.1", "alembic>=1.13,<2",
+    "ict-pipeline[api]", "SQLAlchemy>=2.0,<2.1", "alembic>=1.13,<2", "argon2-cffi==25.1.0",
     "openpyxl>=3.1,<4", "defusedxml>=0.7,<1", "tzdata>=2025.1; platform_system == 'Windows'",
 ]
 test-api = ["httpx>=0.28,<1"]

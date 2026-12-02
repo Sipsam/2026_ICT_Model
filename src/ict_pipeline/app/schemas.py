@@ -135,6 +135,8 @@ class Review(BaseModel):
     inspection_id: UUID
     revision: int
     reviewer_id: str
+    reviewer_user_id: str | None
+    previous_revision: int | None
     final_judgment: Judgment
     final_defect_type: Defect | None
     note: str
@@ -142,6 +144,7 @@ class Review(BaseModel):
 
 
 class InspectionSummary(BaseModel):
+    created_by: str | None
     id: UUID
     product: Metadata
     process: Metadata
