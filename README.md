@@ -2,7 +2,7 @@
 
 ICT Model V2 inspects PCB solder joints from original RGB images. The visual engine detects inspection regions, classifies each crop, measures anomaly evidence, and applies a frozen decision policy. The `ict` CLI covers data preparation, model assets, training, evaluation, inspection and serving. The same FastAPI process also serves the optional local application for inspection history, review, spreadsheet import, reporting and export.
 
-**Research status.** The frozen P0 bundle combines RF-DETR Large 512, ConvNeXt V2-Tiny and Sharded PatchCore. External diagnostics found weak generalization. Verified Normal count is zero and independent Tier A Final Test is outstanding. The bundle reports `research_only=true` and `deployment_eligible=false`.
+**Research status.** The frozen P0 bundle combines RF-DETR Large 512, ConvNeXt V2-Tiny and Sharded PatchCore. External diagnostics found weak generalization. Verified Normal count is zero and independent Tier A Final Test is outstanding. The bundle reports `research_only=true`, `deployment_eligible=false`, and `redistribution_verified=false`.
 
 ## Windows CPU quick start
 
@@ -12,11 +12,8 @@ checkout, install **Node.js 24.22.1+ within 24.x** and **npm 11.19.1+ within
 for the Python and npm dependencies, SQLite and uploads. Setup installs pinned
 packages into `.ict-venv` in the checkout.
 
-The Windows CPU PoC source is on `refactor/image-only-v2`. Select it explicitly
-when cloning while GitHub's default `main` still serves the earlier workflow.
-
 ```powershell
-git clone --branch refactor/image-only-v2 https://github.com/Sipsam/2026_ICT_Model.git
+git clone https://github.com/Sipsam/2026_ICT_Model.git
 cd 2026_ICT_Model
 .\setup.bat
 .\start.bat
@@ -26,7 +23,9 @@ Setup verifies and reuses an installed bundle, or checks the pinned ZIP in
 `dist/`, then tries the versioned GitHub asset with Google Drive fallback
 for provider availability failures. Setup also builds the frontend and runs
 the SQLite migration. Prebuilt delivery ZIPs include the frontend and application
-wheel. Use the same scripts from the extracted directory.
+wheel. Use the same scripts from the extracted directory. The ZIP requires
+Python and setup still needs to obtain external dependencies. An existing
+verified model or a local model ZIP can be used instead of downloading the model.
 [GitHub Releases model asset](https://github.com/Sipsam/2026_ICT_Model/releases/tag/portable-model-bundle-v1.0.0)
 · [Google Drive model copy](https://drive.google.com/file/d/1z_Lz9q4qxJdMl5jOqSLtJPbffKMxSsQT/view?usp=sharing)
 

@@ -2,13 +2,14 @@
 
 Python 3.11.9 x64와 Windows Python Launcher(`py.exe`)가 필요합니다.
 소스에서 프런트엔드를 처음 빌드할 때는 Node.js 24.22.1 이상(24.x)과
-npm 11.19.1 이상(11.x)이 필요합니다. 빌드가 포함된 전달 ZIP에는
-Python 3.11.9 x64만 미리 설치하면 됩니다. 모델 원격 설치에는 ZIP과
+npm 11.19.1 이상(11.x)이 필요합니다. 전달 ZIP에는 프런트엔드 빌드와
+앱 wheel이 포함되어 있어 Node.js와 npm이 필요 없습니다. Python 3.11.9 x64와
+Windows Python Launcher는 별도로 설치해야 합니다. 모델 원격 설치에는 ZIP과
 압축 해제본에 약 3.8 GB가 소요됩니다. Python 의존성, 소스 빌드 및
 검사 데이터용 여유 공간도 확보합니다.
 
 ```powershell
-git clone --branch refactor/image-only-v2 https://github.com/Sipsam/2026_ICT_Model.git
+git clone https://github.com/Sipsam/2026_ICT_Model.git
 cd 2026_ICT_Model
 .\setup.bat
 .\start.bat
@@ -20,6 +21,10 @@ cd 2026_ICT_Model
 있습니다. 브라우저 주소는 **http://127.0.0.1:8000/** 입니다.
 CPU 모델 준비에 수 분이 걸릴 수 있습니다. 콘솔에 HTTP 준비 메시지가
 표시된 후 접속합니다. 실행 콘솔에서 Ctrl+C로 종료합니다.
+
+기존 Step 17 전달 ZIP과 PDF 매뉴얼의 `refactor/image-only-v2` 지정 명령도
+당시 개발 브랜치를 받는 대체 경로로 사용할 수 있습니다. 일반 설치는 위의
+기본 브랜치 Clone 명령을 사용합니다.
 
 ## 모델 획득과 데이터 위치
 
@@ -61,7 +66,7 @@ Google Drive를 시도합니다. 두 공급자의 기존 업로드는 동일한 
 - 마이그레이션 오류가 나면 기존 앱 루트를 보존하고 오류 메시지와
   `.ict-venv/Scripts/ict.exe app db status --app-root <절대경로>` 결과를 확인합니다.
 
-첫 설치에는 Python 의존성 획득이 필요합니다. 로컬 모델 ZIP은 모델 다운로드를
+첫 설치에는 ZIP에 포함되지 않은 Python 의존성을 받아야 합니다. 로컬 모델 ZIP은 모델 다운로드를
 대체합니다. 설치 완료 후 앱과 모델은 루프백 서버에서 실행합니다. 한 프로세스에
 정적 화면, 모델 API와 업무 API가 포함됩니다.
 
