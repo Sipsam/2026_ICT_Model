@@ -104,12 +104,12 @@ def install_auth_routes(app):
         principal = request.state.principal
         return SignedIn(**principal.account, absolute_expiry=principal.absolute_expiry)
 
-    @router.post("/auth/logout", status_code=204, tags=["authentication"])
+    @router.post("/auth/logout", status_code=204, response_class=Response, tags=["authentication"])
     def logout(request: Request, response: Response) -> None:
         accounts.logout(database(request), request.state.principal)
         access.clear_cookies(request, response)
 
-    @router.post("/auth/change-password", status_code=204, tags=["authentication"])
+    @router.post("/auth/change-password", status_code=204, response_class=Response, tags=["authentication"])
     def change_password(request: Request, response: Response, payload: PasswordChange) -> None:
         principal = request.state.principal
         limit(request, "password_change", principal.actor.id)

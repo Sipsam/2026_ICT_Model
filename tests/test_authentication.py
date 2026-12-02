@@ -96,7 +96,9 @@ def test_registration_login_and_session_boundaries(app, db, monkeypatch):
             actual_time = accounts.time
             patch.setattr(accounts, "time", lambda: actual_time() + stamp + 1)
             assert_error(applicant.get(AUTH + "/me"), 401, "authentication_required")
-        assert applicant.post(AUTH + "/logout").status_code == 204
+        logout = applicant.post(AUTH + "/logout")
+        assert logout.status_code == 204 and not logout.content
+        assert "content-type" not in logout.headers
         assert not applicant.cookies.get("ict-session")
         assert_error(applicant.get(AUTH + "/me"), 401, "authentication_required")
         assert register(applicant, "rejected-user").is_success
@@ -115,7 +117,9 @@ def test_rate_limits_password_changes_and_reset(app):
         changed = "different synthetic passphrase"
         payload = {"new_password": changed, "current_password": "incorrect"}
         assert_error(applicant.post(AUTH + "/change-password", json=payload), 403, "password_verification_failed")
-        assert applicant.post(AUTH + "/change-password", json={**payload, "current_password": PASSWORD}).status_code == 204
+        changed_response = applicant.post(AUTH + "/change-password", json={**payload, "current_password": PASSWORD})
+        assert changed_response.status_code == 204 and not changed_response.content
+        assert "content-type" not in changed_response.headers
         assert_error(other.get(AUTH + "/me"), 401, "authentication_required")
         assert_error(login(applicant, "password-user"), 401, "invalid_credentials")
         assert login(applicant, "password-user", changed).is_success

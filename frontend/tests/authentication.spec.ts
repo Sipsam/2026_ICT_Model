@@ -16,6 +16,7 @@ async function login(page: Page, username: string, secret = password) {
   await page.getByLabel('사용자 이름').fill(username)
   await page.getByLabel('비밀번호', { exact: true }).fill(secret)
   await page.getByRole('button', { name: '로그인', exact: true }).click()
+  await page.waitForURL((url) => url.pathname !== '/login')
 }
 
 async function register(page: Page, username: string, displayName: string) {
