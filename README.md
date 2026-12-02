@@ -66,4 +66,5 @@ ict doctor
 - [Integrate with the application backend](docs/rest-api.md)
 - [Task 2 full-stack application design and roadmap](docs/application-design.md)
 - [Read the research results and limitations](docs/gpu-training-pilot.md#v2-step-10-research-delivery)
+- [Review the Task 2 acceptance evidence](docs/step17/requirement-acceptance.md)
 - [Browse the documentation](docs/README.md)
