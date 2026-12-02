@@ -23,6 +23,10 @@ api = [
     "fastapi>=0.139,<1", "starlette>=1,<2", "python-multipart>=0.0.27,<1", "uvicorn>=0.46,<1",
     "Pillow>=10", "numpy", "scipy", "scikit-learn",
 ]
+app = [
+    "ict-pipeline[api]", "SQLAlchemy>=2.0,<2.1", "alembic>=1.13,<2",
+    "openpyxl>=3.1,<4", "defusedxml>=0.7,<1", "tzdata>=2025.1; platform_system == 'Windows'",
+]
 test-api = ["httpx>=0.28,<1"]
 train-yolo = ["torch>=2.6", "torchvision>=0.21", "ultralytics==8.3.228"]
 train-yolo26 = ["torch==2.9.1", "torchvision==0.24.1", "ultralytics==8.4.218"]

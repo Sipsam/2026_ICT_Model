@@ -2,7 +2,7 @@
 
 ## V2 Application schema
 
-Step 11 설계. 새 SQLite DB는 `<app-root>/db/inspection.sqlite3`, 원본은 `<app-root>/images/`, 가져오기 임시 파일은 `<app-root>/staging/`에 둔다. 이 root는 모델 Workspace, 보호 데이터, 빌드 root, Git checkout과 분리한다. 파일 바이너리는 DB 밖에 둔다. [통합 구조](application-design.md) · [Application API](rest-api.md#v2-application-api-design)
+Step 13 구현은 Step 11 스키마를 따른다. SQLite DB는 `<app-root>/db/inspection.sqlite3`, 원본은 `<app-root>/images/`, 가져오기 임시 파일은 `<app-root>/staging/`에 둔다. 이 root는 모델 Workspace, 보호 데이터, 빌드 root, Git checkout과 분리한다. 파일 바이너리는 DB 밖에 둔다. [통합 구조](application-design.md) · [Application API](rest-api.md#v2-application-api-design)
 
 ### Tables and keys
 
@@ -13,16 +13,16 @@ ID는 UUID 문자열, 시각은 UTC RFC 3339 고정 소수 6자리 TEXT로 저�
 | `product` | `id PK, code UNIQUE, name, active, created_at, updated_at` |
 | `inspection_process` | `id PK, code UNIQUE, name, active, created_at, updated_at` |
 | `inspection` | `id PK, product_id FK, process_id FK, inspected_at, created_at, source_kind, source_namespace?, source_id?, external_judgment?, external_defect_type?, import_job_id?, submission_id?, submission_index?`. `source_kind`는 `direct_image/spreadsheet`. 직접 검사는 submission 참조와 순번을 갖고 외부 판정 및 import 출처는 null이다. 외부 행은 import job, namespace 및 정규화된 제출 판정을 갖는다. `UNIQUE(submission_id, submission_index)`, 외부 ID가 있는 행의 `UNIQUE(source_namespace, source_id)` 부분 인덱스 |
-| `inspection_image` | `inspection_id PK/FK, storage_key, sha256, byte_size, width, height, media_type`. 크기는 양수, MIME은 검증된 JPEG/PNG. 동일 content key를 여러 검사에서 참조 가능 |
-| `model_inference` | `inspection_id PK/FK, bundle_id, request_id, execution_status, ai_judgment?, reason_codes_json?, evidence_version?, evidence_json?, error_code?, started_at, completed_at`. `complete/incomplete/failed`; engine 응답이 있으면 `state`, `execution`, 전체 정규화 evidence를 함께 보존. 유효 이미지의 hard failure에서 structured verdict가 없으면 판정은 null이며 실패 코드 기록. 진행/중단은 submission 상태로 관리. 종료 행과 evidence는 불변 |
+| `inspection_image` | `inspection_id PK/FK, storage_key, sha256, original_filename?, byte_size, width, height, media_type`. 크기는 양수, MIME은 검증된 JPEG/PNG. 동일 content key를 여러 검사에서 참조 가능 |
+| `model_inference` | `inspection_id PK/FK, bundle_id, request_id, execution_status, ai_judgment?, reason_codes_json, evidence_version?, evidence_json?, error_code?, started_at, completed_at, elapsed_ms`. `complete/incomplete/failed`; engine 응답이 있으면 `state`, `execution`, 전체 정규화 evidence를 함께 보존. 유효 이미지의 hard failure에서 structured verdict가 없으면 판정은 null이며 실패 코드 기록. 진행/중단은 submission 상태로 관리. 종료 행과 evidence는 불변 |
 | `inspection_region` | `inspection_id FK(model_inference), roi_id, x1, y1, x2, y2, known_defect_type?, unknown_anomaly`, 복합 PK `(inspection_id, roi_id)`. 원본 좌표의 유한값과 양의 면적을 검사하고 이미지 경계 내로 검증. 점수 및 원인 세부는 원본 evidence에서 조회. 이 테이블은 확정된 응답에서만 생성하는 검색 projection |
 | `human_review` | `inspection_id FK, revision, reviewer_id, final_judgment, final_defect_type?, note, reviewed_at`, 복합 PK `(inspection_id, revision)` 및 `revision >= 1`. Append-only. 최상위 revision이 최신 최종판정. 정상은 유형 null, 불량은 대표 5종 또는 유형 미확정(null). 유형 미확정 또는 AI/외부 판정 수정에는 사유 필수 |
-| `inspection_submission` | `id PK, idempotency_key UNIQUE, request_sha256, state, item_count, completed_count, created_at, updated_at, result_json?`. 단건·배치 재시도 및 진행 상태. `running/completed/interrupted` 상태 및 카운터 범위 CHECK |
-| `import_job` | `id PK, idempotency_key UNIQUE, upload_sha256, storage_key?, status, source_namespace?, mapping_json?, plan_sha256?, created_at, expires_at, committed_at?, summary_json?`. `uploaded/previewed/committed/expired`. 원본은 제한된 staging에만 저장 |
-| `import_record` | `job_id FK, row_number, normalized_sha256?, inspection_id? FK, outcome, error_code?`, 복합 PK `(job_id, row_number)`. 확정 시 `imported/duplicate` 결과를 기록하고 `inspection_id`로 원본 또는 기존 행을 연결. 미리보기 오류는 확정 전 응답으로 제공 |
+| `inspection_submission` | `id PK, idempotency_key UNIQUE, request_sha256, state, item_count, completed_count, created_at, updated_at, result_json`. 단건·배치 재시도 및 진행 상태. `running/completed/interrupted` 상태 및 카운터 범위 CHECK |
+| `import_job` | `id PK, idempotency_key UNIQUE, upload_sha256, format, storage_key?, status, source_namespace?, mapping_json?, plan_sha256?, created_at, expires_at, committed_at?, summary_json?, sheets_json`. `uploaded/previewed/committed/expired`. 원본은 제한된 staging에만 저장 |
+| `import_record` | `job_id FK, row_number, normalized_sha256, inspection_id FK, outcome, error_code?, original_json`, 복합 PK `(job_id, row_number)`. 확정 시 `imported/duplicate` 결과를 기록하고 `inspection_id`로 원본 또는 기존 행을 연결. 미리보기 오류는 확정 전 응답으로 제공 |
 | `audit_event` | `id PK, actor_id, action, entity_kind, entity_id, created_at, request_id, details_json`. 검토 추가, 메타데이터 변경, 가져오기 확정 기록을 해당 트랜잭션에 append. 상세에는 식별자·revision 등 필요한 변경 요약만 저장 |
 
-검사 시간 인덱스는 `(inspected_at, id)`, 제품·공정별은 `(product_id, inspected_at, id)` 및 `(process_id, inspected_at, id)`를 둔다. 추가 조회 인덱스는 `model_inference(ai_judgment, inspection_id)`, `inspection_region(known_defect_type, inspection_id)`, `human_review(final_judgment, final_defect_type, inspection_id)`, `audit_event(entity_kind, entity_id, created_at)`와 조회에 쓰는 FK에 둔다. 집계와 필터는 최신 검토를 join하는 공통 조회를 사용한다. 도입 전 합성 fixture에서 query plan을 확인한다.
+검사 시간 인덱스는 `(inspected_at, id)`, 제품·공정별은 `(product_id, inspected_at, id)` 및 `(process_id, inspected_at, id)`를 둔다. 추가 조회 인덱스는 `model_inference(ai_judgment, inspection_id)`, `inspection_region(known_defect_type, inspection_id)`, `human_review(final_judgment, final_defect_type, inspection_id)`, `audit_event(entity_kind, entity_id, created_at)`와 조회에 쓰는 FK에 둔다. 집계와 필터는 최신 검토를 join하는 공통 조회를 사용한다. SQLite에서 최근 검사 순서와 기간 조건을 인덱스로 처리한다.
 
 ### Transactions and recovery
 
@@ -42,6 +42,27 @@ Python 3.11에서도 read snapshot과 DDL 경계를 명시적으로 시작하고
 대시보드 KPI 정상/불량은 위 표시 판정, 재검토 필요는 미검토 직접 검사 중 AI `review_required` 또는 `inference_failed` 표시 상태인 건수다. 각 KPI의 기준을 표시하며 총 건에는 모든 저장 검사 한 건씩이 포함된다. 검토 경합·재실행이 건수를 부풀리지 않도록 최신 검토만 사용한다. AI·사람 일치율은 **실행 complete인 직접 검사에서 AI와 최신 사람 판정이 둘 다 normal/defective인 쌍**의 binary 일치 / 쌍 수를 표시한다. 표본 수가 0이면 null이다. Excel 기존 판정, AI 실패, review-required는 일치율 대상에서 제외한다.
 
 불량 분포는 표시 판정이 불량인 검사에서 최신 사람 유형 또는 해당 출처의 확인된 유형을 사용해 검사×유형 한 번씩 센다. 여러 유형을 가진 검사는 각 유형에 한 번씩 포함한다. 도넛 분모는 이 유형 발생건의 합이고 중앙에 단위를 표시한다. 유형 미확정과 이상 증거는 별도 건수로 보여 준다. TOP 5는 빈도 내림차순과 고정 taxonomy 순서로 정렬한다. 추이는 선택 timezone의 날짜 버킷(기본 `Asia/Seoul`) 기준이고, 반복 발생은 제품·공정·유형별 같은 범위의 일별 건수, 발생일 수와 최종 발생일로 제공한다. 데이터가 없는 날짜는 0이다. 범위·필터·단위 및 집계 기준 레이블을 화면/내보내기에 표시한다.
+
+### Step 13 migration and storage checks
+
+`ict app db upgrade --app-root <absolute-app-root>` creates or upgrades the
+database. `ict app db status --app-root <absolute-app-root>` shows the installed
+and expected revisions. The first revision is `0001_inspection`. A repeated
+upgrade preserves records. The schema has named constraints, foreign keys,
+indexed lookups and SQLite triggers for append-only evidence, reviews and
+audit records. An unversioned legacy database requires a separate conversion
+workflow. Restore a verified backup to roll back a migration. Startup checks
+the schema revision before loading the model.
+
+Validated image bytes are written to `images/<sha256>.jpg` or
+`images/<sha256>.png`. Retrieval checks the stored descriptor and file hash.
+The original basename is display metadata. Following a failed DB write or
+abrupt shutdown, stop the server and run
+`ict app storage-check --app-root <absolute-app-root>` to list missing image
+files, unreferenced managed images and incomplete image writes. The check
+preserves files. Staging cleanup removes service-generated files when imports
+commit or expire. Startup also sweeps unreferenced staging files under the
+exclusive root lock.
 
 ## Historical database reference
 

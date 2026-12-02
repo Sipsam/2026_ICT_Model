@@ -2,13 +2,12 @@
 
 import asyncio
 import logging
-from concurrent.futures import ThreadPoolExecutor
-from contextlib import asynccontextmanager
+from contextlib import AsyncExitStack, asynccontextmanager
 from dataclasses import dataclass
 from math import isfinite
 from numbers import Integral, Real
 from time import perf_counter
-from typing import Literal
+from typing import TYPE_CHECKING, Literal
 
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
@@ -21,10 +20,14 @@ from ..inspection.bundle_selection import load_selected_bundle as load_bundle
 from ..inspection.contracts import Contract, Identifier, ImageSource, SchemaVersion, VisualError
 from ..inspection.visual_config import SHA256
 from ..workspace import Workspace, new_run_id
+from .admission import InferenceAdmission
 from .errors import APIError
 from .schemas import ErrorInfo, ErrorResponse
 from .settings import is_loopback
 from .uploads import read_form
+
+if TYPE_CHECKING:
+    from ..app.settings import AppSettings
 
 logger = logging.getLogger("uvicorn.error.ict_visual")
 Decision = Literal["normal", "defective", "review_required", "inference_failed"]
@@ -174,55 +177,69 @@ class ImageUpload:
     data: bytes | APIError
 
 
+@dataclass(frozen=True)
+class InferenceOutcome:
+    item: BatchItem
+    source: ImageSource | None
+    elapsed_ms: float
+    failure_codes: tuple[str, ...]
+
+
+def inspect_upload(inspector, public: ModelInfo, upload: ImageUpload, max_dimension: int, index: int) -> InferenceOutcome:
+    source = None
+    started = perf_counter()
+    inspection, error, failure_codes = None, None, ()
+    try:
+        if isinstance(upload.data, APIError):
+            raise upload.data
+        record = inspector.inspect(upload.data, upload.request_id, domain=upload.details.domain,
+                                   max_dimension=max_dimension, detailed_input_errors=True).record
+        if record["source"] is None:
+            code = record["failures"][0]["code"]
+            raise APIError(code if code in ("unsupported_image_format", "image_dimensions_exceeded",
+                                           "resource_exhaustion") else "invalid_image")
+        source = ImageSource.model_validate(record["source"])
+        if record["execution"] == "failed" and "detector" not in record:
+            failure_codes = tuple(failure["code"] for failure in record["failures"])
+            code = failure_codes[0]
+            raise APIError("resource_exhaustion" if code == "resource_exhaustion" else "prediction_failed")
+        coverage = record["coverage"]
+        if coverage.get("reference") is not None:
+            coverage = {**coverage, "reference": public.profile_identity}
+        # Use the public bundle projection and explicit runtime fields. Keep
+        # Workspace and training paths in the local manifest.
+        inspection = InspectionResponse.model_validate(_json_record({
+            **record, "bundle_id": public.bundle_id, "source_id": upload.details.source_id,
+            "coverage": coverage,
+            "elapsed_ms": (perf_counter() - started) * 1000,
+            "provenance": {
+                "models": public.models, "dataset_identity": inspector.config.dataset_identity,
+                "development_protocol_identity": inspector.config.development_protocol_identity,
+                "shared_protocol_verified": public.shared_protocol_verified,
+                "independent_system_evaluation": public.independent_system_evaluation,
+                "profile_identity": public.profile_identity,
+                **({"source_research_bundle_id": public.source_research_bundle_id,
+                    "redistribution_verified": public.redistribution_verified}
+                   if public.source_research_bundle_id else {}),
+            },
+        }))
+    except APIError as exc:
+        error = exc
+    except MemoryError:
+        error = APIError("resource_exhaustion")
+    except Exception as exc:
+        logger.error("Visual inspection failed (%s)", type(exc).__name__)
+        error = APIError("internal_error")
+    item = BatchItem(
+        index=index, request_id=upload.request_id, source_id=upload.details.source_id,
+        status=error.status if error else 200, inspection=inspection, error=error.info if error else None,
+    )
+    return InferenceOutcome(item, source, (perf_counter() - started) * 1000, failure_codes)
+
+
 def _inspect(inspector, public: ModelInfo, uploads: list[ImageUpload], max_dimension: int) -> list[BatchItem]:
-    items = []
-    for index, upload in enumerate(uploads):
-        inspection, error = None, None
-        try:
-            if isinstance(upload.data, APIError):
-                raise upload.data
-            started = perf_counter()
-            record = inspector.inspect(upload.data, upload.request_id, domain=upload.details.domain,
-                                       max_dimension=max_dimension, detailed_input_errors=True).record
-            if record["source"] is None:
-                code = record["failures"][0]["code"]
-                raise APIError(code if code in ("unsupported_image_format", "image_dimensions_exceeded",
-                                               "resource_exhaustion") else "invalid_image")
-            if record["execution"] == "failed" and "detector" not in record:
-                code = record["failures"][0]["code"]
-                raise APIError("resource_exhaustion" if code == "resource_exhaustion" else "prediction_failed")
-            coverage = record["coverage"]
-            if coverage.get("reference") is not None:
-                coverage = {**coverage, "reference": public.profile_identity}
-            # Use the public bundle projection and explicit runtime fields. Keep
-            # Workspace and training paths in the local manifest.
-            inspection = InspectionResponse.model_validate(_json_record({
-                **record, "bundle_id": public.bundle_id, "source_id": upload.details.source_id,
-                "coverage": coverage,
-                "elapsed_ms": (perf_counter() - started) * 1000,
-                "provenance": {
-                    "models": public.models, "dataset_identity": inspector.config.dataset_identity,
-                    "development_protocol_identity": inspector.config.development_protocol_identity,
-                    "shared_protocol_verified": public.shared_protocol_verified,
-                    "independent_system_evaluation": public.independent_system_evaluation,
-                    "profile_identity": public.profile_identity,
-                    **({"source_research_bundle_id": public.source_research_bundle_id,
-                        "redistribution_verified": public.redistribution_verified}
-                       if public.source_research_bundle_id else {}),
-                },
-            }))
-        except APIError as exc:
-            error = exc
-        except MemoryError:
-            error = APIError("resource_exhaustion")
-        except Exception as exc:
-            logger.error("Visual inspection failed (%s)", type(exc).__name__)
-            error = APIError("internal_error")
-        items.append(BatchItem(
-            index=index, request_id=upload.request_id, source_id=upload.details.source_id,
-            status=error.status if error else 200, inspection=inspection, error=error.info if error else None,
-        ))
-    return items
+    return [inspect_upload(inspector, public, upload, max_dimension, index).item
+            for index, upload in enumerate(uploads)]
 
 
 async def _uploads(request: Request, limits: VisualUploadSettings, max_bytes: int, *, batch: bool):
@@ -250,18 +267,21 @@ async def _uploads(request: Request, limits: VisualUploadSettings, max_bytes: in
             raise APIError("invalid_request")
         uploads = []
         for file, item, request_id in zip(files, metadata, ids, strict=True):
-            if file.size is not None and file.size > max_bytes:
-                data = APIError("image_too_large")
-            else:
-                data = await file.read(max_bytes + 1)
-                if len(data) > max_bytes:
-                    data = APIError("image_too_large")
-                elif not data:
-                    data = APIError("invalid_image")
-            uploads.append(ImageUpload(item, request_id, data))
+            uploads.append(ImageUpload(item, request_id, await read_image_upload(file, max_bytes)))
         return uploads
     finally:
         await form.close()
+
+
+async def read_image_upload(file: UploadFile, max_bytes: int) -> bytes | APIError:
+    if file.size is not None and file.size > max_bytes:
+        return APIError("image_too_large")
+    data = await file.read(max_bytes + 1)
+    if len(data) > max_bytes:
+        return APIError("image_too_large")
+    if not data:
+        return APIError("invalid_image")
+    return data
 
 
 def _multipart(*, batch: bool, max_batch_size: int = 1) -> dict:
@@ -281,26 +301,49 @@ def _multipart(*, batch: bool, max_batch_size: int = 1) -> dict:
     }}}}}
 
 
+def _load_configured_bundle(workspace, reference, resources, expected_id):
+    if reference is None:
+        from ..inspection.distribution import resolve_default
+
+        reference, expected_id = resolve_default(workspace)
+    return load_bundle(workspace, reference, resources, expected_id)
+
+
 def create_visual_app(
-    workspace: Workspace, reference: str, resources: ResourceSettings, *,
+    workspace: Workspace, reference: str | None, resources: ResourceSettings, *,
     expected_id: str | None = None, limits: VisualUploadSettings = VisualUploadSettings(), loopback_only: bool = False,
+    app_settings: "AppSettings | None" = None,
 ) -> FastAPI:
     @asynccontextmanager
     async def lifespan(app: FastAPI):
-        executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="ict-visual")
-        app.state.executor = executor
+        admission = InferenceAdmission()
+        app.state.admission = admission
+        app.state.executor = admission.executor
         started = perf_counter()
-        try:
+        async with AsyncExitStack() as stack:
+            if app_settings is not None:
+                from ..app.lifecycle import application_lifespan
+
+                try:
+                    await stack.enter_async_context(application_lifespan(app, app_settings, workspace))
+                except Exception as exc:
+                    from ..app.db_error import display_error
+
+                    await admission.close()
+                    app.state.admission = None
+                    app.state.executor = None
+                    raise RuntimeError(display_error(exc)) from None
+            stack.push_async_callback(admission.close)
             try:
                 manifest, inspector = await asyncio.get_running_loop().run_in_executor(
-                    executor, load_bundle, workspace, reference, resources, expected_id,
+                    admission.executor, _load_configured_bundle, workspace, reference, resources, expected_id,
                 )
                 app.state.active = (_models(manifest), inspector)
                 app.state.startup_error = None
                 del inspector
                 logger.info("Visual bundle ready in %.2f seconds", perf_counter() - started)
             except VisualError as exc:
-                if exc.code in ("bundle_missing", "portable_file_missing"):
+                if exc.code in ("bundle_missing", "portable_file_missing", "default_bundle_missing"):
                     app.state.startup_error = "bundle_not_ready"
                 elif exc.code == "resource_exhaustion":
                     app.state.startup_error = exc.code
@@ -313,25 +356,26 @@ def create_visual_app(
                 app.state.startup_error = "model_initialization_failed"
                 logger.error("Visual bundle startup failed (%s) after %.2f seconds",
                              type(exc).__name__, perf_counter() - started)
-            yield
-        finally:
-            app.state.active = None
-            app.state.startup_error = "bundle_not_ready"
-            await asyncio.to_thread(executor.shutdown)
-            app.state.executor = None
+            try:
+                yield
+            finally:
+                app.state.admission = None
+                app.state.executor = None
+                app.state.active = None
+                app.state.startup_error = "bundle_not_ready"
 
     app = FastAPI(title="ICT Visual Inspection", version="1.0.0", lifespan=lifespan)
     app.state.active = None
+    app.state.admission = None
     app.state.executor = None
     app.state.startup_error = "bundle_not_ready"
-    app.state.busy = False
     identifier = TypeAdapter(Identifier)
 
     @app.middleware("http")
     async def identify(request: Request, call_next):
         request.state.request_id = new_run_id()
         try:
-            if loopback_only:
+            if loopback_only or app_settings is not None:
                 host = request.headers.get("host")
                 origin = request.headers.get("origin")
                 try:
@@ -389,29 +433,14 @@ def create_visual_app(
         active = app.state.active
         if active is None:
             raise APIError(app.state.startup_error)
-        if app.state.busy:
-            raise APIError("busy")
-        app.state.busy = True
-        future = None
-        try:
+        admission = app.state.admission
+        with admission.reserve():
             public, inspector = active
             uploads = await _uploads(request, limits, inspector.config.profile.max_bytes, batch=batch)
             if not batch:
                 request.state.request_id = uploads[0].request_id
-            future = asyncio.get_running_loop().run_in_executor(
-                app.state.executor, _inspect, inspector, public, uploads, limits.max_dimension,
-            )
+            future = admission.start(_inspect, inspector, public, uploads, limits.max_dimension)
             return public, await asyncio.shield(future)
-        finally:
-            if future is not None and not future.done():
-                def release(completed):
-                    app.state.busy = False
-                    if not completed.cancelled():
-                        completed.exception()
-
-                future.add_done_callback(release)
-            else:
-                app.state.busy = False
 
     errors = {code: {"model": ErrorResponse} for code in (400, 403, 408, 413, 415, 422, 429, 500, 503)}
 
@@ -428,4 +457,8 @@ def create_visual_app(
         public, items = await predict(request, batch=True)
         return BatchResponse(request_id=request.state.request_id, bundle_id=public.bundle_id, items=items)
 
+    if app_settings is not None:
+        from ..app.routes import install_routes
+
+        install_routes(app, app_settings, limits)
     return app

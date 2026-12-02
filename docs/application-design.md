@@ -1,10 +1,10 @@
 # Step 11 · Task 2 통합 품질검사 애플리케이션 설계
 
-상태는 설계 완료이며 구현은 Step 12–17에서 진행한다. 기준 브랜치는 `refactor/image-only-v2`, 소스 기준점은 `71bd212edfa264438f5f0f447b1557928ec3456b`이다. 조사 시 로컬과 원격이 일치했고 현재 트리에는 V2 모델 API와 CLI가 있다. 통합 앱과 React 프런트엔드는 신규다.
+Step 11에서 설계를 확정했고 Step 12에서 Portable Bundle, Step 13에서 통합 업무 백엔드를 구현했다. 기준 브랜치는 `refactor/image-only-v2`, 소스 기준점은 `71bd212edfa264438f5f0f447b1557928ec3456b`이다. 조사 시 로컬과 원격이 일치했고 현재 트리에는 V2 모델 API와 CLI가 있다. 통합 앱과 React 프런트엔드는 신규다.
 
 Step 12의 모델 API는 설치된 기본 P0와 명시적으로 선택한 Portable 또는 Research Bundle을 사용한다.
 학습 Workspace가 없는 환경의 설치와 시작 명령은 [Portable Bundle 설치](artifact-management.md#install-and-run-offline)를 참조한다.
-`--app-root`와 `--frontend-dist`는 통합 애플리케이션 단계의 옵션이다.
+`--app-root`는 업무 API를 활성화한다. `--frontend-dist`와 정적 화면 연결은 Step 16 범위다.
 
 ## 과제 2 요구사항과 검증
 
@@ -37,16 +37,18 @@ src/ict_pipeline/
   cli.py                  기존 ict 진입점
   api/                    기존 FastAPI 팩터리, Model API, 공통 추론 실행/HTTP 보호
   app/
-    routes/               /api/v1 라우터와 Pydantic 입출력
-    services/             검사·검토·가져오기·조회/집계·내보내기
-    db/                   SQLAlchemy 모델, 세션 및 Alembic revisions
-    frontend.py           빌드 확인, StaticFiles, 명시적 SPA 경로
+    routes.py, schemas.py   /api/v1 라우터와 Pydantic 입출력
+    submissions.py          제출과 이미지·AI 결과 저장
+    repository.py           메타데이터, 검토, 이력 공통 조회
+    imports.py, reporting.py  스프레드시트, 집계, 내보내기
+    settings.py, storage.py, lifecycle.py, commands.py
+    db/                     SQLAlchemy Core, 트랜잭션과 Alembic revision
   inspection/             기존 VisualInspector 및 bundle 검증, portable 검증 진입점
   models/                 기존 registry와 backend predictor
 tests/                    기존 회귀 및 신규 앱 통합 테스트
 ```
 
-하나의 `ict serve`가 하나의 FastAPI 팩터리를 사용해 Uvicorn 단일 프로세스·워커·HTTP 포트(기본 `127.0.0.1:8000`)를 실행한다. 기존 옵션만 쓰면 모델 API 모드다. 통합 모드는 절대 경로를 받는 새 `--app-root`와 `--frontend-dist`로 명시한다. 개발 시 앱 API만 켜기 위해 `--app-root`만 사용할 수 있다. `--frontend-dist`는 `--app-root`를 요구하며, 누락되거나 잘못된 `index.html`/빌드 manifest는 실행 전 설정 오류다. 개발용 API 모드에서 UI 경로는 404다. 모델 초기화 실패 시 기존 `/ready`는 503이고 DB가 준비된 통합 앱의 이력·검토·가져오기는 사용 가능하다. 잘못된 DB revision은 통합 모드 시작 오류다.
+하나의 `ict serve`가 하나의 FastAPI 팩터리를 사용해 Uvicorn 단일 프로세스·워커·HTTP 포트(기본 `127.0.0.1:8000`)를 실행한다. 기존 옵션만 쓰면 모델 API 모드다. Step 13 통합 모드는 절대 경로를 받는 `--app-root`로 활성화한다. Step 16의 `--frontend-dist`는 `--app-root`를 요구하며 빌드 manifest와 `index.html`을 검사할 예정이다. 개발용 API 모드에서 UI 경로는 404다. 모델 초기화 실패 시 기존 `/ready`는 503이고 DB가 준비된 통합 앱의 이력·검토·가져오기는 사용 가능하다. 잘못된 DB revision은 통합 모드 시작 오류다.
 
 ```mermaid
 flowchart LR
@@ -62,7 +64,7 @@ flowchart LR
     Engine --> Predictors[RF-DETR / ConvNeXt / PatchCore]
 ```
 
-현재 `cli.py` → `bundle_commands.serve_command` → `api.visual_app.create_visual_app`의 lifespan이 `load_bundle`로 모델을 한 번 로드한다. 현재 `predict` 클로저가 busy 확인, bounded multipart 파싱, executor 제출 및 취소 시 슬롯 반환을 관리한다. Step 13에서 이 경계를 공통 실행 객체로 추출해 두 라우터에 주입한다. 요청 메타데이터 스키마는 라우터별로 두고, 슬롯 획득은 이미지 요청의 본문 읽기 전 동일 위치에서 수행한다. 기존 바이트/픽셀/차원 제한, 검증·decode·에러 매핑 및 결과 정규화를 재사용한다. 한 worker에서 배치를 순서대로 실행하며 슬롯 대기열 없이 `429`와 `Retry-After`를 반환한다. 작업이 제출되면 disconnect 후에도 완료까지 슬롯을 유지한다. 앱의 내구성 작업은 완료 또는 복구 가능한 중단 상태를 기록하며, DB 작업·시트 파싱은 별도 제한된 I/O 경로로 처리한다. 기존 예산 체크는 Torch 연산 중 강제 중단을 보장하지 않는다.
+`cli.py` → `bundle_commands.serve_command` → `api.visual_app.create_visual_app`의 lifespan이 `load_bundle`로 모델을 한 번 로드한다. `api.admission.InferenceAdmission`이 busy 확인, 작업 실행과 취소 시 슬롯 반환을 담당한다. 기존 Model API와 업무 제출은 공통 multipart 보호 및 `inspect_upload`을 사용한다. 요청 메타데이터 스키마는 라우터별로 두고, 슬롯 획득은 이미지 요청의 본문 읽기 전 동일 위치에서 수행한다. 기존 바이트/픽셀/차원 제한, 검증·decode·에러 매핑 및 결과 정규화를 재사용한다. 한 worker에서 배치를 순서대로 실행하며 슬롯 대기열 없이 `429`와 `Retry-After`를 반환한다. 작업이 제출되면 disconnect 후에도 완료까지 슬롯을 유지한다. 앱의 내구성 작업은 완료 또는 복구 가능한 중단 상태를 기록하며, DB 작업·시트 파싱은 별도 제한된 I/O 경로로 처리한다. 기존 예산 체크는 Torch 연산 중 강제 중단을 보장하지 않는다.
 
 통합 앱은 같은 프로세스에서 이 실행 인터페이스를 호출한다. 기존 stateless Model API도 외부 호출자를 위해 유지한다. 두 API는 하나의 predictor set, bundle identity 및 실행 슬롯을 공유한다. 이미지 전처리와 점수·판정 계산의 소유자는 모델 엔진이다. [Model 및 Application API](rest-api.md)
 
@@ -76,16 +78,16 @@ flowchart LR
 | 앱 UI | React Router 7, TanStack Query 5, TanStack Table 8, React Hook Form 7과 `@hookform/resolvers` 5 및 Zod 4, Recharts 3와 React에 맞춘 `react-is`. 공개 registry 메타데이터에서 Node 24, Vite 8, React 19가 선정 패키지의 엔진·peer 범위에 들어감을 확인했다. Step 14 clean install, typecheck, build 후 정확한 패치 및 transitive 버전을 lockfile에 저장 |
 | 모델 | RF-DETR 1.12.1, timm 1.0.26, anomalib 2.6.2, Lightning 2.6.6 및 Torch 2.9.1 / TorchVision 0.24.1부터 검증. 추론용 의존성 범위는 Step 12에서 확정. [기존 런타임과 wheel 선택](runtime.md) |
 
-신규 의존성은 후속 단계에서 승인 및 잠금 대상으로 관리한다. DB 및 XLSX 추가분은 `app` extra로 제공한다. Redis·Celery·PostgreSQL·Node 운영 서버·Kubernetes는 도입 범위에서 제외한다.
+DB 및 XLSX 추가분은 `app` extra로 제공한다. 모델 패키지와 CPU wheel 선택에는 기존 Portable profile을 적용한다. Redis·Celery·PostgreSQL·Node 운영 서버·Kubernetes는 도입 범위에서 제외한다.
 
 1. 이 저장소 한 개를 clone하고 릴리스 브랜치 또는 태그를 checkout한다.
 2. Python 3.11 가상 환경을 구성한 뒤 기기별 lock으로 CPU/CUDA wheel 및 프로젝트 API·App·모델 의존성을 설치한다. `pip check`와 `ict doctor --device cpu` 또는 승인된 CUDA 기기를 확인한다.
-3. `npm --prefix frontend ci`와 `npm --prefix frontend run build`로 `frontend/dist`를 생성한다.
+3. Step 14 이후 `npm --prefix frontend ci`와 `npm --prefix frontend run build`로 `frontend/dist`를 생성한다.
 4. 별도의 승인된 전달 경로에서 Portable Bundle을 복원하고 독립적으로 전달받은 ID로 확인한다. 모델 준비 경로는 외부 Workspace이며 Git은 코드와 lock을 전달한다.
-5. 앱 데이터 root를 별도의 로컬 디스크에 준비하고 `ict app db upgrade --app-root <absolute-app-root>`로 초기화한다. 이 CLI와 아래 통합 옵션은 후속 구현 계약이다.
-6. `ict --workspace <absolute-model-workspace> serve --bundle <workspace-reference> --expected-bundle-id <portable-id> --app-root <absolute-app-root> --frontend-dist <absolute-dist>`를 실행하고 `http://127.0.0.1:8000/`을 연다. 시스템 패널과 `/ready`에서 모델·DB 상태를 확인한다.
+5. 로컬 디스크에 별도 앱 데이터 root를 두고 `ict app db upgrade --app-root <absolute-app-root>`로 초기화한다. Step 13에서는 `ict --workspace <model-workspace> serve --app-root <absolute-app-root>`로 업무 API를 실행하고 `/docs`에서 확인한다.
+6. Step 16에서는 `ict --workspace <absolute-model-workspace> serve --bundle <workspace-reference> --expected-bundle-id <portable-id> --app-root <absolute-app-root> --frontend-dist <absolute-dist>`를 실행하고 `http://127.0.0.1:8000/`을 연다. 시스템 패널과 `/ready`에서 모델·DB 상태를 확인한다.
 
-## 정적 서빙과 운영 경계
+## Step 16 정적 서빙 설계와 Step 13 운영 경계
 
 API, 상태, OpenAPI와 문서 경로를 먼저 등록한다. `app.frontend`는 프로젝트 모듈이다. Vite base는 `/`이며 빌드에 포함된 해시 assets만 `/assets`의 StaticFiles로 마운트한다. 서버는 루트와 Router에 등록된 SPA 경로에서만 HTML을 제공한다. GET/HEAD HTML 탐색, 직접 링크 및 새로고침을 지원한다. `/api`, `/v1`, `/health`, `/ready`, `/docs`, `/redoc`, `/openapi.json` 및 정적 경로는 fallback에서 제외한다. 없는 API나 asset은 HTTP 404다. `index.html`은 `no-cache`, 해시 리소스는 `public, max-age=31536000, immutable`, API와 검사 이미지는 `no-store`다. 현재 HTTP middleware의 일괄 `no-store`를 정적 응답에만 범위를 제한해 조정한다.
 

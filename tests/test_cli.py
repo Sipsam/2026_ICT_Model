@@ -13,7 +13,7 @@ from ict_pipeline.cli import app
 
 COMMANDS = {
     "doctor", "data", "train", "detect", "anomaly", "evaluate", "evaluation", "compare",
-    "inspect", "export", "bundle", "serve", "weights", "integrity", "clean",
+    "inspect", "export", "bundle", "serve", "app", "weights", "integrity", "clean",
 }
 LEGACY_COMMANDS = {"setup", "run", "resume", "status", "runs", "runtime", "pilot", "history", "multimodal", "report"}
 

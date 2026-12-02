@@ -204,6 +204,7 @@ def serve_command(
     max_request_bytes: Annotated[int, typer.Option(min=1024, max=128 * 1024**2)] = 32 * 1024**2,
     max_batch_size: Annotated[int, typer.Option(min=1, max=32)] = 8,
     max_dimension: Annotated[int, typer.Option(min=1, max=25_000_000)] = 8192,
+    app_root: Annotated[Path | None, typer.Option(help="Absolute root enabling the local inspection application.")] = None,
     log_level: Annotated[str, typer.Option(help="Uvicorn log level.")] = "info",
 ) -> None:
     """Serve one visual bundle with a single serialized inference worker."""
@@ -216,17 +217,25 @@ def serve_command(
         if log_level not in uvicorn.config.LOG_LEVELS:
             raise typer.BadParameter("Choose a Uvicorn log level.", param_hint="--log-level")
         workspace, resources, credentials = visual_context(ctx)
-        if bundle is None:
+        if bundle is None and expected_bundle_id is not None:
+            raise typer.BadParameter("--expected-bundle-id requires --bundle.")
+        if bundle is None and app_root is None:
             from .distribution import resolve_default
 
-            if expected_bundle_id is not None:
-                raise typer.BadParameter("--expected-bundle-id requires --bundle.")
             bundle, expected_bundle_id = resolve_default(workspace)
-        credentials.protect_path(bundle, "Bundle manifest")
+        if bundle is not None:
+            credentials.protect_path(bundle, "Bundle manifest")
         limits = VisualUploadSettings(max_request_bytes=max_request_bytes, max_batch_size=max_batch_size,
                                       max_dimension=max_dimension)
+        settings = None
+        if app_root is not None:
+            from ..app.settings import AppSettings
+
+            if not is_loopback(host):
+                raise typer.BadParameter("The inspection application requires a loopback host.", param_hint="--host")
+            settings = AppSettings.load(app_root)
         app = create_visual_app(workspace, bundle, resources, expected_id=expected_bundle_id, limits=limits,
-                                loopback_only=is_loopback(host))
+                                loopback_only=is_loopback(host), app_settings=settings)
         uvicorn.run(app, host=host, port=port, workers=1, access_log=False, proxy_headers=False, lifespan="on",
                     log_level=log_level, limit_concurrency=32, timeout_keep_alive=5)
     except ImportError:

@@ -39,7 +39,7 @@ def jpeg_or_png(fmt="PNG", size=(12, 8), **options):
 
 
 @pytest.fixture
-def service(tmp_path, monkeypatch):
+def visual_fixture(tmp_path, monkeypatch):
     started, release = Event(), Event()
     config = VisualConfig.model_validate({
         "draft": "data/interim/fixture", "dataset_identity": PIN,
@@ -80,11 +80,19 @@ def service(tmp_path, monkeypatch):
         return manifest, inspector
 
     monkeypatch.setattr(visual_app, "load_bundle", load)
-    app = visual_app.create_visual_app(Workspace(tmp_path), "ignored", resources,
-                                       limits=visual_app.VisualUploadSettings(max_dimension=20, max_batch_size=2,
-                                                                               max_request_bytes=2048))
-    return app, initialized, started, release
+    def create(app_settings=None):
+        app = visual_app.create_visual_app(Workspace(tmp_path / "model"), "ignored", resources,
+                                           limits=visual_app.VisualUploadSettings(max_dimension=20, max_batch_size=2,
+                                                                                   max_request_bytes=2048),
+                                           app_settings=app_settings)
+        return app, initialized, started, release
 
+    return create
+
+
+@pytest.fixture
+def service(visual_fixture):
+    return visual_fixture()
 
 def upload(client, data=None, *, request_id="partial", **details):
     return client.post(SINGLE, files={"image": ("../../private.png", jpeg_or_png() if data is None else data)},

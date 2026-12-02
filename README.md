@@ -1,6 +1,6 @@
 # ICT Model V2
 
-ICT Model V2 inspects PCB solder joints from original RGB images. The visual engine detects inspection regions, classifies each crop, measures anomaly evidence, and applies a frozen decision policy. The `ict` CLI covers data preparation, model assets, training, evaluation, inspection and serving. A separate application backend can submit images over HTTP.
+ICT Model V2 inspects PCB solder joints from original RGB images. The visual engine detects inspection regions, classifies each crop, measures anomaly evidence, and applies a frozen decision policy. The `ict` CLI covers data preparation, model assets, training, evaluation, inspection and serving. The same FastAPI process also serves the optional local application for inspection history, review, spreadsheet import, reporting and export.
 
 **Research status.** The frozen P0 bundle combines RF-DETR Large 512, ConvNeXt V2-Tiny and Sharded PatchCore. External diagnostics found weak generalization. Verified Normal count is zero and independent Tier A Final Test is outstanding. The bundle reports `research_only=true` and `deployment_eligible=false`.
 
@@ -30,6 +30,25 @@ ict --workspace $Workspace serve
 The wheel includes the P0 distribution pin. A clone and model runtime still
 require separate access to the ZIP. GitHub Releases and Google Drive provider
 links are currently unset. [Portable export and installation](docs/artifact-management.md#v2-portable-inference-bundle-design)
+
+## Local inspection application
+
+Install the application dependencies into the configured P0 environment and use
+a separate data directory on the local disk.
+
+```powershell
+python -m pip install -e '.[app]'
+python -m pip check
+$AppRoot = 'D:/ICT_AppData'
+ict app db upgrade --app-root $AppRoot
+ict app db status --app-root $AppRoot
+ict --workspace $Workspace serve --app-root $AppRoot
+```
+
+Open `http://127.0.0.1:8000/docs` to use the API. `/ready` reports model
+readiness and `/api/v1/system` reports application and model status. The
+database and managed images persist across restarts. The React UI and its
+static serving are scheduled for later steps. [Application API](docs/rest-api.md#v2-application-api-design)
 
 - [Install and configure the runtime](docs/runtime.md)
 - [Run individual workflow stages and reuse existing artifacts](docs/inspection-interface.md)

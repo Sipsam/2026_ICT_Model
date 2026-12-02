@@ -15,6 +15,7 @@ from rich.console import Console
 from rich.table import Table
 from rich.text import Text
 
+from .app.commands import app as application_app
 from .config.settings import SetupError
 from .config.storage import load_core_config
 from .data.commands import data_app
@@ -46,6 +47,7 @@ app = typer.Typer(
     pretty_exceptions_show_locals=False,
 )
 
+app.add_typer(application_app, name="app")
 app.add_typer(data_app, name="data")
 app.add_typer(integrity_app, name="integrity")
 app.add_typer(evaluation_app, name="evaluation")

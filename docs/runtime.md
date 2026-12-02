@@ -53,6 +53,55 @@ package versions and CUDA visibility with the probe and `ict doctor`. Research
 Bundle loaders continue to require the source run's exact backend versions.
 [Portable install and verification](artifact-management.md#install-and-run-offline)
 
+## Step 13 local application runtime
+
+Start from the verified Windows CPU runtime above and add the database and
+spreadsheet dependencies in the same project virtual environment. The
+reference run used SQLAlchemy 2.0.58, Alembic 1.20.1, openpyxl 3.1.5,
+defusedxml 0.7.1 and tzdata 2026.6. The `app` extra includes the `api` extra.
+
+```powershell
+python -m pip install -e '.[app]'
+python -m pip check
+$env:ICT_DEVICE = 'cpu'
+$ModelWorkspace = 'D:/ICT_Inspection'
+$AppRoot = 'D:/ICT_AppData'
+ict app config --app-root $AppRoot
+ict app db upgrade --app-root $AppRoot
+ict app db status --app-root $AppRoot
+ict --workspace $ModelWorkspace serve --app-root $AppRoot
+```
+
+Use the existing verified Portable installation as the model Workspace. The
+application data root must be an absolute path on a separate directory outside
+the source checkout and model Workspace. The SQLite database lives in
+`db/inspection.sqlite3`, originals in `images/` and staged uploads in
+`staging/`, relative to the application root. One process owns the application
+root. The integrated server binds to loopback and applies the shared
+peer, Host and Origin checks. With a current DB revision, existing history,
+reviews, imports and exports remain available if model initialization fails.
+
+The application uses `ICT_APP_OPERATOR` for the local operator label and
+`ICT_APP_TIMEZONE` for date filters and reporting. Defaults are
+`local-operator` and `Asia/Seoul`. Set `ICT_APP_PAGE_SIZE` (1?100),
+`ICT_APP_IMPORT_BYTES` (1 KiB?10 MiB), `ICT_APP_IMPORT_ROWS` (1?10,000),
+`ICT_APP_IMPORT_TIMEOUT_SECONDS` or `ICT_APP_EXPORT_ROWS` (1?50,000) in the
+server process environment to adjust defaults within those limits. Existing
+`serve` request size, dimension and batch options govern both image endpoints.
+[Application API](rest-api.md#v2-application-api-design) ? [Database](inspection-database.md#step-13-migration-and-storage-checks)
+
+### Windows CPU acceptance
+
+The Step 13 loopback check used one development PCB image and the existing
+Windows CPU P0 installation. The machine result was `defective` with
+`complete` execution and two ROIs. Both HTTP routes returned equal evidence
+after excluding elapsed time. An operator review kept the original AI
+evidence intact. The filtered history and both exports yielded one row.
+On restart, the submission, review and image were still available. The test
+observed one predictor initialization per process. The first run selected
+installed P0 by default and the restart used its explicit manifest and pin.
+This is a workflow check on development data. GPU execution remains pending.
+
 ## V2 Step 7.0 CPU and Linux CUDA setup
 
 Use Python 3.11 in a fresh environment on a provisioned Linux host. Select the wheel index after checking the actual architecture, distribution, NVIDIA driver and wheel support. PyTorch 2.9.1 publishes `cpu`, `cu126`, `cu128` and `cu130` with TorchVision 0.24.1. NVIDIA lists minor-version compatibility floors for CUDA 12.x and 13.x. Check the exact toolkit release and device requirements with the administrator. A driver family or the maximum CUDA version displayed by `nvidia-smi` alone cannot establish wheel and operator compatibility. [PyTorch wheels](https://pytorch.org/get-started/previous-versions/#v291) · [NVIDIA compatibility](https://docs.nvidia.com/deploy/cuda-compatibility/minor-version-compatibility.html)

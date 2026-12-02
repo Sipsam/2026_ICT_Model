@@ -2,14 +2,14 @@
 
 | Task | Guide |
 | --- | --- |
-| Install, select a CPU or CUDA device, set workspace roots | [Runtime](runtime.md) |
+| Install, select a CPU or CUDA device, set workspace roots | [Runtime](runtime.md) ? [Local application](runtime.md#step-13-local-application-runtime) |
 | Run the CLI workflow, inspect images and visualize results | [User guide](inspection-interface.md) |
 | Acquire, audit or reuse prepared image data | [Data and PreparedDataset](data-access.md) |
 | Choose a model family, verify weights, run training | [V2 model registry and profiles](models.md#architecture-d-candidates) |
 | Compare runs, evaluate compositions, calibrate and select policy | [Independent evaluation](models.md#v2-independent-evaluation-and-calibration) ? [Composition evaluation](models.md#v2-end-to-end-composition-evaluation) |
-| Verify a bundle, serve it, and connect an application backend | [Bundle and REST API](rest-api.md#v2-visual-inspection-api) |
+| Verify a bundle and use the model or integrated API | [Bundle and REST API](rest-api.md#v2-visual-inspection-api) |
 | Review the Task 2 requirements, unified architecture, install plan and milestones | [Step 11 application design](application-design.md) |
-| Implement persistence, review, imports, reporting and the UI | [Application API](rest-api.md#v2-application-api-design) · [Database](inspection-database.md#v2-application-schema) · [Frontend](inspection-dashboard.md#v2-task-2-frontend-design) |
+| Run the local inspection backend and review the UI design | [Application API](rest-api.md#v2-application-api-design) · [Database](inspection-database.md#v2-application-schema) · [Frontend](inspection-dashboard.md#v2-task-2-frontend-design) |
 | Package the selected models for offline inference | [Portable Inference Bundle export and distribution](artifact-management.md#v2-portable-inference-bundle-design) |
 | Review performance and external generalization | [Research delivery](gpu-training-pilot.md#v2-step-10-research-delivery) ? [Step 9 diagnostics](gpu-training-pilot.md#v2-step-9-external-generalization) |
 | Diagnose installation, Workspace or inference failures | [Troubleshooting](troubleshooting.md) ? [Licenses](licenses.md) |

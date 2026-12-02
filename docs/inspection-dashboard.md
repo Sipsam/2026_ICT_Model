@@ -58,6 +58,18 @@ Tailwind theme에 의미 기반 CSS 변수로 둔다. 상태 패턴·아이콘·
 
 검토 담당자는 상세에서 AI 증거와 최종판정·유형·메모를 나란히 보고 저장한다. 확인·수정은 같은 동작이며 새 revision과 시각을 기록한다. 충돌은 최신 이력을 불러와 비교한다. 정상 후보는 재검토 상태와 모델 사유를 표시하고, 유형 미확정 및 이상 증거를 별도 상태로 표현한다. TanStack Query는 필터·페이지와 제출 상태를 query key에 포함하고 성공한 변경 후 관련 detail/history/dashboard/statistics를 갱신한다. TanStack Table은 서버 필터·페이지를 사용한다. React Hook Form/Zod로 입력 안내를 제공하고 최종 검증 권한은 서버에 둔다. [API 및 DTO](rest-api.md#v2-application-api-design)
 
+### Live backend data
+
+Step 13 provides the dashboard, analytics and defect-type endpoints for the
+future UI. Dashboard totals use one stored inspection per row. The saved AI
+and latest human counts are separate from the display counts. Agreement
+returns the number of matching decisions, the number of eligible complete
+AI?human pairs, the sample count and a null rate for an empty denominator.
+A defect can count once for each distinct displayed type. ROI counts and
+unknown-anomaly counts have separate fields. Trends use local day buckets
+with zeroes for empty dates. Recurrence summarizes counts by product, process,
+type and day. [Aggregation rules](inspection-database.md#evidence-decisions-and-aggregation)
+
 ## Historical dashboard reference
 
 This page records historical research and commands. Use the original checkout to reproduce legacy CLI or API workflows. [Historical source and guide](https://github.com/Sipsam/2026_ICT_Model/blob/1da6bf6e9674e2185f6f9166a2db72175a86caa4/docs/inspection-dashboard.md)
