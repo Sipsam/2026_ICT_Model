@@ -102,6 +102,66 @@ observed one predictor initialization per process. The first run selected
 installed P0 by default and the restart used its explicit manifest and pin.
 This is a workflow check on development data. GPU execution remains pending.
 
+## Step 14 frontend runtime
+
+Node.js **24.22.1** and npm **11.19.1** are the verified Windows versions.
+`package.json` requires Node 24.22.1 through the 24.x line and npm 11.19.1
+through the 11.x line. `frontend/.npmrc` enforces these ranges. Direct versions
+are pinned in `frontend/package.json` and the complete npm tree in
+`frontend/package-lock.json`. The stack uses React 19, TypeScript 5.9, Vite 8
+with React plugin 6, Tailwind 4 with its Vite plugin, local shadcn-style Radix
+primitives and Lucide. React Router 7, TanStack Query 5 and Table 8, React Hook
+Form 7 with resolvers 5, Zod 4, and Recharts 3 with matching React Is supply the
+application layer.
+
+Start the Step 13 FastAPI application with an upgraded application DB in a
+separate terminal. Then run these commands from the repository root.
+
+```powershell
+npm --prefix frontend ci
+npm --prefix frontend run dev
+```
+
+Open `http://127.0.0.1:5173`. The dev server proxies `/api`, `/v1`,
+`/health`, `/ready`, and `/openapi.json` to `127.0.0.1:8000` by default.
+Set `ICT_FRONTEND_BACKEND_PORT` before starting Vite for a different loopback
+port. Vite accepts its exact loopback Origin and translates it to the upstream
+origin after checking it. Requests that change state require the Vite Origin.
+Backend peer, Host and Origin checks remain enabled.
+
+```powershell
+npm --prefix frontend ls --all
+npm --prefix frontend run typecheck
+npm --prefix frontend run lint
+npm --prefix frontend test
+$env:ICT_FRONTEND_PYTHON = (Resolve-Path .venv/Scripts/python.exe).Path
+npm --prefix frontend run api:check
+$env:ICT_BROWSER_CHANNEL = 'msedge'
+npm --prefix frontend run test:browser
+npm --prefix frontend run build
+```
+
+For the browser suite, use installed Edge as shown or install Chromium with
+`npm --prefix frontend exec -- playwright install chromium` and leave
+`ICT_BROWSER_CHANNEL` unset. Playwright starts Vite and writes ignored output
+to `frontend/test-results`. For the live case, use a dedicated upgraded DB
+and verified bundle, set `ICT_FRONTEND_LIVE=1` and match the backend port.
+The live test expects empty inspection history and makes no inference request.
+The default browser suite uses explicitly synthetic fixtures, including the
+EXIF orientation 6 JPEG, a 120 × 60 RGB image with red and blue halves.
+
+The OpenAPI generator instantiates the integrated app without starting it.
+Use `api:generate` when the Python contract changes and review both generated
+files. The typed client uses the checked OpenAPI paths, validates successful
+JSON bodies and media types, and uses a pinned catalog of public error text.
+Submission status is restorable from the route or session ID. See the
+[inspection dashboard](inspection-dashboard.md#step-14-frontend-foundation).
+
+The build emits `frontend/dist/index.html`, hashed assets and a Vite manifest.
+It uses base `/`, same-origin API paths and system fonts. Step 16 adds the
+FastAPI static mounts and SPA fallback. The production build needs no Node
+server.
+
 ## V2 Step 7.0 CPU and Linux CUDA setup
 
 Use Python 3.11 in a fresh environment on a provisioned Linux host. Select the wheel index after checking the actual architecture, distribution, NVIDIA driver and wheel support. PyTorch 2.9.1 publishes `cpu`, `cu126`, `cu128` and `cu130` with TorchVision 0.24.1. NVIDIA lists minor-version compatibility floors for CUDA 12.x and 13.x. Check the exact toolkit release and device requirements with the administrator. A driver family or the maximum CUDA version displayed by `nvidia-smi` alone cannot establish wheel and operator compatibility. [PyTorch wheels](https://pytorch.org/get-started/previous-versions/#v291) · [NVIDIA compatibility](https://docs.nvidia.com/deploy/cuda-compatibility/minor-version-compatibility.html)

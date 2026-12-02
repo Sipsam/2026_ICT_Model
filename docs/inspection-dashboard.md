@@ -58,10 +58,38 @@ Tailwind theme에 의미 기반 CSS 변수로 둔다. 상태 패턴·아이콘·
 
 검토 담당자는 상세에서 AI 증거와 최종판정·유형·메모를 나란히 보고 저장한다. 확인·수정은 같은 동작이며 새 revision과 시각을 기록한다. 충돌은 최신 이력을 불러와 비교한다. 정상 후보는 재검토 상태와 모델 사유를 표시하고, 유형 미확정 및 이상 증거를 별도 상태로 표현한다. TanStack Query는 필터·페이지와 제출 상태를 query key에 포함하고 성공한 변경 후 관련 detail/history/dashboard/statistics를 갱신한다. TanStack Table은 서버 필터·페이지를 사용한다. React Hook Form/Zod로 입력 안내를 제공하고 최종 검증 권한은 서버에 둔다. [API 및 DTO](rest-api.md#v2-application-api-design)
 
+## Step 14 frontend foundation
+
+`frontend/src/styles/theme.css` implements the design tokens above with a
+Tailwind 4 theme and system Korean fonts. The dashboard uses the five KPI cards
+and the 7:5 and 4:3:5 panel layouts at 1440px. At 1280px and below the panels
+reflow. Below 1024px the sidebar opens in a keyboard-accessible drawer. Tables
+scroll within their cards. The recent image strip and history link to the
+inspection detail. The detail uses the encoded JPEG/PNG pixel grid, the API's
+original `xyxy` boxes and integer crop bounds. Using a table row highlights its
+box and crop. Charts include numeric and textual alternatives.
+
+The shared shell exposes all nine menu routes. Dashboard reads, judgment
+filtering and cursor history, inspection detail, submission status lookup,
+defect distribution, inspection volume, model metadata and active product and
+process lookups are connected. Shared form fields use React Hook Form and Zod
+where validation is needed. Submission, imports, review saves, catalog edits,
+full analytics and export screens are Step 15 workflows. The dashboard period
+control offers the server default and rolling 7- and 30-day intervals using
+offset-bearing timestamps. Date buckets and displayed inspection times use the
+application timezone when system information is available.
+
+`src/app` owns routing and providers. `src/features` contains page views.
+`src/components` houses the UI primitives, layout, states, charts, tables and
+original-image overlay. `src/lib` and `src/hooks` contain the API, query,
+submission and form foundations. `src/types` contains the generated contracts.
+`frontend/tests` contains component tests, synthetic browser fixtures and live
+proxy smoke tests. [Runtime and verification commands](runtime.md#step-14-frontend-runtime)
+
 ### Live backend data
 
-Step 13 provides the dashboard, analytics and defect-type endpoints for the
-future UI. Dashboard totals use one stored inspection per row. The saved AI
+The dashboard, analytics and defect-type screens use the Step 13 endpoints.
+Dashboard totals use one stored inspection per row. The saved AI
 and latest human counts are separate from the display counts. Agreement
 returns the number of matching decisions, the number of eligible complete
 AI?human pairs, the sample count and a null rate for an empty denominator.

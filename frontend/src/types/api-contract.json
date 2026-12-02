@@ -1,0 +1,2436 @@
+{
+  "schemas": {
+    "Readiness": {
+      "properties": {
+        "status": {
+          "type": "string",
+          "enum": [
+            "ready",
+            "not_ready"
+          ],
+          "title": "Status"
+        },
+        "bundle_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Bundle Id"
+        },
+        "error": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Error"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "status",
+        "bundle_id",
+        "error"
+      ],
+      "title": "Readiness"
+    },
+    "ModelInfo": {
+      "properties": {
+        "schema_version": {
+          "type": "integer",
+          "const": 1,
+          "title": "Schema Version"
+        },
+        "bundle_id": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$",
+          "title": "Bundle Id"
+        },
+        "engine": {
+          "type": "string",
+          "title": "Engine"
+        },
+        "profile_identity": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$",
+          "title": "Profile Identity"
+        },
+        "models": {
+          "additionalProperties": {
+            "additionalProperties": {
+              "$ref": "#/$defs/JsonValue"
+            },
+            "type": "object"
+          },
+          "type": "object",
+          "title": "Models"
+        },
+        "shared_protocol_verified": {
+          "type": "boolean",
+          "title": "Shared Protocol Verified"
+        },
+        "independent_system_evaluation": {
+          "type": "boolean",
+          "const": false,
+          "title": "Independent System Evaluation",
+          "default": false
+        },
+        "research_only": {
+          "type": "boolean",
+          "const": true,
+          "title": "Research Only"
+        },
+        "deployment_eligible": {
+          "type": "boolean",
+          "const": false,
+          "title": "Deployment Eligible"
+        },
+        "source_research_bundle_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Source Research Bundle Id"
+        },
+        "redistribution_verified": {
+          "anyOf": [
+            {
+              "type": "boolean",
+              "const": false
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Redistribution Verified"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "schema_version",
+        "bundle_id",
+        "engine",
+        "profile_identity",
+        "models",
+        "shared_protocol_verified",
+        "research_only",
+        "deployment_eligible"
+      ],
+      "title": "ModelInfo"
+    },
+    "JsonValue": {},
+    "Page_Metadata_": {
+      "properties": {
+        "items": {
+          "items": {
+            "$ref": "#/$defs/Metadata"
+          },
+          "type": "array",
+          "title": "Items"
+        },
+        "next_cursor": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Next Cursor"
+        }
+      },
+      "type": "object",
+      "required": [
+        "items"
+      ],
+      "title": "Page[Metadata]"
+    },
+    "Metadata": {
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid",
+          "title": "Id"
+        },
+        "code": {
+          "type": "string",
+          "title": "Code"
+        },
+        "name": {
+          "type": "string",
+          "title": "Name"
+        },
+        "active": {
+          "type": "boolean",
+          "title": "Active"
+        }
+      },
+      "type": "object",
+      "required": [
+        "id",
+        "code",
+        "name",
+        "active"
+      ],
+      "title": "Metadata"
+    },
+    "Submission": {
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid",
+          "title": "Id"
+        },
+        "state": {
+          "type": "string",
+          "enum": [
+            "running",
+            "completed",
+            "interrupted"
+          ],
+          "title": "State"
+        },
+        "item_count": {
+          "type": "integer",
+          "title": "Item Count"
+        },
+        "completed_count": {
+          "type": "integer",
+          "title": "Completed Count"
+        },
+        "items": {
+          "items": {
+            "$ref": "#/$defs/SubmissionItem"
+          },
+          "type": "array",
+          "title": "Items"
+        }
+      },
+      "type": "object",
+      "required": [
+        "id",
+        "state",
+        "item_count",
+        "completed_count",
+        "items"
+      ],
+      "title": "Submission"
+    },
+    "SubmissionItem": {
+      "properties": {
+        "index": {
+          "type": "integer",
+          "title": "Index"
+        },
+        "inspection_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uuid"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Inspection Id"
+        },
+        "error": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ErrorInfo"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "type": "object",
+      "required": [
+        "index"
+      ],
+      "title": "SubmissionItem"
+    },
+    "ErrorInfo": {
+      "properties": {
+        "code": {
+          "type": "string",
+          "title": "Code"
+        },
+        "message": {
+          "type": "string",
+          "title": "Message"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "code",
+        "message"
+      ],
+      "title": "ErrorInfo"
+    },
+    "Page_InspectionSummary_": {
+      "properties": {
+        "items": {
+          "items": {
+            "$ref": "#/$defs/InspectionSummary"
+          },
+          "type": "array",
+          "title": "Items"
+        },
+        "next_cursor": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Next Cursor"
+        }
+      },
+      "type": "object",
+      "required": [
+        "items"
+      ],
+      "title": "Page[InspectionSummary]"
+    },
+    "InspectionSummary": {
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid",
+          "title": "Id"
+        },
+        "product": {
+          "$ref": "#/$defs/Metadata"
+        },
+        "process": {
+          "$ref": "#/$defs/Metadata"
+        },
+        "inspected_at": {
+          "type": "string",
+          "title": "Inspected At"
+        },
+        "source_kind": {
+          "type": "string",
+          "enum": [
+            "direct_image",
+            "spreadsheet"
+          ],
+          "title": "Source Kind"
+        },
+        "source_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Source Id"
+        },
+        "ai_judgment": {
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": [
+                "normal",
+                "defective",
+                "review_required",
+                "inference_failed"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Ai Judgment"
+        },
+        "ai_defect_types": {
+          "items": {
+            "type": "string",
+            "enum": [
+              "cold_solder",
+              "misalignment",
+              "short",
+              "missing",
+              "tombstone"
+            ]
+          },
+          "type": "array",
+          "title": "Ai Defect Types"
+        },
+        "unknown_anomaly": {
+          "type": "boolean",
+          "title": "Unknown Anomaly"
+        },
+        "execution_status": {
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": [
+                "complete",
+                "incomplete",
+                "failed"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Execution Status"
+        },
+        "bundle_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Bundle Id"
+        },
+        "external_judgment": {
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": [
+                "normal",
+                "defective"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "External Judgment"
+        },
+        "external_defect_type": {
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": [
+                "cold_solder",
+                "misalignment",
+                "short",
+                "missing",
+                "tombstone"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "External Defect Type"
+        },
+        "human_final_judgment": {
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": [
+                "normal",
+                "defective"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Human Final Judgment"
+        },
+        "human_final_defect_type": {
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": [
+                "cold_solder",
+                "misalignment",
+                "short",
+                "missing",
+                "tombstone"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Human Final Defect Type"
+        },
+        "review_status": {
+          "type": "string",
+          "enum": [
+            "pending",
+            "reviewed",
+            "optional"
+          ],
+          "title": "Review Status"
+        },
+        "review_revision": {
+          "type": "integer",
+          "title": "Review Revision"
+        },
+        "display_judgment": {
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": [
+                "normal",
+                "defective",
+                "review_required",
+                "inference_failed"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Display Judgment"
+        },
+        "image_available": {
+          "type": "boolean",
+          "title": "Image Available"
+        }
+      },
+      "type": "object",
+      "required": [
+        "id",
+        "product",
+        "process",
+        "inspected_at",
+        "source_kind",
+        "source_id",
+        "ai_judgment",
+        "ai_defect_types",
+        "unknown_anomaly",
+        "execution_status",
+        "bundle_id",
+        "external_judgment",
+        "external_defect_type",
+        "human_final_judgment",
+        "human_final_defect_type",
+        "review_status",
+        "review_revision",
+        "display_judgment",
+        "image_available"
+      ],
+      "title": "InspectionSummary"
+    },
+    "InspectionDetail": {
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid",
+          "title": "Id"
+        },
+        "product": {
+          "$ref": "#/$defs/Metadata"
+        },
+        "process": {
+          "$ref": "#/$defs/Metadata"
+        },
+        "inspected_at": {
+          "type": "string",
+          "title": "Inspected At"
+        },
+        "source_kind": {
+          "type": "string",
+          "enum": [
+            "direct_image",
+            "spreadsheet"
+          ],
+          "title": "Source Kind"
+        },
+        "source_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Source Id"
+        },
+        "ai_judgment": {
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": [
+                "normal",
+                "defective",
+                "review_required",
+                "inference_failed"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Ai Judgment"
+        },
+        "ai_defect_types": {
+          "items": {
+            "type": "string",
+            "enum": [
+              "cold_solder",
+              "misalignment",
+              "short",
+              "missing",
+              "tombstone"
+            ]
+          },
+          "type": "array",
+          "title": "Ai Defect Types"
+        },
+        "unknown_anomaly": {
+          "type": "boolean",
+          "title": "Unknown Anomaly"
+        },
+        "execution_status": {
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": [
+                "complete",
+                "incomplete",
+                "failed"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Execution Status"
+        },
+        "bundle_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Bundle Id"
+        },
+        "external_judgment": {
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": [
+                "normal",
+                "defective"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "External Judgment"
+        },
+        "external_defect_type": {
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": [
+                "cold_solder",
+                "misalignment",
+                "short",
+                "missing",
+                "tombstone"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "External Defect Type"
+        },
+        "human_final_judgment": {
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": [
+                "normal",
+                "defective"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Human Final Judgment"
+        },
+        "human_final_defect_type": {
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": [
+                "cold_solder",
+                "misalignment",
+                "short",
+                "missing",
+                "tombstone"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Human Final Defect Type"
+        },
+        "review_status": {
+          "type": "string",
+          "enum": [
+            "pending",
+            "reviewed",
+            "optional"
+          ],
+          "title": "Review Status"
+        },
+        "review_revision": {
+          "type": "integer",
+          "title": "Review Revision"
+        },
+        "display_judgment": {
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": [
+                "normal",
+                "defective",
+                "review_required",
+                "inference_failed"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Display Judgment"
+        },
+        "image_available": {
+          "type": "boolean",
+          "title": "Image Available"
+        },
+        "image": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ImageDescriptor"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "ai_evidence": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/InspectionResponse"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "inference_error": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ErrorInfo"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "inference_reason_codes": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array",
+          "title": "Inference Reason Codes"
+        },
+        "inference_elapsed_ms": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Inference Elapsed Ms"
+        },
+        "latest_review": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Review"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "import_origin": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ImportOrigin"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "type": "object",
+      "required": [
+        "id",
+        "product",
+        "process",
+        "inspected_at",
+        "source_kind",
+        "source_id",
+        "ai_judgment",
+        "ai_defect_types",
+        "unknown_anomaly",
+        "execution_status",
+        "bundle_id",
+        "external_judgment",
+        "external_defect_type",
+        "human_final_judgment",
+        "human_final_defect_type",
+        "review_status",
+        "review_revision",
+        "display_judgment",
+        "image_available",
+        "image",
+        "ai_evidence",
+        "inference_error",
+        "inference_reason_codes",
+        "inference_elapsed_ms",
+        "latest_review",
+        "import_origin"
+      ],
+      "title": "InspectionDetail"
+    },
+    "ImageDescriptor": {
+      "properties": {
+        "width": {
+          "type": "integer",
+          "title": "Width"
+        },
+        "height": {
+          "type": "integer",
+          "title": "Height"
+        },
+        "media_type": {
+          "type": "string",
+          "title": "Media Type"
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$",
+          "title": "Sha256"
+        },
+        "original_filename": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Original Filename"
+        },
+        "byte_size": {
+          "type": "integer",
+          "title": "Byte Size"
+        },
+        "url": {
+          "type": "string",
+          "title": "Url"
+        }
+      },
+      "type": "object",
+      "required": [
+        "width",
+        "height",
+        "media_type",
+        "sha256",
+        "original_filename",
+        "byte_size",
+        "url"
+      ],
+      "title": "ImageDescriptor"
+    },
+    "InspectionResponse": {
+      "properties": {
+        "schema_version": {
+          "type": "integer",
+          "const": 1,
+          "title": "Schema Version"
+        },
+        "request_id": {
+          "type": "string",
+          "maxLength": 256,
+          "minLength": 1,
+          "title": "Request Id"
+        },
+        "bundle_id": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$",
+          "title": "Bundle Id"
+        },
+        "source_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 256,
+              "minLength": 1
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Source Id"
+        },
+        "source": {
+          "$ref": "#/$defs/ImageSource"
+        },
+        "state": {
+          "type": "string",
+          "enum": [
+            "normal",
+            "defective",
+            "review_required",
+            "inference_failed"
+          ],
+          "title": "State"
+        },
+        "execution": {
+          "type": "string",
+          "enum": [
+            "complete",
+            "incomplete",
+            "failed"
+          ],
+          "title": "Execution"
+        },
+        "quality": {
+          "type": "string",
+          "title": "Quality"
+        },
+        "domain": {
+          "type": "string",
+          "title": "Domain"
+        },
+        "domain_evidence": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Domain Evidence"
+        },
+        "coverage": {
+          "additionalProperties": {
+            "$ref": "#/$defs/JsonValue"
+          },
+          "type": "object",
+          "title": "Coverage"
+        },
+        "reasons": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array",
+          "title": "Reasons"
+        },
+        "failures": {
+          "items": {
+            "additionalProperties": {
+              "$ref": "#/$defs/JsonValue"
+            },
+            "type": "object"
+          },
+          "type": "array",
+          "title": "Failures"
+        },
+        "objects": {
+          "items": {
+            "$ref": "#/$defs/VisualObject"
+          },
+          "type": "array",
+          "title": "Objects"
+        },
+        "rejected_candidates": {
+          "items": {
+            "additionalProperties": {
+              "$ref": "#/$defs/JsonValue"
+            },
+            "type": "object"
+          },
+          "type": "array",
+          "title": "Rejected Candidates"
+        },
+        "detector": {
+          "anyOf": [
+            {
+              "additionalProperties": {
+                "$ref": "#/$defs/JsonValue"
+              },
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Detector"
+        },
+        "provenance": {
+          "additionalProperties": {
+            "$ref": "#/$defs/JsonValue"
+          },
+          "type": "object",
+          "title": "Provenance"
+        },
+        "research_only": {
+          "type": "boolean",
+          "const": true,
+          "title": "Research Only"
+        },
+        "deployment_eligible": {
+          "type": "boolean",
+          "const": false,
+          "title": "Deployment Eligible"
+        },
+        "research_normal_candidate": {
+          "type": "boolean",
+          "title": "Research Normal Candidate"
+        },
+        "elapsed_ms": {
+          "type": "number",
+          "minimum": 0,
+          "title": "Elapsed Ms"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "schema_version",
+        "request_id",
+        "bundle_id",
+        "source_id",
+        "source",
+        "state",
+        "execution",
+        "quality",
+        "domain",
+        "coverage",
+        "reasons",
+        "failures",
+        "objects",
+        "rejected_candidates",
+        "provenance",
+        "research_only",
+        "deployment_eligible",
+        "research_normal_candidate",
+        "elapsed_ms"
+      ],
+      "title": "InspectionResponse"
+    },
+    "ImageSource": {
+      "properties": {
+        "width": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "title": "Width"
+        },
+        "height": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "title": "Height"
+        },
+        "format": {
+          "type": "string",
+          "enum": [
+            "JPEG",
+            "PNG"
+          ],
+          "title": "Format"
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Sha256"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "width",
+        "height",
+        "format",
+        "sha256"
+      ],
+      "title": "ImageSource"
+    },
+    "VisualObject": {
+      "properties": {
+        "roi": {
+          "additionalProperties": {
+            "$ref": "#/$defs/JsonValue"
+          },
+          "type": "object",
+          "title": "Roi"
+        },
+        "detector": {
+          "additionalProperties": {
+            "$ref": "#/$defs/JsonValue"
+          },
+          "type": "object",
+          "title": "Detector"
+        },
+        "classification": {
+          "anyOf": [
+            {
+              "additionalProperties": {
+                "$ref": "#/$defs/JsonValue"
+              },
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Classification"
+        },
+        "anomaly": {
+          "anyOf": [
+            {
+              "additionalProperties": {
+                "$ref": "#/$defs/JsonValue"
+              },
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Anomaly"
+        },
+        "decision": {
+          "additionalProperties": {
+            "$ref": "#/$defs/JsonValue"
+          },
+          "type": "object",
+          "title": "Decision"
+        },
+        "failures": {
+          "items": {
+            "additionalProperties": {
+              "$ref": "#/$defs/JsonValue"
+            },
+            "type": "object"
+          },
+          "type": "array",
+          "title": "Failures"
+        },
+        "overlapping_rois": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array",
+          "title": "Overlapping Rois"
+        },
+        "research_normal_candidate": {
+          "type": "boolean",
+          "title": "Research Normal Candidate"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "roi",
+        "detector",
+        "classification",
+        "anomaly",
+        "decision",
+        "failures",
+        "overlapping_rois",
+        "research_normal_candidate"
+      ],
+      "title": "VisualObject"
+    },
+    "Review": {
+      "properties": {
+        "inspection_id": {
+          "type": "string",
+          "format": "uuid",
+          "title": "Inspection Id"
+        },
+        "revision": {
+          "type": "integer",
+          "title": "Revision"
+        },
+        "reviewer_id": {
+          "type": "string",
+          "title": "Reviewer Id"
+        },
+        "final_judgment": {
+          "type": "string",
+          "enum": [
+            "normal",
+            "defective"
+          ],
+          "title": "Final Judgment"
+        },
+        "final_defect_type": {
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": [
+                "cold_solder",
+                "misalignment",
+                "short",
+                "missing",
+                "tombstone"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Final Defect Type"
+        },
+        "note": {
+          "type": "string",
+          "title": "Note"
+        },
+        "reviewed_at": {
+          "type": "string",
+          "title": "Reviewed At"
+        }
+      },
+      "type": "object",
+      "required": [
+        "inspection_id",
+        "revision",
+        "reviewer_id",
+        "final_judgment",
+        "final_defect_type",
+        "note",
+        "reviewed_at"
+      ],
+      "title": "Review"
+    },
+    "ImportOrigin": {
+      "properties": {
+        "job_id": {
+          "type": "string",
+          "format": "uuid",
+          "title": "Job Id"
+        },
+        "source_namespace": {
+          "type": "string",
+          "title": "Source Namespace"
+        },
+        "row_number": {
+          "type": "integer",
+          "title": "Row Number"
+        },
+        "original_values": {
+          "items": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "type": "array",
+          "title": "Original Values"
+        }
+      },
+      "type": "object",
+      "required": [
+        "job_id",
+        "source_namespace",
+        "row_number",
+        "original_values"
+      ],
+      "title": "ImportOrigin"
+    },
+    "Page_Review_": {
+      "properties": {
+        "items": {
+          "items": {
+            "$ref": "#/$defs/Review"
+          },
+          "type": "array",
+          "title": "Items"
+        },
+        "next_cursor": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Next Cursor"
+        }
+      },
+      "type": "object",
+      "required": [
+        "items"
+      ],
+      "title": "Page[Review]"
+    },
+    "ImportJob": {
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid",
+          "title": "Id"
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "uploaded",
+            "previewed",
+            "committed"
+          ],
+          "title": "Status"
+        },
+        "expires_at": {
+          "type": "string",
+          "title": "Expires At"
+        },
+        "sheets": {
+          "items": {
+            "$ref": "#/$defs/ImportSheet"
+          },
+          "type": "array",
+          "title": "Sheets"
+        },
+        "result": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ImportResult"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "type": "object",
+      "required": [
+        "id",
+        "status",
+        "expires_at",
+        "sheets",
+        "result"
+      ],
+      "title": "ImportJob"
+    },
+    "ImportSheet": {
+      "properties": {
+        "name": {
+          "type": "string",
+          "title": "Name"
+        },
+        "columns": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array",
+          "title": "Columns"
+        },
+        "sample_rows": {
+          "items": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "type": "array"
+          },
+          "type": "array",
+          "title": "Sample Rows"
+        }
+      },
+      "type": "object",
+      "required": [
+        "name",
+        "columns",
+        "sample_rows"
+      ],
+      "title": "ImportSheet"
+    },
+    "ImportResult": {
+      "properties": {
+        "job_id": {
+          "type": "string",
+          "format": "uuid",
+          "title": "Job Id"
+        },
+        "imported_count": {
+          "type": "integer",
+          "title": "Imported Count"
+        },
+        "duplicate_count": {
+          "type": "integer",
+          "title": "Duplicate Count"
+        },
+        "committed_at": {
+          "type": "string",
+          "title": "Committed At"
+        }
+      },
+      "type": "object",
+      "required": [
+        "job_id",
+        "imported_count",
+        "duplicate_count",
+        "committed_at"
+      ],
+      "title": "ImportResult"
+    },
+    "ImportPreview": {
+      "properties": {
+        "plan_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Plan Id"
+        },
+        "row_count": {
+          "type": "integer",
+          "title": "Row Count"
+        },
+        "valid_count": {
+          "type": "integer",
+          "title": "Valid Count"
+        },
+        "duplicate_count": {
+          "type": "integer",
+          "title": "Duplicate Count"
+        },
+        "error_count": {
+          "type": "integer",
+          "title": "Error Count"
+        },
+        "sample_rows": {
+          "items": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "type": "object"
+          },
+          "type": "array",
+          "title": "Sample Rows"
+        },
+        "errors": {
+          "items": {
+            "$ref": "#/$defs/RowError"
+          },
+          "type": "array",
+          "title": "Errors"
+        }
+      },
+      "type": "object",
+      "required": [
+        "plan_id",
+        "row_count",
+        "valid_count",
+        "duplicate_count",
+        "error_count",
+        "sample_rows",
+        "errors"
+      ],
+      "title": "ImportPreview"
+    },
+    "RowError": {
+      "properties": {
+        "row_number": {
+          "type": "integer",
+          "title": "Row Number"
+        },
+        "field": {
+          "type": "string",
+          "title": "Field"
+        },
+        "code": {
+          "type": "string",
+          "title": "Code"
+        }
+      },
+      "type": "object",
+      "required": [
+        "row_number",
+        "field",
+        "code"
+      ],
+      "title": "RowError"
+    },
+    "Dashboard": {
+      "properties": {
+        "summary": {
+          "$ref": "#/$defs/Summary"
+        },
+        "recent_inspections": {
+          "items": {
+            "$ref": "#/$defs/InspectionSummary"
+          },
+          "type": "array",
+          "title": "Recent Inspections"
+        },
+        "distribution": {
+          "$ref": "#/$defs/Distribution"
+        },
+        "trend": {
+          "items": {
+            "$ref": "#/$defs/Volume"
+          },
+          "type": "array",
+          "title": "Trend"
+        },
+        "top_defects": {
+          "items": {
+            "$ref": "#/$defs/TypeFrequency"
+          },
+          "type": "array",
+          "title": "Top Defects"
+        },
+        "recent_history": {
+          "items": {
+            "$ref": "#/$defs/InspectionSummary"
+          },
+          "type": "array",
+          "title": "Recent History"
+        }
+      },
+      "type": "object",
+      "required": [
+        "summary",
+        "recent_inspections",
+        "distribution",
+        "trend",
+        "top_defects",
+        "recent_history"
+      ],
+      "title": "Dashboard"
+    },
+    "Summary": {
+      "properties": {
+        "total": {
+          "type": "integer",
+          "title": "Total"
+        },
+        "normal": {
+          "type": "integer",
+          "title": "Normal"
+        },
+        "defective": {
+          "type": "integer",
+          "title": "Defective"
+        },
+        "review_required": {
+          "type": "integer",
+          "title": "Review Required"
+        },
+        "inference_failed": {
+          "type": "integer",
+          "title": "Inference Failed"
+        },
+        "ai_counts": {
+          "additionalProperties": {
+            "type": "integer"
+          },
+          "propertyNames": {
+            "enum": [
+              "normal",
+              "defective",
+              "review_required",
+              "inference_failed"
+            ]
+          },
+          "type": "object",
+          "title": "Ai Counts"
+        },
+        "human_counts": {
+          "additionalProperties": {
+            "type": "integer"
+          },
+          "propertyNames": {
+            "enum": [
+              "normal",
+              "defective"
+            ]
+          },
+          "type": "object",
+          "title": "Human Counts"
+        },
+        "ai_human_agreement": {
+          "$ref": "#/$defs/Agreement"
+        }
+      },
+      "type": "object",
+      "required": [
+        "total",
+        "normal",
+        "defective",
+        "review_required",
+        "inference_failed",
+        "ai_counts",
+        "human_counts",
+        "ai_human_agreement"
+      ],
+      "title": "Summary"
+    },
+    "Agreement": {
+      "properties": {
+        "numerator": {
+          "type": "integer",
+          "title": "Numerator"
+        },
+        "denominator": {
+          "type": "integer",
+          "title": "Denominator"
+        },
+        "sample_count": {
+          "type": "integer",
+          "title": "Sample Count"
+        },
+        "rate": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Rate"
+        }
+      },
+      "type": "object",
+      "required": [
+        "numerator",
+        "denominator",
+        "sample_count",
+        "rate"
+      ],
+      "title": "Agreement"
+    },
+    "Distribution": {
+      "properties": {
+        "types": {
+          "items": {
+            "$ref": "#/$defs/TypeFrequency"
+          },
+          "type": "array",
+          "title": "Types"
+        },
+        "occurrence_count": {
+          "type": "integer",
+          "title": "Occurrence Count"
+        },
+        "untyped_inspection_count": {
+          "type": "integer",
+          "title": "Untyped Inspection Count"
+        },
+        "unknown_anomaly_inspection_count": {
+          "type": "integer",
+          "title": "Unknown Anomaly Inspection Count"
+        },
+        "known_defect_region_count": {
+          "type": "integer",
+          "title": "Known Defect Region Count"
+        }
+      },
+      "type": "object",
+      "required": [
+        "types",
+        "occurrence_count",
+        "untyped_inspection_count",
+        "unknown_anomaly_inspection_count",
+        "known_defect_region_count"
+      ],
+      "title": "Distribution"
+    },
+    "TypeFrequency": {
+      "properties": {
+        "code": {
+          "type": "string",
+          "enum": [
+            "cold_solder",
+            "misalignment",
+            "short",
+            "missing",
+            "tombstone"
+          ],
+          "title": "Code"
+        },
+        "name": {
+          "type": "string",
+          "title": "Name"
+        },
+        "count": {
+          "type": "integer",
+          "title": "Count"
+        },
+        "proportion": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Proportion"
+        }
+      },
+      "type": "object",
+      "required": [
+        "code",
+        "name",
+        "count",
+        "proportion"
+      ],
+      "title": "TypeFrequency"
+    },
+    "Volume": {
+      "properties": {
+        "date": {
+          "type": "string",
+          "title": "Date"
+        },
+        "total": {
+          "type": "integer",
+          "title": "Total"
+        },
+        "normal": {
+          "type": "integer",
+          "title": "Normal"
+        },
+        "defective": {
+          "type": "integer",
+          "title": "Defective"
+        },
+        "review_required": {
+          "type": "integer",
+          "title": "Review Required"
+        },
+        "inference_failed": {
+          "type": "integer",
+          "title": "Inference Failed"
+        }
+      },
+      "type": "object",
+      "required": [
+        "date",
+        "total",
+        "normal",
+        "defective",
+        "review_required",
+        "inference_failed"
+      ],
+      "title": "Volume"
+    },
+    "Analytics": {
+      "properties": {
+        "by_product": {
+          "items": {
+            "$ref": "#/$defs/GroupStats"
+          },
+          "type": "array",
+          "title": "By Product"
+        },
+        "by_process": {
+          "items": {
+            "$ref": "#/$defs/GroupStats"
+          },
+          "type": "array",
+          "title": "By Process"
+        },
+        "defect_trend": {
+          "items": {
+            "$ref": "#/$defs/DefectDay"
+          },
+          "type": "array",
+          "title": "Defect Trend"
+        },
+        "recurrence": {
+          "items": {
+            "$ref": "#/$defs/Recurrence"
+          },
+          "type": "array",
+          "title": "Recurrence"
+        },
+        "volume": {
+          "items": {
+            "$ref": "#/$defs/Volume"
+          },
+          "type": "array",
+          "title": "Volume"
+        },
+        "review_backlog": {
+          "type": "integer",
+          "title": "Review Backlog"
+        },
+        "ai_human_agreement": {
+          "$ref": "#/$defs/Agreement"
+        }
+      },
+      "type": "object",
+      "required": [
+        "by_product",
+        "by_process",
+        "defect_trend",
+        "recurrence",
+        "volume",
+        "review_backlog",
+        "ai_human_agreement"
+      ],
+      "title": "Analytics"
+    },
+    "GroupStats": {
+      "properties": {
+        "code": {
+          "type": "string",
+          "title": "Code"
+        },
+        "total": {
+          "type": "integer",
+          "title": "Total"
+        },
+        "normal": {
+          "type": "integer",
+          "title": "Normal"
+        },
+        "defective": {
+          "type": "integer",
+          "title": "Defective"
+        },
+        "review_backlog": {
+          "type": "integer",
+          "title": "Review Backlog"
+        }
+      },
+      "type": "object",
+      "required": [
+        "code",
+        "total",
+        "normal",
+        "defective",
+        "review_backlog"
+      ],
+      "title": "GroupStats"
+    },
+    "DefectDay": {
+      "properties": {
+        "date": {
+          "type": "string",
+          "title": "Date"
+        },
+        "defect_type": {
+          "type": "string",
+          "enum": [
+            "cold_solder",
+            "misalignment",
+            "short",
+            "missing",
+            "tombstone"
+          ],
+          "title": "Defect Type"
+        },
+        "count": {
+          "type": "integer",
+          "title": "Count"
+        }
+      },
+      "type": "object",
+      "required": [
+        "date",
+        "defect_type",
+        "count"
+      ],
+      "title": "DefectDay"
+    },
+    "Recurrence": {
+      "properties": {
+        "product_code": {
+          "type": "string",
+          "title": "Product Code"
+        },
+        "process_code": {
+          "type": "string",
+          "title": "Process Code"
+        },
+        "defect_type": {
+          "type": "string",
+          "enum": [
+            "cold_solder",
+            "misalignment",
+            "short",
+            "missing",
+            "tombstone"
+          ],
+          "title": "Defect Type"
+        },
+        "occurrence_count": {
+          "type": "integer",
+          "title": "Occurrence Count"
+        },
+        "occurrence_days": {
+          "type": "integer",
+          "title": "Occurrence Days"
+        },
+        "last_occurrence": {
+          "type": "string",
+          "title": "Last Occurrence"
+        },
+        "days": {
+          "items": {
+            "$ref": "#/$defs/DefectDay"
+          },
+          "type": "array",
+          "title": "Days"
+        }
+      },
+      "type": "object",
+      "required": [
+        "product_code",
+        "process_code",
+        "defect_type",
+        "occurrence_count",
+        "occurrence_days",
+        "last_occurrence",
+        "days"
+      ],
+      "title": "Recurrence"
+    },
+    "SystemInfo": {
+      "properties": {
+        "app_version": {
+          "type": "string",
+          "title": "App Version"
+        },
+        "database": {
+          "$ref": "#/$defs/DatabaseStatus"
+        },
+        "storage": {
+          "$ref": "#/$defs/StorageStatus"
+        },
+        "model": {
+          "$ref": "#/$defs/ModelStatus"
+        },
+        "limits": {
+          "additionalProperties": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              }
+            ]
+          },
+          "type": "object",
+          "title": "Limits"
+        },
+        "timezone": {
+          "type": "string",
+          "title": "Timezone"
+        }
+      },
+      "type": "object",
+      "required": [
+        "app_version",
+        "database",
+        "storage",
+        "model",
+        "limits",
+        "timezone"
+      ],
+      "title": "SystemInfo"
+    },
+    "DatabaseStatus": {
+      "properties": {
+        "status": {
+          "type": "string",
+          "const": "ready",
+          "title": "Status"
+        },
+        "revision": {
+          "type": "string",
+          "title": "Revision"
+        }
+      },
+      "type": "object",
+      "required": [
+        "status",
+        "revision"
+      ],
+      "title": "DatabaseStatus"
+    },
+    "StorageStatus": {
+      "properties": {
+        "status": {
+          "type": "string",
+          "const": "ready",
+          "title": "Status"
+        }
+      },
+      "type": "object",
+      "required": [
+        "status"
+      ],
+      "title": "StorageStatus"
+    },
+    "ModelStatus": {
+      "properties": {
+        "status": {
+          "type": "string",
+          "enum": [
+            "ready",
+            "not_ready"
+          ],
+          "title": "Status"
+        },
+        "bundle_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Bundle Id"
+        },
+        "error": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Error"
+        },
+        "research_only": {
+          "type": "boolean",
+          "const": true,
+          "title": "Research Only",
+          "default": true
+        },
+        "deployment_eligible": {
+          "type": "boolean",
+          "const": false,
+          "title": "Deployment Eligible",
+          "default": false
+        },
+        "redistribution_verified": {
+          "anyOf": [
+            {
+              "type": "boolean",
+              "const": false
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Redistribution Verified"
+        }
+      },
+      "type": "object",
+      "required": [
+        "status",
+        "bundle_id",
+        "error",
+        "redistribution_verified"
+      ],
+      "title": "ModelStatus"
+    }
+  },
+  "responses": {
+    "GET /health 200": {
+      "application/json": {
+        "additionalProperties": {
+          "type": "string",
+          "const": "ok"
+        },
+        "type": "object",
+        "title": "Response Health Health Get"
+      }
+    },
+    "GET /ready 200": {
+      "application/json": {
+        "$ref": "#/$defs/Readiness"
+      }
+    },
+    "GET /ready 503": {
+      "application/json": {
+        "$ref": "#/$defs/Readiness"
+      }
+    },
+    "GET /v1/models 200": {
+      "application/json": {
+        "$ref": "#/$defs/ModelInfo"
+      }
+    },
+    "GET /api/v1/products 200": {
+      "application/json": {
+        "$ref": "#/$defs/Page_Metadata_"
+      }
+    },
+    "POST /api/v1/products 201": {
+      "application/json": {
+        "$ref": "#/$defs/Metadata"
+      }
+    },
+    "GET /api/v1/products/{id} 200": {
+      "application/json": {
+        "$ref": "#/$defs/Metadata"
+      }
+    },
+    "PATCH /api/v1/products/{id} 200": {
+      "application/json": {
+        "$ref": "#/$defs/Metadata"
+      }
+    },
+    "GET /api/v1/processes 200": {
+      "application/json": {
+        "$ref": "#/$defs/Page_Metadata_"
+      }
+    },
+    "POST /api/v1/processes 201": {
+      "application/json": {
+        "$ref": "#/$defs/Metadata"
+      }
+    },
+    "GET /api/v1/processes/{id} 200": {
+      "application/json": {
+        "$ref": "#/$defs/Metadata"
+      }
+    },
+    "PATCH /api/v1/processes/{id} 200": {
+      "application/json": {
+        "$ref": "#/$defs/Metadata"
+      }
+    },
+    "POST /api/v1/inspection-submissions 202": {
+      "application/json": {
+        "$ref": "#/$defs/Submission"
+      }
+    },
+    "GET /api/v1/inspection-submissions/{id} 200": {
+      "application/json": {
+        "$ref": "#/$defs/Submission"
+      }
+    },
+    "GET /api/v1/inspections 200": {
+      "application/json": {
+        "$ref": "#/$defs/Page_InspectionSummary_"
+      }
+    },
+    "GET /api/v1/inspections/{id} 200": {
+      "application/json": {
+        "$ref": "#/$defs/InspectionDetail"
+      }
+    },
+    "GET /api/v1/inspections/{id}/image 200": {
+      "image/jpeg": true,
+      "image/png": true
+    },
+    "GET /api/v1/inspections/{id}/reviews 200": {
+      "application/json": {
+        "$ref": "#/$defs/Page_Review_"
+      }
+    },
+    "POST /api/v1/inspections/{id}/reviews 201": {
+      "application/json": {
+        "$ref": "#/$defs/Review"
+      }
+    },
+    "POST /api/v1/imports 201": {
+      "application/json": {
+        "$ref": "#/$defs/ImportJob"
+      }
+    },
+    "GET /api/v1/imports/{id} 200": {
+      "application/json": {
+        "$ref": "#/$defs/ImportJob"
+      }
+    },
+    "POST /api/v1/imports/{id}/preview 200": {
+      "application/json": {
+        "$ref": "#/$defs/ImportPreview"
+      }
+    },
+    "POST /api/v1/imports/{id}/commit 200": {
+      "application/json": {
+        "$ref": "#/$defs/ImportResult"
+      }
+    },
+    "GET /api/v1/dashboard 200": {
+      "application/json": {
+        "$ref": "#/$defs/Dashboard"
+      }
+    },
+    "GET /api/v1/defect-types 200": {
+      "application/json": {
+        "$ref": "#/$defs/Distribution"
+      }
+    },
+    "GET /api/v1/analytics 200": {
+      "application/json": {
+        "$ref": "#/$defs/Analytics"
+      }
+    },
+    "GET /api/v1/exports/inspections.csv 200": {
+      "text/csv": true
+    },
+    "GET /api/v1/exports/inspections.xlsx 200": {
+      "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": true
+    },
+    "GET /api/v1/system 200": {
+      "application/json": {
+        "$ref": "#/$defs/SystemInfo"
+      }
+    }
+  },
+  "errors": {
+    "malformed_request": [
+      400,
+      "Send a complete multipart form with the documented fields."
+    ],
+    "unauthorized": [
+      401,
+      "Supply a valid bearer token."
+    ],
+    "local_access_required": [
+      403,
+      "Use a loopback connection and a loopback Host header."
+    ],
+    "not_found": [
+      404,
+      "The requested resource was not found."
+    ],
+    "model_not_found": [
+      404,
+      "The selected model is not configured."
+    ],
+    "inspection_not_found": [
+      404,
+      "The inspection is unknown or has expired."
+    ],
+    "inspection_image_unavailable": [
+      404,
+      "The original inspection image is unavailable."
+    ],
+    "method_not_allowed": [
+      405,
+      "The HTTP method is not supported for this resource."
+    ],
+    "upload_timeout": [
+      408,
+      "The upload did not finish within the configured time."
+    ],
+    "request_too_large": [
+      413,
+      "The multipart request exceeds the configured byte limit."
+    ],
+    "image_too_large": [
+      413,
+      "The image exceeds the configured byte limit."
+    ],
+    "image_dimensions_exceeded": [
+      413,
+      "The decoded image exceeds the configured dimension or pixel limit."
+    ],
+    "unsupported_image_format": [
+      415,
+      "Send a JPEG or PNG image."
+    ],
+    "unsupported_media_type": [
+      415,
+      "Use multipart/form-data with image/jpeg or image/png uploads."
+    ],
+    "invalid_request": [
+      422,
+      "The request does not match the documented schema or batch limits."
+    ],
+    "invalid_image": [
+      422,
+      "Send a valid single-frame JPEG or PNG matching its MIME type and image limits."
+    ],
+    "dimension_mismatch": [
+      422,
+      "Image dimensions differ from expected_size."
+    ],
+    "import_busy": [
+      429,
+      "A spreadsheet is being processed. Retry later."
+    ],
+    "busy": [
+      429,
+      "The inspection API is busy. Retry later."
+    ],
+    "internal_error": [
+      500,
+      "The request could not be completed."
+    ],
+    "prediction_failed": [
+      500,
+      "The selected model could not complete the inspection."
+    ],
+    "model_unavailable": [
+      503,
+      "The selected model could not be initialized."
+    ],
+    "bundle_not_ready": [
+      503,
+      "The inspection bundle is unavailable."
+    ],
+    "incompatible_bundle": [
+      503,
+      "The inspection bundle failed verification."
+    ],
+    "model_initialization_failed": [
+      503,
+      "The inspection models could not be initialized."
+    ],
+    "resource_exhaustion": [
+      503,
+      "Inspection exceeded the configured execution resources."
+    ],
+    "storage_unavailable": [
+      503,
+      "The inspection store could not complete the operation."
+    ],
+    "history_unavailable": [
+      503,
+      "The configured inspection store does not support history queries."
+    ],
+    "idempotency_conflict": [
+      409,
+      "This key identifies a different request."
+    ],
+    "code_conflict": [
+      409,
+      "The catalog code is already in use."
+    ],
+    "review_conflict": [
+      409,
+      "The review changed. Retrieve the latest revision."
+    ],
+    "plan_conflict": [
+      409,
+      "The import plan changed. Retrieve its status or preview again."
+    ],
+    "import_expired": [
+      410,
+      "The import has expired."
+    ],
+    "spreadsheet_limit": [
+      413,
+      "Reduce the spreadsheet row, column, cell or archive size."
+    ],
+    "export_limit": [
+      413,
+      "Narrow the export filters and try again."
+    ],
+    "unsupported_spreadsheet": [
+      415,
+      "Send a UTF-8 CSV or XLSX without macros or external links."
+    ],
+    "invalid_spreadsheet": [
+      422,
+      "The spreadsheet could not be parsed."
+    ],
+    "spreadsheet_formula": [
+      422,
+      "Replace spreadsheet formulas with values."
+    ],
+    "invalid_mapping": [
+      422,
+      "Select an available sheet, column and timezone."
+    ],
+    "invalid_catalog": [
+      422,
+      "Use an active product and process."
+    ],
+    "invalid_date_range": [
+      422,
+      "Use an increasing date range of up to 366 local days."
+    ],
+    "invalid_cursor": [
+      422,
+      "Use the cursor returned for these filters."
+    ],
+    "review_note_required": [
+      422,
+      "Explain the change from the original decision."
+    ],
+    "inference_timeout": [
+      504,
+      "Inspection exceeded its configured processing deadline."
+    ]
+  }
+}

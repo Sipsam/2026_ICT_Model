@@ -47,8 +47,20 @@ ict --workspace $Workspace serve --app-root $AppRoot
 
 Open `http://127.0.0.1:8000/docs` to use the API. `/ready` reports model
 readiness and `/api/v1/system` reports application and model status. The
-database and managed images persist across restarts. The React UI and its
-static serving are scheduled for later steps. [Application API](docs/rest-api.md#v2-application-api-design)
+database and managed images persist across restarts. [Application API](docs/rest-api.md#v2-application-api-design)
+
+With the backend running, start the Step 14 React frontend in a second terminal
+using Node.js 24.22.1 and npm 11.19.1.
+
+```powershell
+npm --prefix frontend ci
+npm --prefix frontend run dev
+```
+
+Open **http://127.0.0.1:5173**. The dashboard, inspection history and detail,
+submission status lookup, and reference pages use the local API. Step 15 covers
+the full submission, import and review workflows. Step 16 integrates the static
+build with FastAPI. [Frontend runtime and checks](docs/runtime.md#step-14-frontend-runtime)
 
 - [Install and configure the runtime](docs/runtime.md)
 - [Run individual workflow stages and reuse existing artifacts](docs/inspection-interface.md)

@@ -82,10 +82,19 @@ DB 및 XLSX 추가분은 `app` extra로 제공한다. 모델 패키지와 CPU wh
 
 1. 이 저장소 한 개를 clone하고 릴리스 브랜치 또는 태그를 checkout한다.
 2. Python 3.11 가상 환경을 구성한 뒤 기기별 lock으로 CPU/CUDA wheel 및 프로젝트 API·App·모델 의존성을 설치한다. `pip check`와 `ict doctor --device cpu` 또는 승인된 CUDA 기기를 확인한다.
-3. Step 14 이후 `npm --prefix frontend ci`와 `npm --prefix frontend run build`로 `frontend/dist`를 생성한다.
+3. `npm --prefix frontend ci`와 `npm --prefix frontend run build`로 `frontend/dist`를 생성한다. 개발 중에는 `npm --prefix frontend run dev`로 Step 13 API와 연동한다. [Step 14 실행 및 검증](runtime.md#step-14-frontend-runtime)
 4. 별도의 승인된 전달 경로에서 Portable Bundle을 복원하고 독립적으로 전달받은 ID로 확인한다. 모델 준비 경로는 외부 Workspace이며 Git은 코드와 lock을 전달한다.
 5. 로컬 디스크에 별도 앱 데이터 root를 두고 `ict app db upgrade --app-root <absolute-app-root>`로 초기화한다. Step 13에서는 `ict --workspace <model-workspace> serve --app-root <absolute-app-root>`로 업무 API를 실행하고 `/docs`에서 확인한다.
 6. Step 16에서는 `ict --workspace <absolute-model-workspace> serve --bundle <workspace-reference> --expected-bundle-id <portable-id> --app-root <absolute-app-root> --frontend-dist <absolute-dist>`를 실행하고 `http://127.0.0.1:8000/`을 연다. 시스템 패널과 `/ready`에서 모델·DB 상태를 확인한다.
+
+## Step 14 구현
+
+읽기 화면, 검사 상세 ROI 및 제출 상태 복구 기반을 공통 셸로 제공한다.
+실제 FastAPI OpenAPI에서 TypeScript 경로·DTO와 응답 검사 계약을 생성한다.
+TanStack Query는 필터·cursor를 키에 포함하고 요청 취소 신호를 전달한다.
+변경 요청의 자동 재시도를 끄고 검토·가져오기 확정 후 읽기 캐시를 무효화한다.
+제출 상태는 백엔드의 `running`, `completed`, `interrupted`를 그대로 따르며 종료 후 폴링을 멈춘다.
+[대시보드 구조와 Step 15 연결 범위](inspection-dashboard.md#step-14-frontend-foundation)
 
 ## Step 16 정적 서빙 설계와 Step 13 운영 경계
 
