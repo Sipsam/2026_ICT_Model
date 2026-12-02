@@ -193,7 +193,8 @@ test('browser image inspection, review, persistence and filtered exports', async
   await page.getByLabel('최종 판정을 새 검토 이력으로 저장합니다.').check()
   await page.getByRole('button', { name: '검토 저장' }).click()
   if (!real) {
-    await expect(page.getByText('409 · review_conflict')).toBeVisible()
+    await expect(page.getByText('다른 담당자가 먼저 저장했습니다. 최신 검토 이력을 확인하세요.')).toBeVisible()
+    await expect(page.getByText('409 · review_conflict')).toBeHidden()
     await expect(page.getByLabel('검토 메모')).toHaveValue('synthetic workflow verification')
     await page.getByRole('button', { name: '리비전 1 기준으로 계속' }).click()
     await page.getByLabel('최종 판정을 새 검토 이력으로 저장합니다.').check()
@@ -428,7 +429,8 @@ test('live CSV and XLSX mapping, validation, duplicates and filtered downloads',
       expect(((await newer.json()) as Schema['ImportPreview']).plan_id).toBeTruthy()
       await page.getByLabel(/검증된 계획의 신규 행을 저장/).check()
       await page.getByRole('button', { name: '가져오기 확정' }).click()
-      await expect(page.getByText('409 · plan_conflict')).toBeVisible()
+      await expect(page.getByText('검증 계획이 만료되었거나 변경되었습니다. 다시 검증한 뒤 확정하세요.')).toBeVisible()
+      await expect(page.getByText('409 · plan_conflict')).toBeHidden()
       await page.getByRole('button', { name: '매핑 검증' }).click()
       await expect(page.getByRole('status').filter({ hasText: '확정 가능 1행' })).toBeVisible()
     }

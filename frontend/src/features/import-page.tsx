@@ -373,9 +373,6 @@ function ImportPlan({ job, defaultTimezone }: { job: Schema['ImportJob']; defaul
             <p>오류를 수정한 후 다시 검증하세요. 원본을 수정했다면 새 파일을 업로드하세요.</p>
           )}
           {commit.error && <ErrorState error={commit.error} />}
-          {commit.error instanceof ApiError && commit.error.code === 'plan_conflict' && (
-            <p role="alert">검증 계획이 만료되었거나 변경되었습니다. 다시 검증한 뒤 확정하세요.</p>
-          )}
           {plan.plan_id && (
             <div className="actions">
               <label>

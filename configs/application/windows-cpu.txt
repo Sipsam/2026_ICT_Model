@@ -97,7 +97,7 @@ safetensors==0.8.0
 scikit-image==0.26.0
 scikit-learn==1.9.1
 scipy==1.17.1
-setuptools==65.5.0
+setuptools==84.1.0
 shellingham==1.5.4
 simplejpeg==1.10.1
 six==1.17.0
@@ -125,5 +125,5 @@ ultrafast-pycocotools==0.1.14
 urllib3==2.8.0
 uvicorn==0.55.0
 vernier==0.6.0
-wheel==0.45.1
+wheel==0.46.2
 yarl==1.25.1

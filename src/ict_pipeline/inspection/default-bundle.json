@@ -2,7 +2,7 @@
   "schema_version": 1,
   "name": "ict-model-p0",
   "release_version": "1.0.0",
-  "application_version": "0.1.0",
+  "application_version": "0.2.0",
   "expected_bundle_id": "88cc2baf462b17acc94a4d1d394c2317b107d18b12a2dcd21c194ab5a2c8a613",
   "archive": {
     "bytes": 1883503273,
