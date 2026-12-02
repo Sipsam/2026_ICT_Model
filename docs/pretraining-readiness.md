@@ -1,6 +1,6 @@
 # Pre-training integration and release readiness
 
-This page records historical research and commands. Use the original checkout to reproduce legacy CLI or API workflows. [Historical source and guide](https://github.com/Sipsam/2026_ICT_Model/blob/1da6bf6e9674e2185f6f9166a2db72175a86caa4/docs/pretraining-readiness.md)
+> Historical research record. Use the recorded revision, data and environment for reproduction. The [documentation index](README.md) leads to the current image-only P0 application. [Historical source and guide](https://github.com/Sipsam/2026_ICT_Model/blob/1da6bf6e9674e2185f6f9166a2db72175a86caa4/docs/pretraining-readiness.md)
 
 Audit date 2026-11-19. Baseline commit `d77c927`, ICT package 0.1.0. The repository planning file is `PLANS.md`. The audit used the existing editable Windows environment, synthetic fixtures, and read-only checks of selected local assets. Existing AI Hub files and experiment artifacts were preserved.
 

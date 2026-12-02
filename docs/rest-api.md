@@ -52,8 +52,8 @@ Research eligibility continues to apply. [Installation and verification](artifac
 | Method and path | Behavior |
 | --- | --- |
 | GET /health | Returns 200 when the HTTP application is running. |
-| GET /ready | Returns 200 with the active bundle ID after verification and initialization. Returns 503 if the bundle is unavailable. |
-| GET /v1/models | Returns the active bundle and model IDs, scales, detection task, class order, fingerprints, evidence status, and eligibility. |
+| GET /ready | Returns 200 with `status: ready` after verification and initialization, or 503 with `status: not_ready`. Model-only mode and eligible signed-in application sessions receive bundle or startup error details. Anonymous application responses have `bundle_id: null` and `error: null`. |
+| GET /v1/models | Returns the active bundle and model IDs, scales, detection task, class order, fingerprints, evidence status, and eligibility. In integrated mode this is a protected model identity lookup for all active roles. Anonymous requests receive 401. |
 | POST /v1/predictions | One multipart file in `image`. Optional text field `details` contains a JSON object. |
 | POST /v1/predictions/batch | Repeated multipart files named `images`. Optional text field `details` contains `{"items":[...]}` in upload order. |
 | GET /openapi.json | Returns the live API schema. `/docs` offers the interactive UI. |

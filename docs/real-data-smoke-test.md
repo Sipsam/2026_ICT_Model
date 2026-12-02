@@ -1,6 +1,6 @@
 # Real AI Hub SMT detector smoke test
 
-This page records historical research and commands. Use the original checkout to reproduce legacy CLI or API workflows. [Historical source and guide](https://github.com/Sipsam/2026_ICT_Model/blob/1da6bf6e9674e2185f6f9166a2db72175a86caa4/docs/real-data-smoke-test.md)
+> Historical research record. Use the recorded revision, data and environment for reproduction. The [documentation index](README.md) leads to the current image-only P0 application. [Historical source and guide](https://github.com/Sipsam/2026_ICT_Model/blob/1da6bf6e9674e2185f6f9166a2db72175a86caa4/docs/real-data-smoke-test.md)
 
 This experiment checks official checkpoint transfer, one CPU training epoch, epoch checkpoint recovery, inference, and shared Validation evaluation for YOLO11n, Faster R-CNN MobileNetV3 Large 320 FPN, and RT-DETR R18. The cohort is too small and the inputs too reduced to estimate defect-detection accuracy or rank detectors.
 

@@ -1,6 +1,6 @@
 # Camera and sensor input streaming
 
-This page records historical research and commands. Use the original checkout to reproduce legacy CLI or API workflows. [Historical source and guide](https://github.com/Sipsam/2026_ICT_Model/blob/1da6bf6e9674e2185f6f9166a2db72175a86caa4/docs/input-streaming.md)
+> Historical research record. Use the recorded revision, data and environment for reproduction. The [documentation index](README.md) leads to the current image-only P0 application. [Historical source and guide](https://github.com/Sipsam/2026_ICT_Model/blob/1da6bf6e9674e2185f6f9166a2db72175a86caa4/docs/input-streaming.md)
 
 The inspection API can run one explicitly configured input stream per process. The default server and `ict inspect` continue to accept their existing inputs. The stream sends JPEG or PNG bytes and validated sensor context to `InspectionService`. The current detector uses pixels for inference. Source alignment is recorded as evidence and does not change the decision policy. Mock results and empty real predictions still require review.
 

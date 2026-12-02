@@ -1,6 +1,6 @@
 # Faster R-CNN external-image candidate diagnosis
 
-This page records historical research and commands. Use the original checkout to reproduce legacy CLI or API workflows. [Historical source and guide](https://github.com/Sipsam/2026_ICT_Model/blob/1da6bf6e9674e2185f6f9166a2db72175a86caa4/docs/detector-external-diagnosis.md)
+> Historical research record. Use the recorded revision, data and environment for reproduction. The [documentation index](README.md) leads to the current image-only P0 application. [Historical source and guide](https://github.com/Sipsam/2026_ICT_Model/blob/1da6bf6e9674e2185f6f9166a2db72175a86caa4/docs/detector-external-diagnosis.md)
 
 ## Runtime verification
 

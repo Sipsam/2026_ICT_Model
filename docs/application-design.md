@@ -87,7 +87,7 @@ DB 및 XLSX 추가분은 `app` extra로 제공한다. 모델 패키지와 CPU wh
 3. `npm --prefix frontend ci`와 `npm --prefix frontend run build`로 `frontend/dist`를 생성한다. 개발 중에는 `npm --prefix frontend run dev`로 Step 13 API와 연동한다. [Step 14 실행 및 검증](runtime.md#step-14-frontend-runtime)
 4. 별도의 승인된 전달 경로에서 Portable Bundle을 복원하고 독립적으로 전달받은 ID로 확인한다. 모델 준비 경로는 외부 Workspace이며 Git은 코드와 lock을 전달한다.
 5. 로컬 디스크에 별도 앱 데이터 root를 두고 `ict app db upgrade --app-root <absolute-app-root>`로 초기화한다. Step 13에서는 `ict --workspace <model-workspace> serve --app-root <absolute-app-root>`로 업무 API를 실행하고 `/docs`에서 확인한다.
-6. Step 16에서는 `ict --workspace <absolute-model-workspace> serve --bundle <workspace-reference> --expected-bundle-id <portable-id> --app-root <absolute-app-root> --frontend-dist <absolute-dist>`를 실행하고 `http://127.0.0.1:8000/`을 연다. 시스템 패널과 `/ready`에서 모델·DB 상태를 확인한다.
+6. Step 16에서는 `ict --workspace <absolute-model-workspace> serve --bundle <workspace-reference> --expected-bundle-id <portable-id> --app-root <absolute-app-root> --frontend-dist <absolute-dist>`를 실행하고 `http://127.0.0.1:8000/`을 연다. 로그인한 뒤 시스템 패널에서 모델·DB 상태를 확인한다. 익명 `/ready`는 준비 상태를 제공하며, 모델 식별자는 [인증된 모델 API](rest-api.md#http-contract)에서 확인한다.
 
 ## Step 14 구현
 

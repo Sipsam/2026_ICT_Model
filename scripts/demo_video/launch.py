@@ -52,7 +52,8 @@ def main():
         probe.bind(("127.0.0.1", args.port))
     approot = session / "app"
     fixture_dir = session / "fixtures"
-    environment = dict(os.environ, ICT_DEVICE="cpu", ICT_PRECISION="fp32",
+    environment = {key: value for key, value in os.environ.items() if not key.startswith("ICT_")}
+    environment.update(ICT_DEVICE="cpu", ICT_PRECISION="fp32",
                        OMP_NUM_THREADS="4", MKL_NUM_THREADS="4",
                        HF_HUB_OFFLINE="1", TRANSFORMERS_OFFLINE="1")
     common = ["--app-root", str(approot)]
@@ -74,17 +75,18 @@ def main():
         accounts = {role: {"username": f"demo-{role}", "displayName": display,
                            "password": secrets.token_urlsafe(30)}
                     for role, display in ROLES.items()}
-        subprocess.run([ict, "app", "db", "upgrade", *common], check=True)
+        subprocess.run([ict, "app", "db", "upgrade", *common], env=environment, check=True)
         admin = accounts["admin"]
         subprocess.run(
             [ict, "app", "auth", "bootstrap-admin", *common, "--username", admin["username"],
              "--display-name", admin["displayName"], "--password-stdin"],
-            input=(admin["password"] + "\n").encode("ascii"), check=True,
+            input=(admin["password"] + "\n").encode("ascii"), env=environment, check=True,
         )
 
-        with credentials.open("x", encoding="utf-8") as output:
-            json.dump({"origin": origin, "accounts": accounts}, output, ensure_ascii=False)
+        credentials.touch(exist_ok=False)
         restrict_credentials(credentials)
+        with credentials.open("w", encoding="utf-8") as output:
+            json.dump({"origin": origin, "accounts": accounts}, output, ensure_ascii=False)
 
     with (session / "runtime.log").open("ab" if args.resume else "xb") as log:
         process = subprocess.Popen(

@@ -1,29 +1,48 @@
 # ICT Model documentation
 
-| Task | Guide |
+The current v0.2.0 application uses the frozen image-only P0 Portable Bundle.
+The following guides identify the current contracts and the research evidence
+behind them. Start with the [project README](../README.md).
+
+| Purpose | Guide and status |
 | --- | --- |
-| Deploy the integrated application to an Ubuntu server with HTTPS | [Linux MVP deployment](linux-mvp-deployment.md) |
-| Create the first administrator, approve accounts, and use authenticated review | [Authentication and permissions](authentication.md) |
-| Install the Windows CPU PoC from the repository or application ZIP | [Windows CPU installation](step17/installation.md) |
-| Review Task 2 acceptance and prepare a demonstration | [v0.2.0 requirement acceptance](requirement-acceptance.md) · [Demo](step23-demo.md) · [Benchmark source](step17/benchmark.html) · [PoC manual source](step17/manual.html) |
-| Reproduce the recorded v0.2.0 product demonstration | [Korean demo video automation](demo-video-automation.md) |
-| Review historical Windows delivery evidence | [Step 17 acceptance](step17/requirement-acceptance.md) · [Step 17 report sources](https://github.com/Sipsam/2026_ICT_Model/tree/v0.1.0/docs/step17) |
-| Install, select a CPU or CUDA device, set workspace roots | [Runtime](runtime.md) ? [Local application](runtime.md#step-13-local-application-runtime) |
-| Run the CLI workflow, inspect images and visualize results | [User guide](inspection-interface.md) |
-| Acquire, audit or reuse prepared image data | [Data and PreparedDataset](data-access.md) |
-| Choose a model family, verify weights, run training | [V2 model registry and profiles](models.md#architecture-d-candidates) |
-| Compare runs, evaluate compositions, calibrate and select policy | [Independent evaluation](models.md#v2-independent-evaluation-and-calibration) ? [Composition evaluation](models.md#v2-end-to-end-composition-evaluation) |
-| Verify a bundle and use the model or integrated API | [Bundle and REST API](rest-api.md#v2-visual-inspection-api) |
-| Review the Task 2 requirements, unified architecture, install plan and milestones | [Step 11 application design](application-design.md) |
-| Run the local inspection backend and frontend | [Integrated runtime](runtime.md#step-16-integrated-web-runtime) · [Vite development](runtime.md#step-14-frontend-runtime) · [Step 15 workflows](inspection-dashboard.md#step-15-application-workflows) · [Browser tests](runtime.md#step-15-browser-workflows) · [Application API](rest-api.md#v2-application-api-design) · [Database](inspection-database.md#v2-application-schema) |
-| Package the selected models for offline inference | [Portable Inference Bundle export and distribution](artifact-management.md#v2-portable-inference-bundle-design) |
-| Review performance and external generalization | [Research delivery](gpu-training-pilot.md#v2-step-10-research-delivery) ? [Step 9 diagnostics](gpu-training-pilot.md#v2-step-9-external-generalization) |
-| Diagnose installation, Workspace or inference failures | [Troubleshooting](troubleshooting.md) ? [Licenses](licenses.md) |
+| Getting started | [Windows CPU installation](step17/installation.md) is the current setup, bootstrap and launch guide. |
+| Application architecture | [Application design](application-design.md) covers the integrated backend, frontend and milestone history. |
+| User workflows | [Dashboard and inspection workflows](inspection-dashboard.md#step-15-application-workflows) covers inspection, human review, imports and export. [CLI inspection](inspection-interface.md) covers the model workflow. |
+| API reference | [Model API](rest-api.md#v2-visual-inspection-api) and [application API](rest-api.md#v2-application-api-design) define the current routes. |
+| Authentication and security | [Authentication and permissions](authentication.md) defines accounts, session security, roles and audit attribution. |
+| Database | [Application schema](inspection-database.md#v2-application-schema) covers the current SQLite model and migration history. |
+| Model architecture | [V2 model registry and profiles](models.md#architecture-d-candidates) describes the image-only candidates and training contracts. |
+| Dataset and evaluation | [Data and PreparedDataset](data-access.md), [independent evaluation](models.md#v2-independent-evaluation-and-calibration), and [composition selection](models.md#v2-end-to-end-composition-evaluation) document research inputs and evaluation. [Test protocols](dataset-integrity.md) records access and seal status for the experiments it governs. |
+| Artifact management | [Portable export and distribution](artifact-management.md#v2-portable-inference-bundle-design) owns bundle packaging, download and verification. [Licenses](licenses.md) records usage and redistribution evidence. |
+| Runtime and deployment | [Runtime](runtime.md) covers development, CPU/CUDA and integrated serving. [Linux deployment](linux-mvp-deployment.md) covers the pinned HTTPS PoC. [Troubleshooting](troubleshooting.md) covers diagnostics. |
+| Verification and acceptance | [v0.2.0 Task 2 acceptance](requirement-acceptance.md) records scope, checks and limits. [Research delivery](gpu-training-pilot.md#v2-step-10-research-delivery) and [external diagnostics](gpu-training-pilot.md#v2-step-9-external-generalization) record frozen measurements. |
+| Demonstration | [Step 23 walkthrough](step23-demo.md), [Step 24 recording and editing](demo-video-automation.md), [benchmark source](step17/benchmark.html) and [manual source](step17/manual.html) support the v0.2.0 demonstration. |
+| Scripts | [Script entry points](../scripts/README.md) maps preparation, research, packaging, deployment, demo and verification paths. |
 
 ## Historical research
 
-The original CLI, runtime executor, sensor fusion, inspection history and dashboard are documented at the pinned Step 9 revision. For historical reproduction, use a separate checkout and environment with the corresponding historical artifact and access contracts. The current `ict integrity` commands retain the historical release gate, Limited Internal Holdout and finalization contracts. [Step 9 source and documentation](https://github.com/Sipsam/2026_ICT_Model/tree/1da6bf6e9674e2185f6f9166a2db72175a86caa4)
+Use an isolated checkout and its recorded environment to reproduce historical
+commands. The [pinned Step 9 revision](https://github.com/Sipsam/2026_ICT_Model/tree/1da6bf6e9674e2185f6f9166a2db72175a86caa4)
+documents the earlier CLI, sensor runtime and API. The current `ict integrity`
+commands retain the historical release gate, Limited Internal Holdout and
+finalization contracts.
 
-- [Historical final report](final-report.md) and [Test access protocols](dataset-integrity.md)
-- [Historical group retraining](group-retraining.md) and [multimodal analysis](multimodal-analysis.md)
-- [Historical integration demonstration](inspection-e2e.md), [dashboard](inspection-dashboard.md#historical-dashboard-reference) and [dataset maintenance](maintenance-audit.md)
+- Sensor and multimodal experiments: [architecture](multimodal-architecture.md),
+  [data](multimodal-data.md), [training](multimodal-training.md),
+  [inference](multimodal-inference.md), [analysis](multimodal-analysis.md) and
+  [input streaming](input-streaming.md).
+- Detector, classifier and optimization studies: [final report](final-report.md),
+  [group retraining](group-retraining.md), [pretraining readiness](pretraining-readiness.md),
+  [training optimization](training-optimization.md) and
+  [detector external diagnosis](detector-external-diagnosis.md).
+- Earlier checks: [real-data smoke](real-data-smoke-test.md),
+  [integration demo](inspection-e2e.md), [integration audit](integration-audit.md),
+  [dashboard reference](inspection-dashboard.md#historical-dashboard-reference)
+  and [dataset maintenance](maintenance-audit.md).
+- Windows v0.1.0 delivery: [Step 17 acceptance record](step17/requirement-acceptance.md)
+  and [v0.1.0 tagged sources](https://github.com/Sipsam/2026_ICT_Model/tree/v0.1.0/docs/step17).
+  The packaging paths under `docs/step17/` also carry current v0.2.0 installation
+  and report sources as identified above.
+- [Step 21 normal-policy replay](gpu-training-pilot.md#v2-step-21-research-normal-decision-replay)
+  records the candidate grid and the decision to retain P0.

@@ -1,5 +1,7 @@
 # 과제 2 최종 인수표
 
+> Historical v0.1.0 acceptance evidence. See the [v0.2.0 Task 2 acceptance record](../requirement-acceptance.md) for the current application.
+
 기준은 「특화산업연계 수요기반 참가기업 모집.pdf」 11·12쪽이다. PDF
 지문은 `a7a0254a95e8ce2c920bf4cdab2391ae3ed2b3b9cb1fdeed512e8de3a275e8cd`다.
 시안의 화면 구성은 비교 기준이며 예시 수치는 검사 데이터에 사용하지 않았다.

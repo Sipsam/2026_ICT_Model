@@ -98,7 +98,8 @@ routes are `POST /api/v1/auth/register`, `POST /api/v1/auth/login` and
 `GET /api/v1/auth/csrf`. The remaining auth routes are `GET /auth/me`,
 `POST /auth/logout` and `POST /auth/change-password` under `/api/v1`.
 `/health` and anonymous `/ready` provide basic health and readiness.
-Model details require a session. Public HTTPS disables the interactive
+Anonymous readiness sets `bundle_id` and `error` to null. Use an eligible
+signed-in session to read model details from `GET /v1/models`. Public HTTPS disables the interactive
 documentation and schema routes. The SPA and allowlisted static assets
 are public so users can load the login page.
 

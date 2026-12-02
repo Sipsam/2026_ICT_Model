@@ -1,6 +1,6 @@
 # Product training with images and sensors
 
-This page records historical research and commands. Use the original checkout to reproduce legacy CLI or API workflows. [Historical source and guide](https://github.com/Sipsam/2026_ICT_Model/blob/1da6bf6e9674e2185f6f9166a2db72175a86caa4/docs/multimodal-training.md)
+> Historical research record. Use the recorded revision, data and environment for reproduction. The [documentation index](README.md) leads to the current image-only P0 application. [Historical source and guide](https://github.com/Sipsam/2026_ICT_Model/blob/1da6bf6e9674e2185f6f9166a2db72175a86caa4/docs/multimodal-training.md)
 
 `ict multimodal train` runs product classification on a reviewed SMT dataset revision. It uses the existing `MultimodalDataset`, `collate`, `MultimodalModel`, `product_targets`, and `product_loss` interfaces. It adds split-scoped batch iteration, AdamW and scheduling, approval and resource checks, epoch recovery, frozen Validation scoring, and experiment manifests. The detector adapters retain ownership of spatial training, detector checkpoints, original-image boxes, and mAP.
 

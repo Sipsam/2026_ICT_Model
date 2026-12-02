@@ -2,8 +2,9 @@
 
 For the Linux HTTPS deployment, see [Linux MVP deployment](linux-mvp-deployment.md).
 
-For the Windows CPU application, start with [Step 17 setup and launcher](step17/installation.md).
-The manual commands below document individual runtime and development workflows.
+For the current Windows CPU application, start with the [v0.2.0 setup and launcher](step17/installation.md).
+The development commands below use the source checkout. Step-numbered acceptance
+measurements and browser fixtures record the environment used at each milestone.
 
 ## Step 12 Portable Inference Runtime
 

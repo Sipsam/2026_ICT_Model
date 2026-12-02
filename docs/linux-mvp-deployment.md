@@ -197,8 +197,10 @@ systemctl status ict caddy --no-pager
 journalctl -u ict -n 50 --no-pager
 ```
 
-`/health` is liveness. Anonymous `/ready` returns readiness with the bundle ID omitted from its details. Confirm the exact bundle ID in the authenticated `/v1/models` response. The service startup check waits for HTTP readiness before systemd reports
-it active. A persistent startup failure triggers the four-minute timeout and
+`/health` is liveness. Anonymous `/ready` provides the readiness status with
+null `bundle_id` and `error` fields. Confirm the bundle ID from `GET /v1/models`
+with an active [application session](authentication.md). The service startup
+check waits for HTTP readiness before systemd reports it active. A persistent startup failure triggers the four-minute timeout and
 bounded restart policy. Verify
 public HTTPS without relaxing certificate checks. Supply credentials at the
 prompt instead of embedding them in the command or URL.
@@ -360,7 +362,7 @@ running throughout.
 | HTTP redirect | IPv4 and external IPv6 requests returned HTTP 308 to the public HTTPS URL. |
 | Basic Auth | Unauthenticated requests to the SPA, system API and model catalog returned HTTP 401. |
 | Authenticated Edge | Dashboard, system status, direct navigation and refresh at `/results`, and reads of the inspections, products, processes and model APIs passed over public HTTPS. |
-| P0 | `/ready` reported the expected bundle. One stateless request with the approved development image returned schema version 1, `defective`, `complete` and two ROIs in 7.64 s. Research-only and deployment eligibility flags were preserved. |
+| P0 | The pre-authentication `/ready` response reported the expected bundle. One stateless request with the approved development image returned schema version 1, `defective`, `complete` and two ROIs in 7.64 s. Research-only and deployment eligibility flags were preserved. |
 | Renewal | The running Caddy configuration uses automatic TLS with ZeroSSL first and Let's Encrypt second. Persistent ACME storage is present. A scheduled renewal has yet to occur. |
 
 [External IPv6 HTTPS measurement](https://globalping.io/?measurement=2LEqJ5G4ovDG9rv2j00021c1Q) ·

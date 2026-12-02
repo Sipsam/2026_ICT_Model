@@ -1,5 +1,7 @@
 # Group revision retraining
 
+> Historical research record. Use the recorded revision, data and environment for reproduction. The [documentation index](README.md) leads to the current image-only P0 application.
+
 Use the existing published full split bundle and the matching sanitized product index on Ubuntu. The previous profiles name `~/ict-results/smt-aihub-split-v1` and `~/ict-results/smt-aihub-sensor-index-v1`. Confirm the actual server paths and pin the expected identifiers from the publication record and cohort receipt. The local 36-image smoke revision and the historical full split preview are compatibility and planning artifacts, respectively.
 
 ## Serve an already finalized detector
