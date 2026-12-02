@@ -98,6 +98,30 @@ unknown-anomaly counts have separate fields. Trends use local day buckets
 with zeroes for empty dates. Recurrence summarizes counts by product, process,
 type and day. [Aggregation rules](inspection-database.md#evidence-decisions-and-aggregation)
 
+## Step 15 application workflows
+
+| Screen | Local application workflow |
+| --- | --- |
+| Dashboard | Select the product and period for all five KPIs, recent images with stored ROI overlays, distribution, trends and recent history. The review KPI links to the pending review queue. Agreement shows matching decisions, eligible pairs and sample count. |
+| 검사 관리 | Select or drop JPEG/PNG files, remove files before submission, assign a product, process and inspection time, and optionally give each image a source ID. Recover the latest receipt in the same browser tab or reopen the receipt URL. Item order matches upload order and persisted results remain accessible after partial failure or interruption. |
+| 데이터 입력 | Upload UTF-8 CSV with optional BOM or XLSX, select a sheet, map columns and judgment and defect values, then validate. Editing the mapping requires fresh validation. Confirm the server's plan to store new rows and skip identical duplicates. |
+| 검사 결과 | Inspect the original image, original-coordinate box and integer crop bounds. Select a region to see its detector, classifier and anomaly evidence. Save a new human review revision and compare with the latest revision if another review was saved first. |
+| 데이터 관리 | Apply server-side product, process, time, judgment, review, defect, execution, source and bundle filters. Cursor navigation supports next and previous. CSV and XLSX download the applied filter scope. |
+| 불량 유형 관리 · 통계 분석 | Browse the five fixed types, untyped defects and unknown anomaly signals. Filter counts, daily volume, frequency, repeat occurrences and agreement by product and period. |
+| 모델 관리 · 설정 | Read the active bundle metadata and readiness. Register, rename, deactivate or reactivate products and processes. Existing inspection records keep their catalog links. |
+
+Local date inputs use the browser's timezone and send an offset-aware instant.
+Reporting buckets follow the application timezone. Spreadsheet timestamps
+without offsets use the explicitly selected IANA timezone. The API reports
+a bounded sample of mapped records and row errors, so the conflict list
+reflects the returned errors. The server's plan ID determines commit eligibility.
+Raw anomaly scores keep their model units and missing score values display as
+unavailable. Original images may be absent from imported records.
+
+Use the local Vite development proxy for these workflows. Step 16 adds
+single-port FastAPI static serving and direct SPA navigation. Step 17 covers
+the execution package and operator materials. [Runtime and browser tests](runtime.md#step-15-browser-workflows)
+
 ## Historical dashboard reference
 
 This page records historical research and commands. Use the original checkout to reproduce legacy CLI or API workflows. [Historical source and guide](https://github.com/Sipsam/2026_ICT_Model/blob/1da6bf6e9674e2185f6f9166a2db72175a86caa4/docs/inspection-dashboard.md)

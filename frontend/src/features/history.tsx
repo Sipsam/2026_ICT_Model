@@ -1,8 +1,8 @@
-import { useQuery } from '@tanstack/react-query'
-import { useState } from 'react'
+import { useMutation, useQuery } from '@tanstack/react-query'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router'
 import type { ColumnDef } from '@tanstack/react-table'
-import { inspectionImage, type InspectionFilters, type Schema } from '../lib/api'
+import { downloadInspections, inspectionImage, type InspectionFilters, type Schema } from '../lib/api'
 import { inspectionPageQuery, inspectionQuery, systemQuery } from '../lib/query'
 import {
   defects,
@@ -18,6 +18,9 @@ import {
 } from '../components/common/presentation'
 import { OriginalImageOverlay } from '../components/inspection/original-image'
 import { DataTable } from '../components/tables/data-table'
+import { FilterForm, filterSearch, filtersFromSearch } from '../components/common/inspection-filters'
+import { Button } from '../components/ui/primitives'
+import { ReviewPanel } from './review-panel'
 import { SelectField } from '../components/common/fields'
 
 type Row = Schema['InspectionSummary']
@@ -45,25 +48,47 @@ export function historyColumns(timezone?: string, compact = false): ColumnDef<Ro
   ]
   if (!compact)
     columns.splice(2, 0, { id: 'process', header: '공정', cell: ({ row }) => row.original.process.name })
+  if (!compact)
+    columns.push(
+      {
+        id: 'source',
+        header: '출처',
+        cell: ({ row }) =>
+          row.original.source_kind === 'spreadsheet' ? '외부 가져오기' : '이미지 검사',
+      },
+      {
+        id: 'review',
+        header: '검토 상태',
+        cell: ({ row }) => reviewStatuses[row.original.review_status],
+      },
+    )
   return columns
 }
 
 export function HistoryPage({ management = false }: { management?: boolean }) {
   const [search, setSearch] = useSearchParams()
-  const value = search.get('judgment')
-  const judgment =
-    value && Object.hasOwn(judgments, value) ? (value as keyof typeof judgments) : undefined
+  const applied = filtersFromSearch(search)
+  const judgment = applied.judgment
   const [paging, setPaging] = useState<{ scope: string; cursors: string[] }>({ scope: '', cursors: [] })
   const scope = search.toString()
   const cursors = paging.scope === scope ? paging.cursors : []
-  const filters: InspectionFilters = {
-    judgment,
-    product_code: search.get('product_code') ?? undefined,
-    from: search.get('from') ?? undefined,
-    to: search.get('to') ?? undefined,
-    limit: 25,
-    cursor: cursors.at(-1),
-  }
+  const filters: InspectionFilters = { ...applied, limit: 25, cursor: cursors.at(-1) }
+  const controller = useRef<AbortController>(null)
+  useEffect(() => () => controller.current?.abort(), [])
+  const download = useMutation({
+    mutationFn: async (extension: 'csv' | 'xlsx') => {
+      const request = new AbortController()
+      controller.current = request
+      const { blob, filename } = await downloadInspections(extension, applied, request.signal)
+      request.signal.throwIfAborted()
+      const url = URL.createObjectURL(blob)
+      const anchor = document.createElement('a')
+      anchor.href = url
+      anchor.download = filename
+      anchor.click()
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000)
+    },
+  })
   const result = useQuery(inspectionPageQuery(filters))
   const system = useQuery(systemQuery)
   const next = result.data?.next_cursor
@@ -71,28 +96,55 @@ export function HistoryPage({ management = false }: { management?: boolean }) {
   return (
     <>
       <PageHeader title={management ? '데이터 관리' : '검사 결과'}>
-        <SelectField
-          label="판정"
-          value={judgment ?? ''}
-          onChange={(event) => {
-            setPaging({ scope: '', cursors: [] })
-            const updated = new URLSearchParams(search)
-            if (event.target.value) updated.set('judgment', event.target.value)
-            else updated.delete('judgment')
-            setSearch(updated)
-          }}
-        >
-          <option value="">전체</option>
-          {Object.entries(judgments).map(([key, { label }]) => (
-            <option key={key} value={key}>
-              {label}
-            </option>
-          ))}
-        </SelectField>
-        {['product_code', 'from', 'to'].some((key) => search.has(key)) && (
-          <Link to="?">기간·제품 조건 해제</Link>
+        {management ? (
+          <>
+            <Button disabled={download.isPending} onClick={() => download.mutate('csv')}>
+              CSV 다운로드
+            </Button>
+            <Button disabled={download.isPending} onClick={() => download.mutate('xlsx')}>
+              XLSX 다운로드
+            </Button>
+          </>
+        ) : (
+          <SelectField
+            label="판정"
+            value={judgment ?? ''}
+            onChange={(event) => {
+              setPaging({ scope: '', cursors: [] })
+              const updated = new URLSearchParams(search)
+              if (event.target.value) updated.set('judgment', event.target.value)
+              else updated.delete('judgment')
+              setSearch(updated)
+            }}
+          >
+            <option value="">전체</option>
+            {Object.entries(judgments).map(([key, { label }]) => (
+              <option key={key} value={key}>
+                {label}
+              </option>
+            ))}
+          </SelectField>
         )}
+        {!management && (
+          <Link to={{ pathname: '/data-management', search: scope }}>상세 필터 및 내보내기</Link>
+        )}
+        {!management && <Link to="?review_status=pending">검토 대기</Link>}
       </PageHeader>
+      {management && (
+        <SectionCard title="검사 이력 필터">
+          <FilterForm
+            key={scope}
+            filters={applied}
+            advanced
+            apply={(next) => {
+              setPaging({ scope: '', cursors: [] })
+              setSearch(filterSearch(next))
+            }}
+          />
+        </SectionCard>
+      )}
+      {download.isPending && <p role="status">내보내기 중</p>}
+      {download.error && <ErrorState error={download.error} />}
       <SectionCard title="검사 이력">
         <DataTable
           rows={result.data?.items ?? []}
@@ -111,11 +163,6 @@ export function HistoryPage({ management = false }: { management?: boolean }) {
           }}
         />
       </SectionCard>
-      <p className="scope-note">
-        {management
-          ? '추가 필터와 내보내기 화면은 Step 15에서 제공됩니다.'
-          : '검토 및 수정 화면은 Step 15에서 제공됩니다.'}
-      </p>
     </>
   )
 }
@@ -167,6 +214,25 @@ export function InspectionDetail() {
                 </dd>
               </div>
               <div>
+                <dt>원본 크기</dt>
+                <dd>{detail.image ? `${detail.image.width} × ${detail.image.height} px` : '—'}</dd>
+              </div>
+              <div>
+                <dt>출처</dt>
+                <dd>
+                  {detail.source_kind === 'spreadsheet' ? '외부 가져오기' : '이미지 검사'}
+                  {detail.source_id && ` · ${detail.source_id}`}
+                </dd>
+              </div>
+              {detail.import_origin && (
+                <div>
+                  <dt>가져오기 원본</dt>
+                  <dd>
+                    {detail.import_origin.source_namespace} · 행 {detail.import_origin.row_number}
+                  </dd>
+                </div>
+              )}
+              <div>
                 <dt>사람 최종판정</dt>
                 <dd>
                   <JudgmentIndicator value={detail.human_final_judgment} />
@@ -176,6 +242,7 @@ export function InspectionDetail() {
                 <dt>외부 이력 판정</dt>
                 <dd>
                   <JudgmentIndicator value={detail.external_judgment} />
+                  {detail.external_defect_type && ` · ${defects[detail.external_defect_type]}`}
                 </dd>
               </div>
               <div>
@@ -205,7 +272,9 @@ export function InspectionDetail() {
               {detail.inference_error && (
                 <div>
                   <dt>추론 오류</dt>
-                  <dd>{detail.inference_error.code}</dd>
+                  <dd>
+                    {detail.inference_error.code} · {detail.inference_error.message}
+                  </dd>
                 </div>
               )}
               <div>
@@ -217,8 +286,25 @@ export function InspectionDetail() {
                 <dd>{detail.bundle_id ?? '—'}</dd>
               </div>
             </dl>
-            <p className="scope-note">최종판정 저장은 Step 15에서 제공됩니다.</p>
+            {detail.ai_evidence?.failures.length ? (
+              <details>
+                <summary>추론 실패 상세</summary>
+                <pre className="evidence-json">
+                  {JSON.stringify(detail.ai_evidence.failures, null, 2)}
+                </pre>
+              </details>
+            ) : null}
+            {detail.inference_elapsed_ms != null && (
+              <p>추론 {detail.inference_elapsed_ms.toLocaleString('ko-KR')} ms</p>
+            )}
+            {detail.bundle_id && <Link to="/model-management">활성 모델 정보</Link>}
           </SectionCard>
+          <ReviewPanel
+            key={detail.id}
+            detail={detail}
+            timezone={system.data?.timezone}
+            reload={() => void result.refetch()}
+          />
         </div>
       )}
     </>

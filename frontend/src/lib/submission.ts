@@ -1,9 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useEffect } from 'react'
+import { useSyncExternalStore } from 'react'
 import { api, ApiError, responseData, retryAfter, type Schema } from './api'
 import { keys, refreshInspectionReads } from './query'
 
 const storageKey = 'ict.latest-submission'
+const changeEvent = 'ict:submission-change'
 const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i
 export const isSubmissionId = (id: string) => uuid.test(id)
 export const statusPath = (id: string) => `/api/v1/inspection-submissions/${encodeURIComponent(id)}`
@@ -16,6 +17,26 @@ export function lastSubmission() {
   } catch {
     return ''
   }
+}
+
+export function clearSubmission(id: string) {
+  try {
+    if (lastSubmission() === id) {
+      sessionStorage.removeItem(storageKey)
+      window.dispatchEvent(new Event(changeEvent))
+    }
+  } catch {
+    /* Storage may be unavailable. */
+  }
+}
+
+function subscribe(listener: () => void) {
+  window.addEventListener(changeEvent, listener)
+  return () => window.removeEventListener(changeEvent, listener)
+}
+
+export function useLatestSubmission() {
+  return useSyncExternalStore(subscribe, lastSubmission)
 }
 
 export async function submitImages(
@@ -42,6 +63,7 @@ export async function submitImages(
   // Persist only the public ID. A caller supplies the same key for a manual retry of the same request.
   try {
     sessionStorage.setItem(storageKey, data.id)
+    window.dispatchEvent(new Event(changeEvent))
   } catch {
     /* URL recovery remains available. */
   }
@@ -77,6 +99,7 @@ export function submissionInterval(
 export function useSubmitImages() {
   const client = useQueryClient()
   return useMutation({
+    mutationKey: ['submit-images'],
     mutationFn: ({
       images,
       details,
@@ -86,13 +109,16 @@ export function useSubmitImages() {
       details: Schema['SubmissionInput']
       key: string
     }) => submitImages(images, details, key),
-    onSuccess: (snapshot) => client.setQueryData(keys.submission(snapshot.data.id), snapshot),
+    onSuccess: (snapshot) => {
+      client.setQueryData(keys.submission(snapshot.data.id), snapshot)
+      if (snapshot.data.state !== 'running') void refreshInspectionReads(client)
+    },
   })
 }
 
-export function useSubmission(id: string) {
+export function useSubmission(id: string, poll = true) {
   const client = useQueryClient()
-  const result = useQuery({
+  return useQuery({
     queryKey: keys.submission(id),
     enabled: isSubmissionId(id),
     queryFn: async ({ signal }) => {
@@ -100,8 +126,10 @@ export function useSubmission(id: string) {
         params: { path: { id } },
         signal,
       })
+      const data = responseData(result)
+      if (data.state !== 'running') void refreshInspectionReads(client)
       return {
-        data: responseData(result),
+        data,
         statusUrl: statusPath(id),
         pollAfter: Date.now() + (retryAfter(result.response.headers.get('Retry-After')) ?? 0),
       }
@@ -111,11 +139,7 @@ export function useSubmission(id: string) {
     refetchOnReconnect: false,
     staleTime: Infinity,
     refetchInterval: (query) =>
+      poll &&
       submissionInterval(query.state.data, query.state.error ?? undefined, query.state.errorUpdatedAt),
   })
-  const state = result.data?.data.state
-  useEffect(() => {
-    if (state && state !== 'running') void refreshInspectionReads(client)
-  }, [state, client])
-  return result
 }

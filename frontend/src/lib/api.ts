@@ -109,10 +109,35 @@ export type Schema = components['schemas']
 export type Filters = paths['/api/v1/dashboard']['get']['parameters']['query']
 export type InspectionFilters = NonNullable<paths['/api/v1/inspections']['get']['parameters']['query']>
 
+export function mebibytes(bytes: number | undefined) {
+  if (bytes === undefined) return '—'
+  if (bytes < 1048576) return `${Math.round(bytes / 10.24) / 100} KiB`
+  return `${Math.round(bytes / 10485.76) / 100} MiB`
+}
+
 export async function readiness(signal?: AbortSignal) {
   const result = await api.GET('/ready', { signal })
   if (result.response.status === 503 && result.error) return result.error
   return responseData(result)
+}
+
+export function exportFilename(header: string | null, extension: 'csv' | 'xlsx') {
+  let filename = header?.match(/(?:^|;)\s*filename="([^"]+)"/i)?.[1]
+  const encoded = header?.match(/(?:^|;)\s*filename\*=UTF-8''([^;]+)/i)?.[1]
+  if (encoded) {
+    try {
+      filename = decodeURIComponent(encoded)
+    } catch {
+      // Use the plain filename when the encoded parameter is malformed.
+    }
+  }
+  return filename &&
+    filename.length <= 128 &&
+    /^[\p{L}\p{N} _.-]+$/u.test(filename) &&
+    !filename.startsWith('.') &&
+    filename.endsWith(`.${extension}`)
+    ? filename
+    : `inspections.${extension}`
 }
 
 export function downloadInspections(extension: 'csv' | 'xlsx', filters: Filters, signal?: AbortSignal) {
@@ -122,7 +147,10 @@ export function downloadInspections(extension: 'csv' | 'xlsx', filters: Filters,
       parseAs: 'blob',
       signal,
     })
-    .then(responseData)
+    .then((result) => ({
+      blob: responseData(result),
+      filename: exportFilename(result.response.headers.get('Content-Disposition'), extension),
+    }))
 }
 
 export function inspectionImage(id: string) {

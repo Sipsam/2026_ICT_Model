@@ -266,6 +266,12 @@ send it as `{"plan_id":"<returned plan_id>","duplicate_policy":"skip_identical"}
 to `/api/v1/imports/{id}/commit`. Codes and identical rows receive consistent
 identities across CSV and XLSX. The commit returns imported and skipped counts.
 
+The browser sends inspections through the persistent Application API. It
+reuses a submission key for a manual retry of identical input and respects
+the server's Busy `Retry-After` interval. Inspection history and exports
+share the applied filter values. The browser omits history pagination
+parameters from exports. [Browser workflows](inspection-dashboard.md#step-15-application-workflows)
+
 The export column order is `inspection_id, product_code, inspected_at,
 process_code, source_kind, source_id, ai_judgment, ai_defect_types,
 unknown_anomaly, execution_status, bundle_id, external_judgment,

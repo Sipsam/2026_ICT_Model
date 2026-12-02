@@ -22,7 +22,8 @@ export const queryClient = new QueryClient({
 export const keys = {
   system: ['system'] as const,
   models: ['models'] as const,
-  catalog: (kind: 'products' | 'processes') => ['catalog', kind] as const,
+  catalog: (kind: 'products' | 'processes', active?: boolean) =>
+    active === undefined ? (['catalog', kind] as const) : (['catalog', kind, active] as const),
   dashboard: (filters: Filters) => ['dashboard', filters ?? {}] as const,
   inspections: (filters: InspectionFilters) => ['inspections', filters] as const,
   detail: (id: string) => ['inspection', id] as const,
@@ -60,16 +61,19 @@ export const inspectionPageQuery = (filters: InspectionFilters) =>
       api.GET('/api/v1/inspections', { params: { query: filters }, signal }).then(responseData),
   })
 
-export function catalogQuery(kind: 'products' | 'processes') {
+export function catalogQuery(kind: 'products' | 'processes', activeOnly = true) {
   return queryOptions({
-    queryKey: keys.catalog(kind),
+    queryKey: keys.catalog(kind, activeOnly),
     queryFn: async ({ signal }) => {
       const path = kind === 'products' ? '/api/v1/products' : '/api/v1/processes'
       const items = []
       let cursor: string | undefined
       do {
         const page = responseData(
-          await api.GET(path, { params: { query: { active: true, cursor, limit: 100 } }, signal }),
+          await api.GET(path, {
+            params: { query: { active: activeOnly ? true : undefined, cursor, limit: 100 } },
+            signal,
+          }),
         )
         items.push(...page.items)
         cursor = page.next_cursor ?? undefined

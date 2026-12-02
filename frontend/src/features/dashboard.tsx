@@ -12,8 +12,9 @@ import * as DropdownMenu from '@radix-ui/react-dropdown-menu'
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { inspectionImage, type Filters, type Schema } from '../lib/api'
-import { catalogQuery, dashboardQuery, systemQuery } from '../lib/query'
+import { catalogQuery, dashboardQuery, inspectionQuery, systemQuery } from '../lib/query'
 import { SelectField } from '../components/common/fields'
+import { FilterForm, filterSearch } from '../components/common/inspection-filters'
 import {
   EmptyState,
   ErrorState,
@@ -25,18 +26,37 @@ import {
   ScoreDisplay,
   SectionCard,
 } from '../components/common/presentation'
-import { InspectionThumbnail } from '../components/inspection/original-image'
+import { InspectionThumbnail, OriginalImageOverlay } from '../components/inspection/original-image'
 import { DefectDistribution, InspectionTrend, TopDefects } from '../components/charts/charts'
 import { DataTable } from '../components/tables/data-table'
 import { Button, Card } from '../components/ui/primitives'
 import { historyColumns } from './history'
 
 function historyLink(filters: Filters, judgment?: string) {
-  const query = new URLSearchParams()
-  for (const [key, value] of Object.entries({ ...filters, judgment })) {
-    if (typeof value === 'string') query.set(key, value)
-  }
-  return { pathname: '/results', search: query.toString() }
+  const query = filterSearch(filters ?? {})
+  if (judgment === 'review_required') query.set('review_status', 'pending')
+  else if (judgment) query.set('judgment', judgment)
+  return { pathname: '/data-management', search: query.toString() }
+}
+
+function RecentImage({ row }: { row: Schema['InspectionSummary'] }) {
+  const detail = useQuery(inspectionQuery(row.id))
+  const image = detail.data?.image
+  const objects = detail.data?.ai_evidence?.objects
+  const src = inspectionImage(row.id)
+  const alt = `${row.product.name} 검사 이미지`
+  return image && objects?.length ? (
+    <OriginalImageOverlay
+      src={src}
+      alt={alt}
+      width={image.width}
+      height={image.height}
+      objects={objects}
+      compact
+    />
+  ) : (
+    <InspectionThumbnail src={src} alt={alt} />
+  )
 }
 
 function Kpis({ data, filters }: { data: Schema['Summary']; filters: Filters }) {
@@ -65,7 +85,11 @@ function Kpis({ data, filters }: { data: Schema['Summary']; filters: Filters }) 
               <h2>{title}</h2>
               <strong>{number.format(value)}</strong>
               <small>
-                {key === 'total' ? '조회 범위 내 검사' : `전체 ${number.format(data.total)}건 중`}
+                {key === 'total'
+                  ? '조회 범위 내 검사'
+                  : key === 'review_required'
+                    ? '검토 대기 목록 열기'
+                    : `전체 ${number.format(data.total)}건 중`}
               </small>
             </div>
           </Link>
@@ -82,9 +106,13 @@ function Kpis({ data, filters }: { data: Schema['Summary']; filters: Filters }) 
               <ScoreDisplay value={agreement.rate} kind="ratio" />
             </strong>
             <small>
-              {agreement.denominator
-                ? `${agreement.numerator} / ${agreement.denominator}쌍 일치`
-                : '비교 가능한 판정 쌍 없음'}
+              {agreement.denominator ? (
+                `${agreement.numerator} / ${agreement.denominator}쌍 일치 · 표본 ${agreement.sample_count}건`
+              ) : (
+                <>
+                  <span>비교 가능한 판정 쌍 없음</span> · 0 / 0건 · 표본 {agreement.sample_count}건
+                </>
+              )}
             </small>
           </div>
         </div>
@@ -121,7 +149,7 @@ export function Dashboard() {
   const [product, setProduct] = useState('')
   const filters = { ...range, product_code: product || undefined }
   const result = useQuery(dashboardQuery(filters))
-  const products = useQuery(catalogQuery('products'))
+  const products = useQuery(catalogQuery('products', false))
   const system = useQuery(systemQuery)
   const data = result.data
   const timezone = system.data?.timezone
@@ -139,6 +167,7 @@ export function Dashboard() {
           onChange={(event) => {
             const option = event.target.value
             setDuration(option)
+            if (option === 'custom') return
             const to = Date.now()
             setRange(
               option === 'default'
@@ -153,6 +182,7 @@ export function Dashboard() {
           <option value="default">기본 기간</option>
           <option value="7">최근 7일</option>
           <option value="30">최근 30일</option>
+          <option value="custom">직접 지정</option>
         </SelectField>
         <SelectField
           label="제품"
@@ -166,11 +196,24 @@ export function Dashboard() {
           {products.data?.map((item) => (
             <option key={item.id} value={item.code}>
               {item.name}
+              {item.active ? '' : ' · 비활성'}
             </option>
           ))}
         </SelectField>
         <UploadMenu />
       </PageHeader>
+      {duration === 'custom' && (
+        <SectionCard title="기간·제품 직접 지정">
+          <FilterForm
+            key={filterSearch(filters).toString()}
+            filters={filters}
+            apply={(next) => {
+              setRange({ from: next.from, to: next.to })
+              setProduct(next.product_code ?? '')
+            }}
+          />
+        </SectionCard>
+      )}
       {products.isError && <ErrorState error={products.error} retry={() => void products.refetch()} />}
       {result.isError && <ErrorState error={result.error} retry={() => void result.refetch()} />}
       {result.isPending && (
@@ -194,10 +237,7 @@ export function Dashboard() {
                   {data.recent_inspections.slice(0, 5).map((row) => (
                     <li key={row.id}>
                       <Link to={`/results/${encodeURIComponent(row.id)}`}>
-                        <InspectionThumbnail
-                          src={inspectionImage(row.id)}
-                          alt={`${row.product.name} 검사 이미지`}
-                        />
+                        <RecentImage row={row} />
                         <JudgmentIndicator value={row.display_judgment} />
                         <strong>{row.product.name}</strong>
                         <small>{formatTime(row.inspected_at, timezone)}</small>

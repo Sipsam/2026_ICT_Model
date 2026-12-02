@@ -48,6 +48,7 @@ export function JudgmentIndicator({ value }: { value: Judgment | null }) {
 }
 
 export const number = new Intl.NumberFormat('ko-KR')
+const scoreNumber = new Intl.NumberFormat('ko-KR', { maximumSignificantDigits: 7 })
 const percent = new Intl.NumberFormat('ko-KR', { style: 'percent', maximumFractionDigits: 1 })
 export function ScoreDisplay({
   value,
@@ -57,7 +58,21 @@ export function ScoreDisplay({
   kind?: 'raw' | 'ratio'
 }) {
   if (value == null || !Number.isFinite(value)) return <span aria-label="값 없음">—</span>
-  return <>{kind === 'ratio' ? percent.format(value) : number.format(value)}</>
+  return <>{kind === 'ratio' ? percent.format(value) : scoreNumber.format(value)}</>
+}
+
+export function AgreementText({ agreement }: { agreement: Schema['Agreement'] }) {
+  return (
+    <>
+      {agreement.rate === null ? (
+        '비교 가능한 판정 쌍 없음'
+      ) : (
+        <ScoreDisplay value={agreement.rate} kind="ratio" />
+      )}
+      {' · '}
+      {agreement.numerator} / {agreement.denominator}건 일치 · 표본 {agreement.sample_count}건
+    </>
+  )
 }
 
 export function formatTime(value: string, timeZone?: string) {

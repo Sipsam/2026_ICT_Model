@@ -84,12 +84,12 @@ main:focus {
   position: fixed;
   inset: 8px auto auto 8px;
   z-index: 20;
-  transform: translateY(-150%);
+  clip-path: inset(50%);
   background: white;
   padding: 8px;
 }
 .skip-link:focus {
-  transform: none;
+  clip-path: none;
 }
 .sidebar,
 .drawer {
@@ -683,4 +683,116 @@ tr[data-active='true'] {
   .distribution-body {
     display: block;
   }
+}
+.workflow,
+.filter-form,
+.workflow fieldset {
+  display: grid;
+  min-inline-size: 0;
+  gap: 12px;
+}
+
+.workflow > fieldset {
+  border: 0;
+  padding: 0;
+}
+
+.workflow > fieldset > .button {
+  justify-self: start;
+}
+
+main > .card + .card,
+main > .card + .detail-grid {
+  margin-block-start: 16px;
+}
+
+.form-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 215px), 1fr));
+  align-items: end;
+  gap: 12px;
+}
+
+.form-grid .field-inline,
+.mapping-row .field-inline {
+  display: grid;
+}
+
+.form-grid .control,
+.workflow .field .control {
+  width: 100%;
+  min-width: 0;
+}
+
+.drop-zone {
+  padding: 12px;
+  border: 1px dashed var(--color-border);
+  border-radius: 8px;
+}
+
+.file-list,
+.mapping-values {
+  display: grid;
+  min-inline-size: 0;
+  gap: 8px;
+}
+
+.file-list > li,
+.mapping-row,
+.catalog-row {
+  display: flex;
+  align-items: end;
+  flex-wrap: wrap;
+  gap: 8px;
+  overflow-wrap: anywhere;
+}
+
+.catalog-row {
+  justify-content: space-between;
+}
+
+.file-list .thumbnail {
+  width: 80px;
+  height: 56px;
+  object-fit: contain;
+}
+
+.mapping-row .field {
+  flex: 1 1 160px;
+  min-width: 0;
+}
+
+.roi-compact {
+  width: 100%;
+  min-height: 0;
+  max-height: 145px;
+}
+
+.roi-compact img {
+  object-fit: contain;
+}
+
+.roi-compact .roi-box {
+  pointer-events: none;
+}
+
+.roi-loading {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+}
+
+.score-meaning {
+  display: block;
+}
+
+.region-evidence h3 {
+  margin: 12px 0 6px;
+  font-weight: 700;
+}
+
+.evidence-json,
+.review-note {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }

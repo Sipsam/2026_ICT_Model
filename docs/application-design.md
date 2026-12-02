@@ -94,7 +94,15 @@ DB 및 XLSX 추가분은 `app` extra로 제공한다. 모델 패키지와 CPU wh
 TanStack Query는 필터·cursor를 키에 포함하고 요청 취소 신호를 전달한다.
 변경 요청의 자동 재시도를 끄고 검토·가져오기 확정 후 읽기 캐시를 무효화한다.
 제출 상태는 백엔드의 `running`, `completed`, `interrupted`를 그대로 따르며 종료 후 폴링을 멈춘다.
-[대시보드 구조와 Step 15 연결 범위](inspection-dashboard.md#step-14-frontend-foundation)
+[대시보드 구조](inspection-dashboard.md#step-14-frontend-foundation)
+
+## Step 15 업무 화면
+
+이미지 제출, CSV/XLSX의 열·값 매핑 및 검증, 사람 검토와 리비전 이력,
+검사 이력 필터·내보내기, 제품·공정 관리와 통계 분석을 기존 업무 API에 연결했다.
+원본 ROI와 점수별 의미를 검사 상세에서 확인할 수 있다. 브라우저의 읽기와
+쓰기 요청은 기존 Vite 개발 프록시를 경유한다.
+[화면별 동작과 한계](inspection-dashboard.md#step-15-application-workflows)
 
 ## Step 16 정적 서빙 설계와 Step 13 운영 경계
 

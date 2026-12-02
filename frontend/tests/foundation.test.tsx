@@ -8,6 +8,7 @@ import { DataTable } from '../src/components/tables/data-table'
 import {
   api,
   downloadInspections,
+  exportFilename,
   readiness,
   responseData,
   responseError,
@@ -79,8 +80,17 @@ describe('HTTP transport', () => {
       .mockResolvedValueOnce(Response.json({ unexpected: true }))
     vi.stubGlobal('fetch', get)
     await expect(readiness()).resolves.toEqual(notReady)
-    expect(await downloadInspections('csv', {})).toMatchObject({ size: 12, type: 'text/csv;charset=utf-8' })
+    expect(await downloadInspections('csv', {})).toMatchObject({
+      blob: { size: 12, type: 'text/csv;charset=utf-8' },
+      filename: 'inspections.csv',
+    })
     await expect(downloadInspections('xlsx', {})).rejects.toMatchObject({ code: 'invalid_response' })
+  })
+
+  it('uses safe UTF-8 export names and rejects path separators', () => {
+    const name = '검사 이력.xlsx'
+    expect(exportFilename(`attachment; filename*=UTF-8''${encodeURIComponent(name)}`, 'xlsx')).toBe(name)
+    expect(exportFilename("attachment; filename*=UTF-8''..%2Fsample.csv", 'csv')).toBe('inspections.csv')
   })
 
   it('tracks an accepted submission with its existing idempotency key', async () => {

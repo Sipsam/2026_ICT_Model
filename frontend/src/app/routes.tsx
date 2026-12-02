@@ -19,7 +19,7 @@ const DefectTypesPage = lazy(() =>
   import('../features/reference-pages').then((mod) => ({ default: mod.DefectTypesPage })),
 )
 const ImportPage = lazy(() =>
-  import('../features/reference-pages').then((mod) => ({ default: mod.ImportPage })),
+  import('../features/import-page').then((mod) => ({ default: mod.ImportPage })),
 )
 const ModelsPage = lazy(() =>
   import('../features/reference-pages').then((mod) => ({ default: mod.ModelsPage })),

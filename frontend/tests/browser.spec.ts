@@ -217,6 +217,9 @@ test('synthetic EXIF orientation keeps original pixels under the ROI', async ({ 
   expect(right?.[0]).toBeLessThan(60)
 
   const row = page.getByRole('button', { name: '영역 1' })
+  const cells = page.getByRole('row').filter({ has: row }).getByRole('cell')
+  await expect(cells.nth(1)).toHaveText('유형 미확정 이상')
+  await expect(cells.nth(2)).toHaveText('10, 8, 46, 33')
   await row.focus()
   await expect(row).toHaveAttribute('aria-pressed', 'true')
   await expect(frame.locator('.crop-box')).toHaveAttribute('x', '8')
@@ -249,6 +252,57 @@ test('submission reload polls a running job and stops on interrupted', async ({ 
   const terminalRequestCount = requests
   await page.clock.runFor(5500)
   expect(requests).toBe(terminalRequestCount)
+})
+
+test('busy responses delay manual submission retries and preserve the key', async ({ page }) => {
+  await fixture(page)
+  await page.clock.install()
+  await page.route('**/api/v1/system', (route) =>
+    route.fulfill({
+      json: {
+        ...system,
+        limits: {
+          max_batch_size: 2,
+          max_image_bytes: 1_000_000,
+          max_request_bytes: 2_000_000,
+          max_dimension: 1000,
+          max_image_pixels: 1_000_000,
+        },
+      },
+    }),
+  )
+  await page.route('**/api/v1/processes?**', (route) =>
+    route.fulfill({ json: { items: [metadata], next_cursor: null } }),
+  )
+  const keys: (string | undefined)[] = []
+  await page.route('**/api/v1/inspection-submissions', (route) => {
+    keys.push(route.request().headers()['idempotency-key'])
+    return route.fulfill({
+      status: 429,
+      headers: { 'Retry-After': '8' },
+      json: {
+        request_id: 'fixture-busy',
+        error: { code: 'busy', message: 'The inspection API is busy. Retry later.' },
+      },
+    })
+  })
+  await page.goto('/inspection-management')
+  await page.getByLabel('검사 이미지 선택').setInputFiles(pcbFixture)
+  await page.getByLabel('제품', { exact: true }).selectOption(metadata.code)
+  await page.getByLabel('공정', { exact: true }).selectOption(metadata.code)
+  await page.getByLabel(/검사 일시/).fill('2026-01-15T10:30')
+  const submit = page.getByRole('button', { name: '검사 제출', exact: true })
+  await submit.click()
+  await expect(page.getByText('429 · busy')).toBeVisible()
+  await expect(submit).toBeDisabled()
+  expect(keys).toHaveLength(1)
+  await page.clock.fastForward(8000)
+  await expect(submit).toBeEnabled()
+  expect(keys).toHaveLength(1)
+  await submit.click()
+  await expect.poll(() => keys.length).toBe(2)
+  expect(keys[0]).toMatch(/^[0-9a-f-]{36}$/)
+  expect(keys[1]).toBe(keys[0])
 })
 
 test('loading, network failures and scoped empty states', async ({ page }) => {

@@ -49,7 +49,7 @@ Open `http://127.0.0.1:8000/docs` to use the API. `/ready` reports model
 readiness and `/api/v1/system` reports application and model status. The
 database and managed images persist across restarts. [Application API](docs/rest-api.md#v2-application-api-design)
 
-With the backend running, start the Step 14 React frontend in a second terminal
+With the backend running, start the React inspection application in a second terminal
 using Node.js 24.22.1 and npm 11.19.1.
 
 ```powershell
@@ -57,10 +57,10 @@ npm --prefix frontend ci
 npm --prefix frontend run dev
 ```
 
-Open **http://127.0.0.1:5173**. The dashboard, inspection history and detail,
-submission status lookup, and reference pages use the local API. Step 15 covers
-the full submission, import and review workflows. Step 16 integrates the static
-build with FastAPI. [Frontend runtime and checks](docs/runtime.md#step-14-frontend-runtime)
+Open **http://127.0.0.1:5173**. Use Settings to register a product and process,
+then submit images or map and import CSV/XLSX inspection records. Review stored
+results, filter the dashboard and history, and download CSV/XLSX exports.
+Step 16 integrates the static build with FastAPI. [Application workflows](docs/inspection-dashboard.md#step-15-application-workflows) · [Frontend runtime and checks](docs/runtime.md#step-15-browser-workflows)
 
 - [Install and configure the runtime](docs/runtime.md)
 - [Run individual workflow stages and reuse existing artifacts](docs/inspection-interface.md)

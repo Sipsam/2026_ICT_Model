@@ -162,6 +162,51 @@ It uses base `/`, same-origin API paths and system fonts. Step 16 adds the
 FastAPI static mounts and SPA fallback. The production build needs no Node
 server.
 
+## Step 15 browser workflows
+
+Run the normal frontend checks above. For live browser tests with a temporary
+SQLite database and deterministic synthetic predictors, start the fixture in
+a separate terminal from the repository root.
+
+```powershell
+.venv/Scripts/python.exe frontend/tests/live-fixture.py serve 8016
+```
+
+```powershell
+$env:ICT_FRONTEND_BACKEND_PORT = '8016'
+$env:ICT_FRONTEND_PYTHON = (Resolve-Path .venv/Scripts/python.exe).Path
+$env:ICT_BROWSER_CHANNEL = 'msedge'
+$env:ICT_FRONTEND_WORKFLOW = 'synthetic'
+npm --prefix frontend run test:browser -- --output test-results/step15-synthetic
+```
+
+Restart the synthetic fixture for a clean database. The workflow opens the
+actual API through Vite and parses downloaded CSV and XLSX files with Python
+and openpyxl. The default browser smoke suite uses routed fixtures.
+
+For the Windows CPU workflow, start the installed Portable Bundle against
+a fresh application root outside the repository. Supply both the explicit
+Workspace-relative Portable manifest and the expected bundle ID to `ict serve`.
+Use the actual loopback port as `ICT_FRONTEND_BACKEND_PORT`. Set
+`ICT_FRONTEND_WORKFLOW=cpu`, `ICT_FRONTEND_LIVE=1` and
+`ICT_CPU_IMAGE` to the path of an approved development PCB image. Run
+`npm --prefix frontend run test:browser -- --grep 'live FastAPI through Vite|browser image inspection' --output test-results/step15-cpu`.
+The image workflow creates one stored inspection and a marked workflow-test
+review in the isolated root. Keep local test screenshots and exports under
+the ignored `frontend/test-results` directory.
+
+The Step 15 Windows CPU run used the existing pinned P0 Portable Bundle and
+one development PCB image. Bundle startup took 72.57 seconds. The saved
+result was `defective` with `complete` execution and two original-image
+regions. The API recorded 27.495 seconds of inference. A marked human review
+created revision 1, and the before/after AI evidence matched. Filtered CSV
+and XLSX each contained the same image inspection and the updated human
+judgment. The initial test timed out on the later dashboard read. A read-only
+browser recheck against the same isolated database passed, including the
+dashboard, agreement, ROI thumbnail, analytics and model metadata. To repeat
+only the read checks against that workflow database, set `ICT_CPU_READS=1`
+and select the test named `Windows CPU stored inspection`.
+
 ## V2 Step 7.0 CPU and Linux CUDA setup
 
 Use Python 3.11 in a fresh environment on a provisioned Linux host. Select the wheel index after checking the actual architecture, distribution, NVIDIA driver and wheel support. PyTorch 2.9.1 publishes `cpu`, `cu126`, `cu128` and `cu130` with TorchVision 0.24.1. NVIDIA lists minor-version compatibility floors for CUDA 12.x and 13.x. Check the exact toolkit release and device requirements with the administrator. A driver family or the maximum CUDA version displayed by `nvidia-smi` alone cannot establish wheel and operator compatibility. [PyTorch wheels](https://pytorch.org/get-started/previous-versions/#v291) · [NVIDIA compatibility](https://docs.nvidia.com/deploy/cuda-compatibility/minor-version-compatibility.html)

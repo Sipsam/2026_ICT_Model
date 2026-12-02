@@ -28,12 +28,14 @@ export function OriginalImageOverlay({
   width,
   height,
   objects,
+  compact = false,
 }: {
   src?: string
   alt: string
   width?: number
   height?: number
   objects: NonNullable<Schema['InspectionDetail']['ai_evidence']>['objects']
+  compact?: boolean
 }) {
   const [failedSrc, setFailedSrc] = useState<string>()
   const [loadedSrc, setLoadedSrc] = useState<string>()
@@ -63,7 +65,15 @@ export function OriginalImageOverlay({
   return (
     <>
       {src && width && height && src !== failedSrc ? (
-        <div className="roi-frame" style={{ aspectRatio: width / height }}>
+        <div
+          className={`roi-frame${compact ? ' roi-compact' : ''}`}
+          style={{ aspectRatio: width / height }}
+        >
+          {!compact && loadedSrc !== src && (
+            <span className="roi-loading" role="status">
+              이미지 불러오는 중
+            </span>
+          )}
           <img
             src={src}
             width={width}
@@ -94,9 +104,13 @@ export function OriginalImageOverlay({
           )}
         </div>
       ) : (
-        <EmptyState message="원본 이미지가 없습니다." />
+        <EmptyState
+          message={
+            src && src === failedSrc ? '원본 이미지를 불러오지 못했습니다.' : '원본 이미지가 없습니다.'
+          }
+        />
       )}
-      {regions.length > 0 && (
+      {!compact && regions.length > 0 && (
         <div className="table-scroll" role="region" tabIndex={0} aria-label="검사 영역 표">
           <table>
             <caption className="sr-only">원본 픽셀 좌표와 영역별 AI 증거</caption>
@@ -104,13 +118,14 @@ export function OriginalImageOverlay({
               <tr>
                 <th scope="col">영역</th>
                 <th scope="col">유형</th>
+                <th scope="col">원본 박스 xyxy</th>
                 <th scope="col">크롭 xyxy</th>
                 <th scope="col">보정 분류 불량 점수</th>
                 <th scope="col">원시 이상 점수</th>
               </tr>
             </thead>
             <tbody>
-              {regions.map(({ id, crop, label, object }) => {
+              {regions.map(({ id, box, crop, label, object }) => {
                 const calibrated = object.classification?.calibrated_defect_score
                 const raw = object.anomaly?.raw_score
                 return (
@@ -127,6 +142,11 @@ export function OriginalImageOverlay({
                     <td>
                       {defectName(object.decision.defect_type) ??
                         (object.decision.rule === 'unknown_anomaly' ? '유형 미확정 이상' : '—')}
+                    </td>
+                    <td>
+                      {[box.x, box.y, box.x + box.width, box.y + box.height]
+                        .map((value) => Number(value.toFixed(3)))
+                        .join(', ')}
                     </td>
                     <td>{[crop.x, crop.y, crop.x + crop.width, crop.y + crop.height].join(', ')}</td>
                     <td>
@@ -145,7 +165,92 @@ export function OriginalImageOverlay({
           </table>
         </div>
       )}
+      {!compact &&
+        regions.map(
+          ({ id, label, object }) =>
+            id === active && <RegionEvidence key={id} label={label} object={object} />,
+        )}
     </>
+  )
+}
+
+type Region = NonNullable<Schema['InspectionDetail']['ai_evidence']>['objects'][number]
+const score = (value: unknown) => (typeof value === 'number' ? value : null)
+
+function RegionEvidence({ label, object }: { label: string; object: Region }) {
+  const values = [
+    [
+      '탐지 위치 신뢰도',
+      '탐지기가 원본에서 영역 위치에 부여한 점수',
+      object.detector.raw_score,
+      'ratio',
+    ],
+    ['보정 위치 근거', '영역 위치에 대한 보정 점수', object.detector.calibrated_score, 'ratio'],
+    [
+      '보정 분류 불량 점수',
+      '보정된 분류 출력에서 정상 클래스 점수를 뺀 값',
+      object.classification?.calibrated_defect_score,
+      'ratio',
+    ],
+    [
+      '원시 이상 점수',
+      'PatchCore가 산출한 이상 점수. 단위는 모델에 따라 결정됩니다.',
+      object.anomaly?.raw_score,
+      'raw',
+    ],
+    ['보정 이상 근거', '이상 점수의 로지스틱 보정 결과', object.anomaly?.calibrated_score, 'ratio'],
+    [
+      '정상 분위수',
+      '정상 참조 분포에서 원시 점수의 상대 위치',
+      object.anomaly?.normal_quantile,
+      'ratio',
+    ],
+  ] as const
+  const classes = object.classification?.class_order
+  const scores = object.classification?.class_scores
+  const prediction = object.classification?.predicted_class
+  return (
+    <section className="region-evidence" aria-label={`${label} 판정 근거`}>
+      <h3>{label} 판정 근거</h3>
+      <dl className="definition-list">
+        {values.map(([name, meaning, value, kind]) => (
+          <div key={name}>
+            <dt>
+              <span title={meaning}>{name}</span>
+              <small className="score-meaning">{meaning}</small>
+            </dt>
+            <dd>
+              <ScoreDisplay value={score(value)} kind={kind} />
+            </dd>
+          </div>
+        ))}
+        <div>
+          <dt>분류 출력</dt>
+          <dd>{prediction === 'normal' ? '정상' : (defectName(prediction) ?? '—')}</dd>
+        </div>
+        {Array.isArray(classes) &&
+          Array.isArray(scores) &&
+          classes.map(
+            (name, index) =>
+              typeof name === 'string' && (
+                <div key={index}>
+                  <dt>{name === 'normal' ? '정상' : (defectName(name) ?? name)} 클래스 점수</dt>
+                  <dd>
+                    <ScoreDisplay value={score(scores[index])} kind="ratio" />
+                  </dd>
+                </div>
+              ),
+          )}
+        <div>
+          <dt>영역 판정 규칙</dt>
+          <dd>{typeof object.decision.rule === 'string' ? object.decision.rule : '—'}</dd>
+        </div>
+      </dl>
+      <details>
+        <summary>영역 원본 근거</summary>
+        <pre className="evidence-json">{JSON.stringify(object, null, 2)}</pre>
+      </details>
+    </section>
   )
 }
 

@@ -40,6 +40,10 @@ def jpeg_or_png(fmt="PNG", size=(12, 8), **options):
 
 @pytest.fixture
 def visual_fixture(tmp_path, monkeypatch):
+    return make_visual_fixture(tmp_path, monkeypatch)
+
+
+def make_visual_fixture(tmp_path, monkeypatch, *, capture_delay=0):
     started, release = Event(), Event()
     config = VisualConfig.model_validate({
         "draft": "data/interim/fixture", "dataset_identity": PIN,
@@ -52,6 +56,8 @@ def visual_fixture(tmp_path, monkeypatch):
     })
 
     def capture(pixels, request_id, **options):
+        if capture_delay:
+            sleep(capture_delay)
         if request_id == "blocked":
             started.set()
             assert release.wait(5)

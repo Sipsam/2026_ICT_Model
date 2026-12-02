@@ -21,6 +21,7 @@ import * as Dialog from '@radix-ui/react-dialog'
 import { Suspense, useEffect, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router'
 import { systemQuery } from '../../lib/query'
+import { useLatestSubmission, useSubmission } from '../../lib/submission'
 import { LoadingState } from '../common/presentation'
 import { Button } from '../ui/primitives'
 
@@ -111,6 +112,11 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
   )
 }
 
+function SubmissionTracker() {
+  useSubmission(useLatestSubmission())
+  return null
+}
+
 export function Shell() {
   const [open, setOpen] = useState(false)
   const { pathname } = useLocation()
@@ -128,6 +134,7 @@ export function Shell() {
 
   return (
     <div className="shell">
+      <SubmissionTracker />
       <a className="skip-link" href="#main-content">
         본문으로 건너뛰기
       </a>
