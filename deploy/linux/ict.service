@@ -16,7 +16,7 @@ Environment=XDG_CACHE_HOME=/var/lib/ict/cache
 Environment=HF_HUB_OFFLINE=1
 Environment=TRANSFORMERS_OFFLINE=1
 Environment=PYTHONUNBUFFERED=1
-ExecStart=/opt/ict/current/venv/bin/ict --workspace /var/lib/ict/model-workspace serve --host 127.0.0.1 --port 8000 --app-root /var/lib/ict/app --frontend-dist /opt/ict/current/repository/frontend/dist --public-host ${ICT_PUBLIC_HOST} --proxy-token-file %d/proxy-token --torch-interop-threads 1
+ExecStart=/bin/sh -ec 'repo=$$(pwd -P); exec "$$repo/../venv/bin/ict" --workspace /var/lib/ict/model-workspace serve --host 127.0.0.1 --port 8000 --app-root /var/lib/ict/app --frontend-dist "$$repo/frontend/dist" --public-host "$$ICT_PUBLIC_HOST" --proxy-token-file %d/proxy-token --torch-interop-threads 1'
 Restart=on-failure
 RestartSec=15s
 TimeoutStartSec=4min
