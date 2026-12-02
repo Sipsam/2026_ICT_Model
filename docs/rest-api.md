@@ -212,6 +212,23 @@ Model API는 기존 오류 envelope를 유지한다. App API도 `{request_id, er
 
 CSV는 UTF-8 BOM으로 인용/이스케이프를 적용하고, 신뢰되지 않은 텍스트에서 `= + - @`, 제어문자, 앞 공백이나 유니코드 변종을 통한 수식 시작을 무력화한다. XLSX는 같은 사용자 값을 명시적 문자열 셀로 쓰고 링크나 수식을 생성하지 않는다. 헤더와 다운로드 이름은 서버가 정한다. 이미지 조회는 검사 ID → DB descriptor → 검증된 서비스 소유 파일 순으로 찾으며 경로를 요청에서 받지 않는다. 확장자, 정규 경로와 링크를 검증하고 MIME 고정과 `nosniff`를 적용한다. [스토리지·중복 정책](inspection-database.md#transactions-and-recovery)
 
+### Integrated static serving
+
+`ict serve` exposes the model API. Add `--app-root <absolute-app-root>` for
+the application API, then `--frontend-dist <absolute-build-root>` to serve
+the Vite build on the same origin and port. The frontend option requires
+the application option. Both API modes can start without a frontend build.
+
+The same FastAPI routes serve `/health`, `/ready`, `/v1`, `/api/v1`, and
+OpenAPI documentation. Unknown API paths return structured JSON 404.
+Registered UI routes accept GET and HEAD and return the entry document with
+`Cache-Control: no-cache`. Manifest-listed hashed assets under `/assets`
+use `public, max-age=31536000, immutable`. Missing assets and unregistered
+UI paths return HTTP 404. API responses and managed inspection images use
+`no-store`. The loopback server checks Host, peer, and Origin. Integrated
+application mutations under `/api/v1` require the exact server Origin. The
+model API retains its existing loopback client contract. See [runtime](runtime.md#step-16-integrated-web-runtime).
+
 ### Step 13 requests and responses
 
 The running server publishes the Pydantic contracts at `/openapi.json` and

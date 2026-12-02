@@ -10,24 +10,34 @@ from tempfile import TemporaryDirectory
 from openpyxl import Workbook, load_workbook
 
 
-def serve(port):
+def serve(port, frontend_dist=None):
     import uvicorn
     from pytest import MonkeyPatch
 
+    from ict_pipeline.app.db.models import submission
     from ict_pipeline.app.db.session import Database
+    from ict_pipeline.app.schemas import now
     from ict_pipeline.app.settings import AppSettings
 
     sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tests"))
     from test_visual_api import make_visual_fixture
 
-    with TemporaryDirectory(prefix="ict-step15-browser-") as root, MonkeyPatch.context() as patch:
+    with TemporaryDirectory(prefix="ict-browser-") as root, MonkeyPatch.context() as patch:
         root = Path(root)
         settings = AppSettings(root=root / "app")
         settings.ensure_layout()
         db = Database(settings)
         db.upgrade()
+        if frontend_dist is not None:
+            # Simulate persisted work left by a stopped process. The real lifespan recovers it.
+            with db.transaction(write=True) as connection:
+                connection.execute(submission.insert().values(
+                    id="85e57c71-b482-4ccf-b204-8b84d48bcb9d", idempotency_key="interrupted-fixture",
+                    request_sha256="a" * 64, state="running", item_count=1,
+                    completed_count=0, created_at=now(), updated_at=now(), result_json="[]",
+                ))
         db.engine.dispose()
-        app, _, _, _ = make_visual_fixture(root, patch, capture_delay=2)(settings)
+        app, _, _, _ = make_visual_fixture(root, patch, capture_delay=3)(settings, frontend_dist)
         uvicorn.run(app, host="127.0.0.1", port=port, log_level="warning")
 
 
@@ -61,9 +71,10 @@ def main():
     parser.add_argument("action", choices=("serve", "image", "xlsx", "records"))
     parser.add_argument("target")
     parser.add_argument("stamp", nargs="?")
+    parser.add_argument("--frontend-dist", type=Path)
     args = parser.parse_args()
     if args.action == "serve":
-        serve(int(args.target))
+        serve(int(args.target), args.frontend_dist)
         return
     path = Path(args.target)
     if args.action == "image":

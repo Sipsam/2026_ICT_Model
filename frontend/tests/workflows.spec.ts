@@ -1,4 +1,4 @@
-﻿import { expect, test, type Page, type TestInfo } from '@playwright/test'
+﻿import { expect, test, type APIRequestContext, type Page, type TestInfo } from '@playwright/test'
 import { execFileSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { readFile } from 'node:fs/promises'
@@ -11,7 +11,6 @@ expect.configure({ timeout: 15_000 })
 const fixture = fileURLToPath(new URL('./live-fixture.py', import.meta.url))
 const python = process.env.ICT_FRONTEND_PYTHON ?? 'python'
 const app = '/api/v1'
-const origin = { Origin: 'http://127.0.0.1:5173' }
 const screenshot = (page: Page, info: TestInfo, name: string) =>
   page.screenshot({
     path: info.outputPath(`${mode}-${name}.png`),
@@ -34,9 +33,32 @@ async function exportRows(page: Page, info: TestInfo, extension: 'csv' | 'xlsx')
   >[]
 }
 
+async function measureReads(request: APIRequestContext, id: string, phase: string) {
+  const endpoints = [
+    '/health',
+    '/ready',
+    `${app}/system`,
+    `${app}/inspection-submissions/${id}`,
+    `${app}/dashboard`,
+  ]
+  return Promise.all(
+    endpoints.map(async (path) => {
+      const start = performance.now()
+      let status: number | string
+      try {
+        status = (await request.get(path, { timeout: 5000 })).status()
+      } catch {
+        status = 'timeout/error'
+      }
+      return { phase, path: path.replace(id, '{id}'), status, ms: Math.round(performance.now() - start) }
+    }),
+  )
+}
+
 test('browser image inspection, review, persistence and filtered exports', async ({
   page,
   request,
+  baseURL,
 }, info) => {
   test.skip(
     cpuReads || (mode !== 'synthetic' && mode !== 'cpu'),
@@ -44,6 +66,14 @@ test('browser image inspection, review, persistence and filtered exports', async
   )
   test.setTimeout(180_000)
   const real = mode === 'cpu'
+  const integrated = Boolean(process.env.ICT_FRONTEND_INTEGRATED_PORT)
+  const origin = { Origin: new URL(baseURL!).origin }
+  const offOrigin: string[] = []
+  page.on('request', (entry) => {
+    const target = new URL(entry.url())
+    if (['http:', 'https:'].includes(target.protocol) && target.origin !== origin.Origin)
+      offOrigin.push(target.origin)
+  })
   const image = real ? process.env.ICT_CPU_IMAGE : info.outputPath('input.png')
   if (!image) throw new Error('Set ICT_CPU_IMAGE to the verified development image.')
   if (!real) execFileSync(python, [fixture, 'image', image])
@@ -53,7 +83,14 @@ test('browser image inspection, review, persistence and filtered exports', async
   ).toBe(403)
   expect((await request.post(`${app}/products`, { data: {} })).status()).toBe(403)
   await page.setViewportSize({ width: 1440, height: 960 })
-  await page.goto('/')
+  const entry = await page.goto('/')
+  if (integrated) {
+    expect(entry?.headers()['cache-control']).toBe('no-cache')
+    const js = await page.locator('script[type=module]').getAttribute('src')
+    const asset = await request.get(js!)
+    expect(asset.headers()['cache-control']).toBe('public, max-age=31536000, immutable')
+    expect((await request.get('/api/v1/system')).headers()['cache-control']).toBe('no-store')
+  }
   await expect(page.getByText('조회 기간에 검사 기록이 없습니다.')).toBeVisible()
   await screenshot(page, info, 'empty-dashboard')
 
@@ -107,12 +144,23 @@ test('browser image inspection, review, persistence and filtered exports', async
   const initial = (await response.json()) as Schema['Submission']
   expect(initial.state).toBe('running')
   expect(response.headers().location).toBe(`${app}/inspection-submissions/${initial.id}`)
+  const during = real && integrated ? measureReads(request, initial.id, 'during') : undefined
+  if (!real && integrated) {
+    const busy = await request.post('/v1/predictions')
+    expect(busy.status()).toBe(429)
+    expect((await busy.json()).error.code).toBe('busy')
+  }
   await expect(page.getByText(/처리 중 · 처리/)).toBeVisible()
   await screenshot(page, info, 'running')
   await nav(page, '대시보드')
   await nav(page, '검사 관리')
   await page.reload()
   await expect(page.getByText(/처리 완료 · 처리/)).toBeVisible({ timeout: 150_000 })
+  if (during) {
+    const reads = [...(await during), ...(await measureReads(request, initial.id, 'after'))]
+    console.log(JSON.stringify({ inference_reads: reads }))
+    expect(reads.every((read) => read.status === 200)).toBeTruthy()
+  }
   if (!real) await expect(page.getByText('unsupported_image_format', { exact: false })).toBeVisible()
   const status = (await (
     await request.get(`${app}/inspection-submissions/${initial.id}`)
@@ -123,7 +171,9 @@ test('browser image inspection, review, persistence and filtered exports', async
   const path = `${app}/inspections/${inspectionId}`
   const before = (await (await request.get(path)).json()) as Schema['InspectionDetail']
   expect(before.ai_evidence?.objects.length).toBeGreaterThan(0)
-  expect((await request.get(`${path}/image`)).ok()).toBeTruthy()
+  const original = await request.get(`${path}/image`)
+  expect(original.ok()).toBeTruthy()
+  expect(original.headers()['cache-control']).toBe('no-store')
   await page.getByRole('link', { name: '검사 상세', exact: true }).click()
   await page.getByRole('button', { name: '영역 1', exact: true }).click()
   await expect(page.locator('.roi-frame svg .roi-box').first()).toBeVisible()
@@ -154,6 +204,8 @@ test('browser image inspection, review, persistence and filtered exports', async
   const after = (await (await request.get(path)).json()) as Schema['InspectionDetail']
   expect(after.ai_evidence).toEqual(before.ai_evidence)
   expect(after.human_final_judgment).toBe('normal')
+  const reviews = await request.get(`${path}/reviews`)
+  expect((await reviews.json()).items).toHaveLength(real ? 1 : 2)
   await screenshot(page, info, 'review')
 
   await nav(page, '데이터 관리')
@@ -173,6 +225,7 @@ test('browser image inspection, review, persistence and filtered exports', async
     })
   }
   await verifyViews(page, info, after)
+  expect(offOrigin).toEqual([])
   if (!real) {
     await page.setViewportSize({ width: 1440, height: 960 })
     await page.goto('/settings')
@@ -239,6 +292,20 @@ async function verifyViews(page: Page, info: TestInfo, row: Schema['InspectionSu
   }
 }
 
+test('integrated browser restores a submission interrupted on server startup', async ({
+  page,
+  request,
+}) => {
+  test.skip(mode !== 'synthetic' || !process.env.ICT_FRONTEND_INTEGRATED_PORT)
+  const id = '85e57c71-b482-4ccf-b204-8b84d48bcb9d'
+  const submission = await request.get(`${app}/inspection-submissions/${id}`)
+  expect((await submission.json()).state).toBe('interrupted')
+  await page.goto(`/inspection-management?submission=${id}`)
+  await expect(page.getByText(/중단됨 · 처리/)).toBeVisible()
+  await page.reload()
+  await expect(page.getByText(/중단됨 · 처리/)).toBeVisible()
+})
+
 test('Windows CPU stored inspection and aggregate views', async ({ page, request }, info) => {
   test.skip(mode !== 'cpu' || !cpuReads, 'Optional read-only recheck against the CPU workflow database.')
   test.setTimeout(90_000)
@@ -255,9 +322,11 @@ test('Windows CPU stored inspection and aggregate views', async ({ page, request
 test('live CSV and XLSX mapping, validation, duplicates and filtered downloads', async ({
   page,
   request,
+  baseURL,
 }, info) => {
   test.skip(mode !== 'synthetic', 'Needs the synthetic predictor isolated FastAPI instance.')
   test.setTimeout(90_000)
+  const origin = { Origin: new URL(baseURL!).origin }
   const stamp = new Date().toISOString()
   const baseline = (await (await request.get(`${app}/dashboard`)).json()) as Schema['Dashboard']
   for (const [kind, code] of [
@@ -279,6 +348,18 @@ test('live CSV and XLSX mapping, validation, duplicates and filtered downloads',
   const xlsx = info.outputPath('source.xlsx')
   execFileSync(python, [fixture, 'xlsx', xlsx, stamp])
   await page.setViewportSize({ width: 1440, height: 960 })
+  const invalid = await request.post(`${app}/imports`, {
+    headers: { ...origin, 'Idempotency-Key': 'invalid-spreadsheet-fixture' },
+    multipart: {
+      file: {
+        name: 'invalid.xlsx',
+        mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        buffer: Buffer.from('invalid workbook'),
+      },
+    },
+  })
+  expect(invalid.status()).toBe(422)
+  expect((await invalid.json()).error.code).toBe('invalid_spreadsheet')
   for (const extension of ['csv', 'xlsx'] as const) {
     await page.goto('/data-import')
     await page
@@ -313,14 +394,10 @@ test('live CSV and XLSX mapping, validation, duplicates and filtered downloads',
     await screenshot(page, info, `${extension}-mapping`)
     await page.getByRole('button', { name: '매핑 검증' }).click()
     await expect(
-      page
-        .getByRole('status')
-        .filter({
-          hasText:
-            extension === 'csv'
-              ? '유효 신규 2행 · 오류 0행 · 동일 중복 1행'
-              : '유효 신규 1행 · 오류 0행',
-        }),
+      page.getByRole('status').filter({
+        hasText:
+          extension === 'csv' ? '유효 신규 2행 · 오류 0행 · 동일 중복 1행' : '유효 신규 1행 · 오류 0행',
+      }),
     ).toBeVisible()
     await screenshot(page, info, `${extension}-validation`)
     if (extension === 'xlsx') {
@@ -359,6 +436,16 @@ test('live CSV and XLSX mapping, validation, duplicates and filtered downloads',
         .filter({ hasText: extension === 'csv' ? '저장 2건 · 동일 중복 건너뜀 1건' : '저장 1건' }),
     ).toBeVisible()
   }
+  const first = await request.get(`${app}/inspections?source_kind=spreadsheet&limit=1`)
+  const firstPage = await first.json()
+  expect(firstPage.items).toHaveLength(1)
+  expect(firstPage.next_cursor).toBeTruthy()
+  const next = await request.get(`${app}/inspections`, {
+    params: { source_kind: 'spreadsheet', limit: 1, cursor: firstPage.next_cursor },
+  })
+  const nextPage = await next.json()
+  expect(nextPage.items).toHaveLength(1)
+  expect(nextPage.items[0].id).not.toBe(firstPage.items[0].id)
   await page.getByRole('link', { name: '외부 가져오기 검사 이력' }).click()
   await expect(page.getByRole('cell', { name: '외부 가져오기', exact: true })).toHaveCount(3)
   await page.getByRole('region', { name: '검사 이력' }).getByRole('link').first().click()

@@ -86,11 +86,11 @@ def make_visual_fixture(tmp_path, monkeypatch, *, capture_delay=0):
         return manifest, inspector
 
     monkeypatch.setattr(visual_app, "load_bundle", load)
-    def create(app_settings=None):
+    def create(app_settings=None, frontend_dist=None):
         app = visual_app.create_visual_app(Workspace(tmp_path / "model"), "ignored", resources,
                                            limits=visual_app.VisualUploadSettings(max_dimension=20, max_batch_size=2,
                                                                                    max_request_bytes=2048),
-                                           app_settings=app_settings)
+                                           app_settings=app_settings, frontend_dist=frontend_dist)
         return app, initialized, started, release
 
     return create

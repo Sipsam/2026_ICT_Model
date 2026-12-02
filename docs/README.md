@@ -9,7 +9,7 @@
 | Compare runs, evaluate compositions, calibrate and select policy | [Independent evaluation](models.md#v2-independent-evaluation-and-calibration) ? [Composition evaluation](models.md#v2-end-to-end-composition-evaluation) |
 | Verify a bundle and use the model or integrated API | [Bundle and REST API](rest-api.md#v2-visual-inspection-api) |
 | Review the Task 2 requirements, unified architecture, install plan and milestones | [Step 11 application design](application-design.md) |
-| Run the local inspection backend and frontend | [Frontend runtime](runtime.md#step-14-frontend-runtime) · [Step 15 workflows](inspection-dashboard.md#step-15-application-workflows) · [Browser tests](runtime.md#step-15-browser-workflows) · [Application API](rest-api.md#v2-application-api-design) · [Database](inspection-database.md#v2-application-schema) |
+| Run the local inspection backend and frontend | [Integrated runtime](runtime.md#step-16-integrated-web-runtime) · [Vite development](runtime.md#step-14-frontend-runtime) · [Step 15 workflows](inspection-dashboard.md#step-15-application-workflows) · [Browser tests](runtime.md#step-15-browser-workflows) · [Application API](rest-api.md#v2-application-api-design) · [Database](inspection-database.md#v2-application-schema) |
 | Package the selected models for offline inference | [Portable Inference Bundle export and distribution](artifact-management.md#v2-portable-inference-bundle-design) |
 | Review performance and external generalization | [Research delivery](gpu-training-pilot.md#v2-step-10-research-delivery) ? [Step 9 diagnostics](gpu-training-pilot.md#v2-step-9-external-generalization) |
 | Diagnose installation, Workspace or inference failures | [Troubleshooting](troubleshooting.md) ? [Licenses](licenses.md) |

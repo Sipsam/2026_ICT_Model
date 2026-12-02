@@ -4,7 +4,7 @@ Step 11에서 설계를 확정했고 Step 12에서 Portable Bundle, Step 13에�
 
 Step 12의 모델 API는 설치된 기본 P0와 명시적으로 선택한 Portable 또는 Research Bundle을 사용한다.
 학습 Workspace가 없는 환경의 설치와 시작 명령은 [Portable Bundle 설치](artifact-management.md#install-and-run-offline)를 참조한다.
-`--app-root`는 업무 API를 활성화한다. `--frontend-dist`와 정적 화면 연결은 Step 16 범위다.
+`--app-root`는 업무 API를 활성화한다. `--frontend-dist`를 함께 지정하면 같은 FastAPI에서 Vite Production Build를 서빙한다.
 
 ## 과제 2 요구사항과 검증
 
@@ -48,7 +48,7 @@ src/ict_pipeline/
 tests/                    기존 회귀 및 신규 앱 통합 테스트
 ```
 
-하나의 `ict serve`가 하나의 FastAPI 팩터리를 사용해 Uvicorn 단일 프로세스·워커·HTTP 포트(기본 `127.0.0.1:8000`)를 실행한다. 기존 옵션만 쓰면 모델 API 모드다. Step 13 통합 모드는 절대 경로를 받는 `--app-root`로 활성화한다. Step 16의 `--frontend-dist`는 `--app-root`를 요구하며 빌드 manifest와 `index.html`을 검사할 예정이다. 개발용 API 모드에서 UI 경로는 404다. 모델 초기화 실패 시 기존 `/ready`는 503이고 DB가 준비된 통합 앱의 이력·검토·가져오기는 사용 가능하다. 잘못된 DB revision은 통합 모드 시작 오류다.
+하나의 `ict serve`가 하나의 FastAPI 팩터리를 사용해 Uvicorn 단일 프로세스·워커·HTTP 포트(기본 `127.0.0.1:8000`)를 실행한다. 기존 옵션만 쓰면 모델 API 모드다. `--app-root`로 업무 API 모드를 활성화한다. `--frontend-dist`와 `--app-root`는 절대 경로를 받는다. 두 옵션을 함께 지정하면 서버가 모델을 초기화하기 전에 빌드 manifest, `index.html` 및 참조 자산을 검증한다. API 모드에서 UI 경로는 404다. 모델 초기화 실패 시 기존 `/ready`는 503이고 DB가 준비된 통합 앱의 이력·검토·가져오기는 사용 가능하다. 잘못된 DB revision은 통합 모드 시작 오류다.
 
 ```mermaid
 flowchart LR
@@ -106,9 +106,9 @@ TanStack Query는 필터·cursor를 키에 포함하고 요청 취소 신호를 
 
 ## Step 16 정적 서빙 설계와 Step 13 운영 경계
 
-API, 상태, OpenAPI와 문서 경로를 먼저 등록한다. `app.frontend`는 프로젝트 모듈이다. Vite base는 `/`이며 빌드에 포함된 해시 assets만 `/assets`의 StaticFiles로 마운트한다. 서버는 루트와 Router에 등록된 SPA 경로에서만 HTML을 제공한다. GET/HEAD HTML 탐색, 직접 링크 및 새로고침을 지원한다. `/api`, `/v1`, `/health`, `/ready`, `/docs`, `/redoc`, `/openapi.json` 및 정적 경로는 fallback에서 제외한다. 없는 API나 asset은 HTTP 404다. `index.html`은 `no-cache`, 해시 리소스는 `public, max-age=31536000, immutable`, API와 검사 이미지는 `no-store`다. 현재 HTTP middleware의 일괄 `no-store`를 정적 응답에만 범위를 제한해 조정한다.
+API, 상태, OpenAPI와 문서 경로를 먼저 등록한다. `app.frontend`는 프로젝트 모듈이다. Vite base는 `/`이며 빌드에 포함된 해시 assets만 `/assets`의 StaticFiles로 마운트한다. 서버는 루트와 Router에 등록된 SPA 경로에서만 HTML을 제공한다. GET/HEAD HTML 탐색, 직접 링크 및 새로고침을 지원한다. `/api`, `/v1`, `/health`, `/ready`, `/docs`, `/redoc`, `/openapi.json` 및 정적 경로는 fallback에서 제외한다. 서버에 직접 요청한 미등록 UI 경로, 없는 API 및 자산은 구조화된 HTTP 404다. 브라우저 내 Router가 미등록 경로를 만나면 기존 오류 화면을 표시한다. `index.html`은 `no-cache`, 해시 리소스는 `public, max-age=31536000, immutable`, API와 검사 이미지는 `no-store`다. HTTP middleware는 검증된 정적 응답에만 정적 캐시 정책을 적용한다.
 
-빌드 root와 Workspace는 실행 위치와 독립적으로 지정한다. StaticFiles의 symlink 추적은 끄고 index/manifest와 빌드 경로를 검증한다. 사용자 저장소는 정적 root 밖에 둔다. 브라우저는 상대 API 경로로 같은 origin을 사용한다. 개발 Vite는 loopback에 띄우고 API와 상태 경로를 FastAPI로 프록시한다. 프록시는 Host를 대상 loopback으로 맞추고 신뢰하는 개발 origin만 검사해 일치하는 target Origin을 전달한다. 공개 CORS는 추가하지 않는다.
+빌드 root와 Workspace는 실행 위치와 독립적으로 지정한다. `app.frontend`는 manifest에 등록된 해시 자산만 허용하고 링크와 재분석 지점을 거부한다. 빌드와 업무 데이터 및 모델 Workspace는 서로 분리하며 실행 중 검증된 빌드 파일을 고정한다. 브라우저는 상대 API 경로로 같은 origin을 사용한다. 개발 Vite는 loopback에 띄우고 API와 상태 경로를 FastAPI로 프록시한다. 프록시는 Host를 대상 loopback으로 맞추고 신뢰하는 개발 origin만 검사해 일치하는 target Origin을 전달한다. 공개 CORS는 추가하지 않는다.
 
 MVP는 로컬 OS 사용자 한 명이 운영하며 사용자 계정·역할 관리 화면은 범위 밖이다. 감사 행의 actor는 서버 설정의 로컬 운영자 식별자다. 사용자별 신원 확인은 외부 접근 단계의 조건이다. 통합 모드는 loopback 전용이며 현행 peer/Host/Origin 검사에 더해 브라우저 변경 요청의 same-origin을 확인한다. 기존 모델 API 단독 모드의 bind 계약은 [현행 설명](rest-api.md#errors-and-operating-limits)을 따른다. 통합 모드의 외부 허용은 별도 검증된 인증·TLS·접근 제한·보안 검증이 생긴 뒤 다룬다. 연구 자격은 `research_only=true`, `deployment_eligible=false`다.
 

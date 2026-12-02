@@ -205,6 +205,7 @@ def serve_command(
     max_batch_size: Annotated[int, typer.Option(min=1, max=32)] = 8,
     max_dimension: Annotated[int, typer.Option(min=1, max=25_000_000)] = 8192,
     app_root: Annotated[Path | None, typer.Option(help="Absolute root enabling the local inspection application.")] = None,
+    frontend_dist: Annotated[Path | None, typer.Option(help="Absolute Vite build root. Requires --app-root.")] = None,
     log_level: Annotated[str, typer.Option(help="Uvicorn log level.")] = "info",
 ) -> None:
     """Serve one visual bundle with a single serialized inference worker."""
@@ -213,9 +214,12 @@ def serve_command(
 
         from ..api.settings import is_loopback
         from ..api.visual_app import VisualUploadSettings, create_visual_app
+        from ..app.frontend import FrontendBuildError
 
         if log_level not in uvicorn.config.LOG_LEVELS:
             raise typer.BadParameter("Choose a Uvicorn log level.", param_hint="--log-level")
+        if frontend_dist is not None and app_root is None:
+            raise typer.BadParameter("--frontend-dist requires --app-root.", param_hint="--frontend-dist")
         workspace, resources, credentials = visual_context(ctx)
         if bundle is None and expected_bundle_id is not None:
             raise typer.BadParameter("--expected-bundle-id requires --bundle.")
@@ -234,8 +238,11 @@ def serve_command(
             if not is_loopback(host):
                 raise typer.BadParameter("The inspection application requires a loopback host.", param_hint="--host")
             settings = AppSettings.load(app_root)
-        app = create_visual_app(workspace, bundle, resources, expected_id=expected_bundle_id, limits=limits,
-                                loopback_only=is_loopback(host), app_settings=settings)
+        try:
+            app = create_visual_app(workspace, bundle, resources, expected_id=expected_bundle_id, limits=limits,
+                                    loopback_only=is_loopback(host), app_settings=settings, frontend_dist=frontend_dist)
+        except FrontendBuildError as exc:
+            raise typer.BadParameter(str(exc), param_hint="--frontend-dist") from None
         uvicorn.run(app, host=host, port=port, workers=1, access_log=False, proxy_headers=False, lifespan="on",
                     log_level=log_level, limit_concurrency=32, timeout_keep_alive=5)
     except ImportError:

@@ -6,6 +6,7 @@ from contextlib import AsyncExitStack, asynccontextmanager
 from dataclasses import dataclass
 from math import isfinite
 from numbers import Integral, Real
+from pathlib import Path
 from time import perf_counter
 from typing import TYPE_CHECKING, Literal
 
@@ -312,8 +313,11 @@ def _load_configured_bundle(workspace, reference, resources, expected_id):
 def create_visual_app(
     workspace: Workspace, reference: str | None, resources: ResourceSettings, *,
     expected_id: str | None = None, limits: VisualUploadSettings = VisualUploadSettings(), loopback_only: bool = False,
-    app_settings: "AppSettings | None" = None,
+    app_settings: "AppSettings | None" = None, frontend_dist: Path | None = None,
 ) -> FastAPI:
+    if frontend_dist is not None and app_settings is None:
+        raise ValueError("Frontend serving requires an application root.")
+
     @asynccontextmanager
     async def lifespan(app: FastAPI):
         admission = InferenceAdmission()
@@ -377,13 +381,17 @@ def create_visual_app(
         try:
             if loopback_only or app_settings is not None:
                 host = request.headers.get("host")
-                origin = request.headers.get("origin")
+                origins = request.headers.getlist("origin")
+                local_origin = [f"{request.scope['scheme']}://{host}"]
+                path = request.scope["path"]
+                app_mutation = (frontend_dist is not None and request.method not in {"GET", "HEAD", "OPTIONS"}
+                                and (path == "/api/v1" or path.startswith("/api/v1/")))
                 try:
                     local_host = bool(host and is_loopback(request.url.hostname or ""))
                 except (UnicodeError, ValueError):
                     local_host = False
                 if (not local_host or request.client is None or not is_loopback(request.client.host)
-                        or (origin is not None and origin != f"{request.scope['scheme']}://{host}")):
+                        or ((origins or app_mutation) and origins != local_origin)):
                     raise APIError("local_access_required")
             requested = request.headers.getlist("x-request-id")
             if requested:
@@ -399,7 +407,8 @@ def create_visual_app(
             logger.error("Visual HTTP request failed (%s)", type(exc).__name__)
             response = APIError("internal_error").response(request.state.request_id)
         response.headers["X-Request-ID"] = request.state.request_id
-        response.headers["Cache-Control"] = "no-store"
+        cache = getattr(request.state, "frontend_cache_control", "no-store")
+        response.headers["Cache-Control"] = cache if response.status_code in (200, 206, 304) else "no-store"
         return response
 
     @app.exception_handler(APIError)
@@ -461,4 +470,8 @@ def create_visual_app(
         from ..app.routes import install_routes
 
         install_routes(app, app_settings, limits)
+        if frontend_dist is not None:
+            from ..app.frontend import install_frontend
+
+            install_frontend(app, frontend_dist, app_root=app_settings.root, model_root=workspace.root)
     return app

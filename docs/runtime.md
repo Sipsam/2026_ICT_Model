@@ -158,9 +158,7 @@ Submission status is restorable from the route or session ID. See the
 [inspection dashboard](inspection-dashboard.md#step-14-frontend-foundation).
 
 The build emits `frontend/dist/index.html`, hashed assets and a Vite manifest.
-It uses base `/`, same-origin API paths and system fonts. Step 16 adds the
-FastAPI static mounts and SPA fallback. The production build needs no Node
-server.
+It uses base `/`, same-origin API paths and system fonts. [Serve the build from FastAPI](#step-16-integrated-web-runtime).
 
 ## Step 15 browser workflows
 
@@ -190,7 +188,7 @@ Workspace-relative Portable manifest and the expected bundle ID to `ict serve`.
 Use the actual loopback port as `ICT_FRONTEND_BACKEND_PORT`. Set
 `ICT_FRONTEND_WORKFLOW=cpu`, `ICT_FRONTEND_LIVE=1` and
 `ICT_CPU_IMAGE` to the path of an approved development PCB image. Run
-`npm --prefix frontend run test:browser -- --grep 'live FastAPI through Vite|browser image inspection' --output test-results/step15-cpu`.
+`npm --prefix frontend run test:browser -- --grep 'live FastAPI with|browser image inspection' --output test-results/step15-cpu`.
 The image workflow creates one stored inspection and a marked workflow-test
 review in the isolated root. Keep local test screenshots and exports under
 the ignored `frontend/test-results` directory.
@@ -206,6 +204,106 @@ browser recheck against the same isolated database passed, including the
 dashboard, agreement, ROI thumbnail, analytics and model metadata. To repeat
 only the read checks against that workflow database, set `ICT_CPU_READS=1`
 and select the test named `Windows CPU stored inspection`.
+
+## Step 16 integrated web runtime
+
+Use the [pinned Windows CPU runtime](#step-12-portable-inference-runtime)
+and an existing verified Portable installation. The application extra supplies
+the database and spreadsheet runtime. Run from the checkout to build React
+and resolve the absolute build directory.
+
+```powershell
+.venv/Scripts/Activate.ps1
+python -m pip install -e '.[app]'
+$env:ICT_DEVICE = 'cpu'
+$ModelWorkspace = 'D:/ICT_Inspection'
+$AppRoot = 'D:/ICT_AppData'
+npm --prefix frontend ci
+npm --prefix frontend run build
+$FrontendDist = (Resolve-Path frontend/dist).Path
+ict app db upgrade --app-root $AppRoot
+ict --workspace $ModelWorkspace serve --app-root $AppRoot --frontend-dist $FrontendDist
+```
+
+Open `http://127.0.0.1:8000/`. Use `/ready` for the model and the system
+panel for application status. The three launch modes share the same runtime.
+
+| Mode | Command after setting the paths above |
+| --- | --- |
+| Model API | `ict --workspace $ModelWorkspace serve` |
+| Application API | `ict --workspace $ModelWorkspace serve --app-root $AppRoot` |
+| Integrated web | `ict --workspace $ModelWorkspace serve --app-root $AppRoot --frontend-dist $FrontendDist` |
+
+The default resolves the installed P0 Portable Bundle. For an explicit
+verified Portable or Research Bundle, append `--bundle` with its
+Workspace-relative manifest and `--expected-bundle-id` with its pinned ID.
+Absolute Workspace, application and build roots work from a different
+working directory. Keep those roots separate and keep the build fixed for
+the lifetime of the process. A requested build that fails validation stops
+startup before predictor initialization.
+
+The checked build was 1,339,932 bytes across 17 files, including 14 hashed
+JavaScript files, one hashed CSS file, `index.html`, and
+`.vite/manifest.json`. Retain the whole build tree. Node and npm are build-time
+tools. FastAPI serves the generated files directly at runtime. Python 3.11,
+the pinned backend/model runtime, the verified
+model Workspace, and the upgraded application root are required to serve it.
+A single Uvicorn process uses one loopback port and one predictor set.
+Inference occupies one shared worker slot while API reads and polling use
+the existing FastAPI/SQLite paths. See [path and cache policy](rest-api.md#integrated-static-serving).
+
+The Step 16 Windows CPU browser run used the installed pinned P0 bundle
+and one existing development PCB image. Model startup took 101.11 seconds
+on the run with an inspection. The API recorded 22.882 seconds of inference,
+`defective` with `complete` execution, and two original-image ROIs. The
+workstation returned HTTP 200 for the five probes below during and just
+after inference. Timings are local client wall-clock measurements in milliseconds.
+
+| Endpoint | During inference | Immediately after |
+| --- | ---: | ---: |
+| `/health` | 43 | 87 |
+| `/ready` | 48 | 87 |
+| `/api/v1/system` | 50 | 372 |
+| `/api/v1/inspection-submissions/{id}` | 127 | 379 |
+| `/api/v1/dashboard` | 112 | 376 |
+
+The browser recovered the submission after refresh, displayed the original
+image with both ROIs, and saved a workflow-test human review at revision 1.
+The AI evidence was identical before and after review and both filtered export
+formats contained the reviewed inspection. Restarting with an explicit
+Portable manifest and ID took 82.46 seconds and preserved the inspection
+details, evidence and review history. This run used development data for
+local workflow verification. The P0 bundle remains research-only with
+deployment eligibility and redistribution verification both false.
+
+To run the production-build browser suite with a temporary SQLite database
+and deterministic predictors, launch the fixture in one terminal and run
+the browser suite in another. Playwright uses the existing FastAPI listener.
+
+```powershell
+.venv/Scripts/python.exe frontend/tests/live-fixture.py serve 8016 --frontend-dist (Resolve-Path frontend/dist).Path
+```
+
+```powershell
+$env:ICT_FRONTEND_INTEGRATED_PORT = '8016'
+$env:ICT_FRONTEND_PYTHON = (Resolve-Path .venv/Scripts/python.exe).Path
+$env:ICT_BROWSER_CHANNEL = 'msedge'
+$env:ICT_FRONTEND_WORKFLOW = 'synthetic'
+$env:ICT_FRONTEND_LIVE = '1'
+npm --prefix frontend run test:browser -- --output test-results/step16-synthetic
+```
+
+For development, remove `ICT_FRONTEND_INTEGRATED_PORT` from the browser
+test environment and run Vite with `npm --prefix frontend run dev`.
+`ICT_FRONTEND_BACKEND_PORT` selects its loopback API target, default 8000.
+The proxy validates the development Host and Origin and rewrites trusted
+origins for the backend. The built UI uses relative API paths.
+
+This server is scoped to a single user on loopback. Remote deployment
+requires a separate authentication and TLS design and validation.
+Setup automation, standalone packaging and launch, model
+download verification, the final benchmark report, and the PoC operations
+manual remain Step 17 work.
 
 ## V2 Step 7.0 CPU and Linux CUDA setup
 

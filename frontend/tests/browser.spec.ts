@@ -70,7 +70,7 @@ test('synthetic dashboard at desktop and compact widths', async ({ page }, testI
   const contrast = await page.evaluate(() => {
     const style = getComputedStyle(document.documentElement)
     function luminance(color: string) {
-      const channels = color.match(/\w\w/g)
+      const channels = color.replace(/^#([\da-f])([\da-f])([\da-f])$/i, '#$1$1$2$2$3$3').match(/\w\w/g)
       if (channels?.length !== 3) throw new Error(`Missing RGB color ${color}`)
       const [r = 0, g = 0, b = 0] = channels.map((channel) => {
         const value = parseInt(channel, 16) / 255
@@ -148,8 +148,17 @@ test('all nine routes, active link, detail, not found and keyboard drawer', asyn
   await page.getByRole('link', { name: id.slice(0, 8) }).click()
   await expect(page.getByRole('heading', { name: '검사 상세' })).toBeVisible()
   await expect(nav.getByRole('link', { name: '검사 결과' })).toHaveAttribute('aria-current', 'page')
-  await page.goto('/undefined-route')
-  await expect(page.getByRole('heading', { name: '페이지를 찾을 수 없습니다' })).toBeVisible()
+  const missing = await page.goto('/undefined-route')
+  if (process.env.ICT_FRONTEND_INTEGRATED_PORT) {
+    if (!missing) throw new Error('The unregistered route did not return an HTTP response.')
+    expect(missing.status()).toBe(404)
+    expect((await missing.json()).error.code).toBe('not_found')
+    await page.goto(`/results/${id}`)
+    await page.reload()
+    await expect(page.getByRole('heading', { name: '검사 상세' })).toBeVisible()
+  } else {
+    await expect(page.getByRole('heading', { name: '페이지를 찾을 수 없습니다' })).toBeVisible()
+  }
   await page.setViewportSize({ width: 390, height: 800 })
   const trigger = page.getByRole('button', { name: '메뉴', exact: true })
   await trigger.focus()
@@ -354,9 +363,10 @@ test('inspection history sends filters and server cursors independently', async 
   expect(seen.at(-1)?.has('cursor')).toBe(false)
 })
 
-test('live FastAPI through Vite with an isolated empty application DB', async ({
+test('live FastAPI with an isolated empty application DB', async ({
   page,
   request,
+  baseURL,
 }, testInfo) => {
   test.skip(!process.env.ICT_FRONTEND_LIVE, 'Set ICT_FRONTEND_LIVE for the isolated real backend.')
   for (const endpoint of [
@@ -378,7 +388,7 @@ test('live FastAPI through Vite with an isolated empty application DB', async ({
   expect((await request.post('/api/v1/products', { data: {} })).status()).toBe(403)
   expect(
     (
-      await request.post('/api/v1/products', { headers: { Origin: 'http://127.0.0.1:5173' }, data: {} })
+      await request.post('/api/v1/products', { headers: { Origin: new URL(baseURL!).origin }, data: {} })
     ).status(),
   ).toBe(422)
   await page.setViewportSize({ width: 1440, height: 960 })

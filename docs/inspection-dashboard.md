@@ -118,8 +118,10 @@ reflects the returned errors. The server's plan ID determines commit eligibility
 Raw anomaly scores keep their model units and missing score values display as
 unavailable. Original images may be absent from imported records.
 
-Use the local Vite development proxy for these workflows. Step 16 adds
-single-port FastAPI static serving and direct SPA navigation. Step 17 covers
+Run these workflows on the same FastAPI origin using `--app-root` and
+`--frontend-dist`. The browser can directly open and refresh registered routes,
+including inspection details. The Vite development proxy remains available.
+[Build, launch and verify](runtime.md#step-16-integrated-web-runtime). Step 17 covers
 the execution package and operator materials. [Runtime and browser tests](runtime.md#step-15-browser-workflows)
 
 ## Historical dashboard reference

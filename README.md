@@ -60,7 +60,7 @@ npm --prefix frontend run dev
 Open **http://127.0.0.1:5173**. Use Settings to register a product and process,
 then submit images or map and import CSV/XLSX inspection records. Review stored
 results, filter the dashboard and history, and download CSV/XLSX exports.
-Step 16 integrates the static build with FastAPI. [Application workflows](docs/inspection-dashboard.md#step-15-application-workflows) · [Frontend runtime and checks](docs/runtime.md#step-15-browser-workflows)
+Build the React UI with `npm --prefix frontend ci` and `npm --prefix frontend run build`. After upgrading a separate application database, run `ict --workspace <model-workspace> serve --app-root <absolute-app-root> --frontend-dist <absolute-build-root>` and open `http://127.0.0.1:8000/`. One FastAPI process serves React and both APIs. Omitting `--frontend-dist` runs the application API and omitting both UI and application options runs the model API. [Setup and verification](docs/runtime.md#step-16-integrated-web-runtime) · [Application workflows](docs/inspection-dashboard.md#step-15-application-workflows)
 
 - [Install and configure the runtime](docs/runtime.md)
 - [Run individual workflow stages and reuse existing artifacts](docs/inspection-interface.md)
