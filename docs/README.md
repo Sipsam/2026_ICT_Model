@@ -2,6 +2,7 @@
 
 | Task | Guide |
 | --- | --- |
+| Install the Windows CPU PoC from the repository or application ZIP | [Step 17 installation](step17/installation.md) |
 | Install, select a CPU or CUDA device, set workspace roots | [Runtime](runtime.md) ? [Local application](runtime.md#step-13-local-application-runtime) |
 | Run the CLI workflow, inspect images and visualize results | [User guide](inspection-interface.md) |
 | Acquire, audit or reuse prepared image data | [Data and PreparedDataset](data-access.md) |

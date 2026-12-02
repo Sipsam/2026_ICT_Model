@@ -271,6 +271,54 @@ def test_provider_credentials_do_not_follow_redirects(monkeypatch, archive):
     assert redirected.header_items() == [("Range", "bytes=2048-")]
 
 
+def test_public_drive_download_confirmation(monkeypatch, archive):
+    _, settings = archive
+    monkeypatch.delenv("ICT_DRIVE_TOKEN", raising=False)
+    monkeypatch.delenv("ICT_DRIVE_API_KEY", raising=False)
+    url, headers = dist._provider(settings, "drive")
+    assert url == "https://drive.usercontent.google.com/download?id=3example_file_id&export=download&confirm=t"
+    assert headers == {}
+
+
+@pytest.mark.parametrize("failure", [dist.ProviderUnavailable("offline"), portable.PortableError("hash_mismatch")])
+def test_prepare_fallback_is_limited_to_provider_unavailability(tmp_path, monkeypatch, archive, failure):
+    path, settings = archive
+    workspace = Workspace(tmp_path / "workspace")
+    calls = []
+
+    def attempt(workspace, settings, provider, _progress):
+        calls.append(provider)
+        if provider == "github":
+            raise failure
+        return dist.install_archive(workspace, settings, path)
+
+    monkeypatch.setattr(dist, "download_install", attempt)
+    options = {"local": None, "provider": None, "nearby": tmp_path / "absent.zip",
+               "progress": lambda *_: None, "status": lambda *_: None}
+    if isinstance(failure, dist.ProviderUnavailable):
+        target, manifest = dist.prepare_default(workspace, settings, **options)
+        assert manifest.portable_id == settings.expected_bundle_id
+        assert dist.prepare_default(workspace, settings, **options)[0] == target
+        assert calls == ["github", "drive"]
+    else:
+        with pytest.raises(portable.PortableError, match="hash_mismatch"):
+            dist.prepare_default(workspace, settings, **options)
+        assert calls == ["github"]
+
+
+def test_prepare_local_archive_and_explicit_provider_priority(tmp_path, monkeypatch, archive):
+    path, settings = archive
+    workspace = Workspace(tmp_path / "workspace")
+    calls = []
+    monkeypatch.setattr(dist, "download_install", lambda *_args: calls.append(_args[2]))
+    options = {"local": None, "nearby": path, "progress": lambda *_: None, "status": lambda *_: None}
+    dist.prepare_default(Workspace(tmp_path / "explicit"), settings, provider="drive", **options)
+    assert calls == ["drive"]
+    _, manifest = dist.prepare_default(workspace, settings, provider=None, **options)
+    assert manifest.portable_id == settings.expected_bundle_id
+    assert calls == ["drive"]
+
+
 def test_explicit_cpu_cuda_wheel_pairs():
     expected = PROFILES[0].model_dump()
     cuda = {**expected, "system": "Linux", "machine": "x86_64", "device": "cuda", "cuda_build": "12.6",

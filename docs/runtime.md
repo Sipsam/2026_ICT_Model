@@ -1,5 +1,8 @@
 # Installation and runtime
 
+For the Windows CPU application, start with [Step 17 setup and launcher](step17/installation.md).
+The manual commands below document individual runtime and development workflows.
+
 ## Step 12 Portable Inference Runtime
 
 Install the release's exact portable profile from the distribution manifest.

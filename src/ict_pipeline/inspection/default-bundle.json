@@ -66,8 +66,8 @@
       ]
     }
   ],
-  "github_release_url": null,
-  "google_drive_file": null,
+  "github_release_url": "https://github.com/Sipsam/2026_ICT_Model/releases/download/portable-model-bundle-v1.0.0/ict-model-p0-v1.0.0.zip",
+  "google_drive_file": "https://drive.google.com/file/d/1z_Lz9q4qxJdMl5jOqSLtJPbffKMxSsQT/view?usp=sharing",
   "research_only": true,
   "deployment_eligible": false,
   "redistribution_verified": false

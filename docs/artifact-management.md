@@ -98,22 +98,18 @@ tensor. The ZIP includes that original checkpoint once.
 
 ### Distribution providers
 
-The default distribution manifest leaves both provider fields unset.
-After obtaining redistribution permission, publish the unchanged archive
-as an asset on a versioned GitHub Release or as a binary file on Google
-Drive. Read back the provider's asset size and verify a fresh download against
-the independent local hash before sharing a configured manifest.
+The default distribution manifest points to the existing versioned
+GitHub Release and shared Google Drive file. Both use the same archive
+size, SHA-256 and Portable Bundle ID. [Step 17 installation](step17/installation.md)
 
 - GitHub Releases accepts a version-specific browser download URL in
   `github_release_url`. For a private release, configure its asset API URL
   and provide a repository read token in `ICT_GITHUB_TOKEN`.
   [GitHub release assets](https://docs.github.com/en/rest/releases/assets#get-a-release-asset)
 - Google Drive accepts a file ID or supported `drive.google.com` URL in
-  `google_drive_file`. Grant download access and enable the Drive API.
-  Provide `ICT_DRIVE_TOKEN` with authorized read access or
-  `ICT_DRIVE_API_KEY` for a public file. Downloads use the binary Drive API
-  and HTTP ranges. If a shared URL supplies a resource key, the provider sends
-  it only to the Drive API.
+  `google_drive_file`. Public downloads use the binary confirmation endpoint.
+  When `ICT_DRIVE_TOKEN` or `ICT_DRIVE_API_KEY` is supplied the downloader
+  uses the Drive API and includes the share's resource key if present.
   [Google Drive binary downloads](https://developers.google.com/workspace/drive/api/guides/manage-downloads)
   · [Drive resource keys](https://developers.google.com/workspace/drive/api/guides/resource-keys)
 
@@ -121,8 +117,7 @@ Use `ict --workspace PATH bundle download --provider github --distribution FILE`
 or substitute `--provider drive`. Interrupted transfers retain partial bytes
 for a subsequent ranged request. A provider returning a full body restarts the
 transfer. Permission failures can be resolved through the provider or by
-installing an independently verified local ZIP. Provider URLs and publication
-are currently pending. The bundle remains research-only, with deployment and
+installing an independently verified local ZIP. The bundle remains research-only, with deployment and
 redistribution unverified. The bank is derived from AI Hub data.
 [Licenses and usage restrictions](licenses.md)
 

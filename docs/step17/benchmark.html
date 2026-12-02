@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <title>과제 2 벤치마크 최종 보고서 · ICT Model V2</title>
+  <link rel="stylesheet" href="report-style.css">
+</head>
+<body><main>
+<section class="sheet">
+  <div class="eyebrow">ICT MODEL V2 · 과제 2 · 벤치마크</div>
+  <h1>PCB SMT 솔더 접합부<br>외관검사 벤치마크</h1>
+  <p class="lead">대표 공정, 결함 유형, 모델 선정과 개발 성능을 정리한 한국어 최종 보고서</p>
+  <h3>목표와 대상</h3>
+  <p>PCB 표면실장(SMT) 공정의 솔더 접합부를 원본 RGB 이미지로 검사한다. 정상·불량과
+    냉땜(cold solder), 위치 이탈(misalignment), 쇼트(short), 부품 미삽입(missing),
+    들뜸·직립(tombstone) 다섯 유형을 다룬다. 기타 불량은 별도 진단 집단으로 유지한다.
+    모델의 근거와 품질담당자의 검토를 같은 검사 기록에서 확인한다.</p>
+  <h3>데이터 출처 및 감사</h3>
+  <p>내부 데이터는 AI Hub 71900 v1.1 SMT 데이터의 원본 RGB와 대응 주석을 사용했다.
+    PreparedDataset은 공급자 분할·원본과 개정 분할·검토 결정을 추적하며, 유효 객체만 해당
+    뷰에 포함했다. 보류 혼합 주석과 검토 전용 표본을 탐지 학습에서 제외했다. 분류는 정상 다음에
+    위 다섯 유형 순서를 사용한다. 정상은 공급자 주석 범위의 표기이며 독립 검증 정상 수는 0이다.
+    데이터 감사는 이미지 및 유사 그룹의 교차 역할을 점검했다. 원본의 일부 주석 누락과
+    생산 기판·촬영 세션 독립성에 관한 불확실성이 남아 있다.</p>
+  <table>
+    <thead><tr><th>개발 역할</th><th>허용된 용도</th></tr></thead>
+    <tbody>
+      <tr><td>Train</td><td>모델 학습과 전처리 적합. 분류 25,682 객체, 탐지 22,267 이미지, 이상탐지 정상 후보 19,019 객체.</td></tr>
+      <tr><td>Selection</td><td>체크포인트·구성 비교. 분류 제공 ROI 2,203개, 탐지 및 조합 1,874 이미지, 주석 영역 3,928개.</td></tr>
+      <tr><td>Calibration</td><td>격리된 개발 예측으로 확률 보정 적합.</td></tr>
+      <tr><td>Policy</td><td>개발 운용점과 누락·검토 부담 진단. 알려진 결함 1,176개, 기타 결함 1,006개, 공급자 정상 1,572개.</td></tr>
+    </tbody>
+  </table>
+  <div class="note">입력은 RGB 이미지다. 센서, 정답 파생값 및 검사 전에 얻을 수 없는 필드는 예측에 사용하지 않는다.</div>
+  <small>개발 프로토콜과 모집 PDF 요구사항은 저장소의
+    <a href="../models.md">모델 및 개발 프로토콜</a>,
+    <a href="../data-access.md">데이터 출처</a>,
+    <a href="../application-design.md">과제 2 추적표</a>에 기록되어 있다.</small>
+  <span class="page-number">1 / 4</span>
+</section>
+<section class="sheet">
+  <div class="eyebrow">모델 비교 및 선정</div>
+  <h2>공통 Selection 비교</h2>
+  <p>9개 모델 계열의 아키텍처·규모 Pilot 19개를 검토했고, Full Training 또는
+    Expanded Fit 12개를 완료했다. 이 중 9개를 탐지기 4종 × 분류기 3종 × 이상탐지기 2종의
+    24개 D2 조합에 사용했다. EfficientNetV2-M, Dinomaly Small, EfficientAD Small은
+    보조 비교로 남겼다. 계열마다 지표와 평가 단위가 다르다.</p>
+  <table>
+    <thead><tr><th>계열 · 동일 영역 내 비교 지표</th><th>Selection 기록</th></tr></thead>
+    <tbody>
+      <tr><td>분류 · 제공 ROI macro F1</td><td>ConvNeXt V2-Tiny 0.9689, EfficientNetV2-S 0.9682, EfficientNetV2-M 0.9589, 부분 미세조정 DINOv3 ViT-L/16 0.9536</td></tr>
+      <tr><td>탐지 · mAP50:95, ROI 누락</td><td>RF-DETR Small 0.9188 및 109건 누락, Large 512 0.9080 및 83건 누락, Faster R-CNN V2 69건 누락, YOLO26s 218건 누락</td></tr>
+      <tr><td>이상탐지 · 통합 AUROC/AP</td><td>Sharded PatchCore 0.9449/0.9477, Dinomaly Base 0.9228/0.9367, Dinomaly Small 0.9010/0.9203, EfficientAD Small 0.5639/0.6624</td></tr>
+    </tbody>
+  </table>
+  <h3>최종 선택 · P0 조합 하나</h3>
+  <p>RF-DETR Large 512는 원본 ROI 3,845/3,928개를 찾았고 작은 영역은 1,088/1,139개를
+    검출했다. ConvNeXt V2-Tiny는 제공 ROI 중 알려진 결함 1,277/1,299개를 잡고
+    공급자 정상 19/904개를 불량으로 표시했다. Sharded PatchCore는 후보 중 통합 순위
+    지표가 우수했다. 모델별 AP나 F1과 함께 원본 영상 ROI 누락, 알려진·기타 결함의
+    근거 포착, 공급자 정상 오탐 및 실행비용을 비교해 P0를 고정했다.</p>
+  <h3>보정과 판정</h3>
+  <p>영역 탐지 후 원본 좌표를 유지해 ROI를 자르고 분류·이상탐지 입력 크기와 정규화를 적용한다.
+    예약된 개발 Calibration에서 탐지 Brier는 0.03814 → 0.01762, 분류는 0.04339 → 0.04011이었다.
+    PatchCore 로지스틱 보정 Brier는 0.07559였다. P0는 탐지 바닥 점수 0.001,
+    원시 ROI 게이트 0.25, 보정 위치 기준 0.19429536, 비정상 최대 클래스 조건 및 보정 결함 근거 0.90,
+    이상 검토 기준 0.74336973을 사용한다. 이상 근거만 있는 영역은 검토로 넘긴다.</p>
+  <div class="note">같은 Selection의 원시 후보 자동 포착 1,658/2,297, 근거 포착 1,959/2,297.
+    고정 P0는 각각 1,569/2,297, 2,025/2,297을 기록했다. 검토 대상 증가와 자동 판정 감소가 함께 발생했다.</div>
+  <small><a href="../gpu-training-pilot.md#step-8-detector-generated-roi-selection">24개 조합과 Calibration 기록</a></small>
+  <span class="page-number">2 / 4</span>
+</section>
+<section class="sheet">
+  <div class="eyebrow">내부 개발 및 외부 진단</div>
+  <h2>P0 근거 포착과 일반화</h2>
+  <p>내부 Policy의 단위는 주석 결함 영역이다. 자동 판정과 근거 포착은 서로 다른 운영 지표다.
+    근거 포착에는 검토로 보낸 영역도 포함된다.</p>
+  <div class="bar-row"><span>자동 불량 재현</span><div class="bar"><span style="width:67.69%"></span></div><span>1,477 / 2,182</span></div>
+  <div class="bar-row"><span>근거 포착</span><div class="bar"><span style="width:89.00%"></span></div><span>1,942 / 2,182</span></div>
+  <div class="bar-row"><span>알려진 불량 자동 포착</span><div class="bar"><span style="width:96.77%"></span></div><span>1,138 / 1,176</span></div>
+  <div class="bar-row"><span>알려진 유형 정분류</span><div class="bar"><span style="width:95.07%"></span></div><span>1,118 / 1,176</span></div>
+  <div class="bar-row"><span>기타 불량 자동 포착</span><div class="bar"><span style="width:33.70%"></span></div><span>339 / 1,006</span></div>
+  <p>기타 불량 자동 포착의 클래스는 알려진 유형 중 하나로 표시됐다. 위치 탐지로 인한 결함
+    누락은 55건, ROI 검토는 2,671/4,496개, 공급자 정상 자동 오탐은 4/1,572개(0.25%)였다.</p>
+  <table>
+    <thead><tr><th>외부 진단</th><th>데이터와 고정 모델의 결과</th></tr></thead>
+    <tbody>
+      <tr><td>SolDef_AI</td><td>원본 428장, 주석 범위 부분적. ROI 검출 67/541. 자동 불량 포착 10/355, 근거 포착 42/355. 알려진 불량 10/116, 기타 불량 0/239.</td></tr>
+      <tr><td>Ülger</td><td>중복 제거 후 공급자 크롭 3,177개. 분류기 불량 포착 95/487, 공급자 정상 오탐 20/2,690. PatchCore AUROC 0.1592, 정상 2,690/2,690 경보.</td></tr>
+      <tr><td>PCBSPDefect</td><td>공급자 이진 라벨 크롭 3,519개. 분류기 불량 포착 1,058/2,727, 공급자 정상 오탐 267/792. PatchCore AUROC 0.4627, 정상 792/792 경보.</td></tr>
+    </tbody>
+  </table>
+  <div class="bar-row diagnostic"><span>SolDef_AI 자동 불량 포착</span><div class="bar"><span style="width:2.82%"></span></div><span>10 / 355</span></div>
+  <div class="bar-row diagnostic"><span>SolDef_AI 근거 포착</span><div class="bar"><span style="width:11.83%"></span></div><span>42 / 355</span></div>
+  <p>두 크롭 연구는 각 구성 모델의 전이를, SolDef_AI는 원본에서 탐지와 결합을 진단했다.
+    라벨 범위와 촬영·제품 구성 차이로 한 개의 외부 정확도로 합산할 수 없다. ROI와 이상 히트맵은
+    모델 반응 위치를 설명한다. 외부 마스크 범위가 달라 결함 픽셀 수준의 설명 정확도는 확인되지 않았다.</p>
+  <small><a href="../gpu-training-pilot.md#v2-step-9-external-generalization">외부 진단과 봉인 결과 지문</a></small>
+  <span class="page-number">3 / 4</span>
+</section>
+<section class="sheet">
+  <div class="eyebrow">실행 및 연구 자격</div>
+  <h2>런타임 측정과 적용 한계</h2>
+  <table>
+    <thead><tr><th>환경과 작업</th><th>보존된 측정</th></tr></thead>
+    <tbody>
+      <tr><td>CUDA · RTX A5000, FP32, 개발 32장</td><td>동기화 단건 추론 p50 116.98 ms, p95 267.97 ms. 7.29장/s. GPU 할당/예약 2.05/2.77 GiB.</td></tr>
+      <tr><td>CUDA · SolDef_AI 원본 진단</td><td>p50 118.83 ms, p95 231.08 ms. GPU 할당/예약 2.05/2.18 GiB. 호스트 RSS 3.35 GiB.</td></tr>
+      <tr><td>Linux CPU · Step 12 Portable 예제</td><td>스레드 4개. 초기 검증 및 초기화 9.0초, 두 개발 영상 2.44초 및 1.16초, 최대 RSS 3.40 GB.</td></tr>
+      <tr><td>Windows CPU · Step 16 통합 앱</td><td>추론 포함 실행의 모델 시작 101.11초, 개발 표본 1장 22.882초 및 원본 ROI 2개. 재시작 82.46초.</td></tr>
+    </tbody>
+  </table>
+  <p>서로 다른 하드웨어, 이미지·ROI 구성 및 측정 구간이다. 실제 라인 처리량과 지연 보증에는
+    현장 촬영 및 동시 부하 측정이 필요하다. 이번 전달 검증은 Windows CPU 구성을 대상으로 한다.</p>
+  <h3>보존한 비교 식별자</h3>
+  <p class="id">PreparedDataset <code>c52466dac7f6ed7b08e1a355fc5b6001d973431d9f51c03246e81e8706bdeb96</code><br>
+    Development Protocol <code>10c6c8c52b4f5c7c9faf6be2f621c5c3bed884f2321cfb674a448010cb5ba6ab</code><br>
+    Policy 진단 <code>3aff78a4b85582809e237e2717f327ee6120ac31dc0adfb6e04cd272de7a51ec</code><br>
+    Research Bundle <code>bf5e7287fb40d9dde5bb9e79e632f84a1009be50ad09469af6bb0cf94b2d747d</code><br>
+    Portable Bundle <code>88cc2baf462b17acc94a4d1d394c2317b107d18b12a2dcd21c194ab5a2c8a613</code></p>
+  <h3>생산 검증의 남은 조건</h3>
+  <p>독립 Tier A Final Test, 생산 제품·로트·촬영 세션의 독립성, 완전한 영역과 정상 주석,
+    고객의 불량 허용 및 담당자 검토 기준, 생산 안전성, 상업 사용과 재배포 조건을 확보해야 한다.
+    앱에서 저장한 검사 결과와 Selection·Policy 연구 수치는 해당 개발·PoC 용도로 해석한다.
+    연구 지위는 <code>research_only=true</code>, <code>deployment_eligible=false</code>,
+    <code>redistribution_verified=false</code>이다.</p>
+  <small><a href="../gpu-training-pilot.md#v2-step-10-research-delivery">보존된 개발 비교 집계</a> ·
+    <a href="../runtime.md">CPU 및 CUDA 측정 계약</a> · <a href="../dataset-integrity.md">Test 접근 기록</a></small>
+  <span class="page-number">4 / 4</span>
+</section>
+</main></body>
+</html>

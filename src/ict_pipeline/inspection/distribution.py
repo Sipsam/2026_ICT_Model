@@ -38,6 +38,10 @@ ZIP_MAGIC = b"PK\x03\x04"
 Progress = Callable[[int, int], None]
 
 
+class ProviderUnavailable(PortableError):
+    """The provider could not supply an archive. Another provider may be tried."""
+
+
 def _drive_file(value: str) -> tuple[str, str | None]:
     if re.fullmatch(r"[A-Za-z0-9_-]{10,200}", value):
         return value, None
@@ -71,6 +75,10 @@ class Distribution(Contract):
     research_only: Literal[True] = True
     deployment_eligible: Literal[False] = False
     redistribution_verified: Literal[False] = False
+
+    @property
+    def filename(self) -> str:
+        return f"{self.name}-v{self.release_version}.zip"
 
     @model_validator(mode="after")
     def check_providers(self):
@@ -258,13 +266,16 @@ def _provider(dist: Distribution, provider: str) -> tuple[str, dict[str, str]]:
         else:
             key = os.environ.get("ICT_DRIVE_API_KEY")
             if not key:
-                raise PortableError("drive_credentials_required_use_local_install")
+                query = {"id": file_id, "export": "download", "confirm": "t"}
+                if resource_key:
+                    query["resourcekey"] = resource_key
+                return f"https://drive.usercontent.google.com/download?{urlencode(query)}", {}
             headers["X-Goog-Api-Key"] = key
         if resource_key:
             headers["X-Goog-Drive-Resource-Keys"] = f"{file_id}/{resource_key}"
         query = urlencode({"alt": "media", "supportsAllDrives": "true"})
         return f"https://www.googleapis.com/drive/v3/files/{file_id}?{query}", headers
-    raise PortableError("download_provider_not_configured")
+    raise ProviderUnavailable("download_provider_not_configured")
 
 
 def _receive(opener, url: str, private_headers: dict[str, str], part: Path, pin: FileRecord, progress: Progress):
@@ -277,7 +288,7 @@ def _receive(opener, url: str, private_headers: dict[str, str], part: Path, pin:
     with opener.open(request, timeout=30) as response:
         if (response.headers.get("Content-Type")
                 and response.headers.get_content_type() in ("text/html", "application/json", "text/plain")):
-            raise PortableError("provider_returned_non_archive")
+            raise ProviderUnavailable("provider_returned_non_archive")
         if response.headers.get("Content-Encoding", "identity") != "identity":
             raise PortableError("provider_returned_encoded_response")
         if response.status == 200:
@@ -285,10 +296,13 @@ def _receive(opener, url: str, private_headers: dict[str, str], part: Path, pin:
         elif (response.status != 206 or not offset
               or response.headers.get("Content-Range") != f"bytes {offset}-{pin.bytes - 1}/{pin.bytes}"):
             raise PortableError("provider_invalid_range")
+        length = response.headers.get("Content-Length")
+        if length is not None and length != str(pin.bytes - offset):
+            raise PortableError("provider_archive_size_mismatch")
         if not offset:
             first = response.read(4)
             if first != ZIP_MAGIC:
-                raise PortableError("provider_returned_non_archive")
+                raise PortableError("provider_archive_format_mismatch")
         with part.open("ab" if offset else "wb") as output:
             if not offset:
                 output.write(first)
@@ -313,13 +327,17 @@ def download_install(workspace: Workspace, dist: Distribution, provider: str, pr
     sha = dist.archive.sha256
     with RunStore(lock, sha).lock(wait_seconds=30):
         final = Workspace(cache).path(f"{sha}.zip")
-        part = Workspace(cache).path(f"{sha}.part")
+        if target.exists():
+            return target, _verified_install(target, dist)
         if final.exists():
             return install_archive(workspace, dist, final)
         url, private_headers = _provider(dist, provider)
+        part = Workspace(cache).path(f"{sha}.{provider}.part")
         cache.mkdir(parents=True, exist_ok=True)
-        if part.exists() and (not stat.S_ISREG(part.lstat().st_mode) or part.stat().st_size > dist.archive.bytes):
-            raise PortableError("unsafe_cached_partial")
+        if part.exists():
+            info = part.lstat()
+            if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1 or info.st_size > dist.archive.bytes:
+                raise PortableError("unsafe_cached_partial")
         remaining = dist.archive.bytes - (part.stat().st_size if part.exists() else 0)
         if disk_usage(cache).free < remaining + MAX_MANIFEST_BYTES:
             raise PortableError("portable_insufficient_storage")
@@ -335,7 +353,7 @@ def download_install(workspace: Workspace, dist: Distribution, provider: str, pr
                 if status == 416 and part.exists():
                     part.unlink()
                 elif status in (401, 403, 404):
-                    raise PortableError("provider_access_denied_or_missing_use_local_install") from None
+                    raise ProviderUnavailable(f"provider_access_denied_or_missing_http_{status}") from None
                 elif status not in (408, 429, 500, 502, 503, 504):
                     raise PortableError("provider_http_failure") from None
             except (URLError, OSError, EOFError, http.client.HTTPException):
@@ -344,7 +362,7 @@ def download_install(workspace: Workspace, dist: Distribution, provider: str, pr
                 part.unlink(missing_ok=True)
                 raise
             if attempt == RETRIES - 1:
-                raise PortableError("provider_download_incomplete_use_local_install") from None
+                raise ProviderUnavailable("provider_download_incomplete_use_local_install") from None
             sleep(1 + attempt)
         try:
             with _verified_zip(part, dist.archive) as archive:
@@ -355,3 +373,27 @@ def download_install(workspace: Workspace, dist: Distribution, provider: str, pr
         os.link(part, final)
         part.unlink()
         return install_archive(workspace, dist, final)
+
+
+def prepare_default(
+    workspace: Workspace, dist: Distribution, *,
+    local: Path | None, provider: Literal["github", "drive"] | None,
+    nearby: Path, progress: Progress, status: Callable[[str], None],
+):
+    if local is not None:
+        status("Verifying selected local archive.")
+        return install_archive(workspace, dist, local)
+    if _target(workspace, dist).exists():
+        status("Verifying existing installed bundle.")
+        target = _target(workspace, dist)
+        return target, _verified_install(target, dist)
+    if provider is None and nearby.exists():
+        status("Verifying local archive.")
+        return install_archive(workspace, dist, nearby)
+    for candidate in (provider,) if provider else ("github", "drive"):
+        status(f"Preparing model from {candidate} (verified cache or download).")
+        try:
+            return download_install(workspace, dist, candidate, progress)
+        except ProviderUnavailable as exc:
+            status(f"{candidate}: {exc.code}")
+    raise ProviderUnavailable("all_selected_model_providers_unavailable")

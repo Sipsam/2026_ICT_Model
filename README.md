@@ -4,63 +4,62 @@ ICT Model V2 inspects PCB solder joints from original RGB images. The visual eng
 
 **Research status.** The frozen P0 bundle combines RF-DETR Large 512, ConvNeXt V2-Tiny and Sharded PatchCore. External diagnostics found weak generalization. Verified Normal count is zero and independent Tier A Final Test is outstanding. The bundle reports `research_only=true` and `deployment_eligible=false`.
 
-## Quick start
+## Windows CPU quick start
 
-Use Python 3.11 or newer for the CLI. The documented model environment uses Python 3.11 and platform-specific PyTorch wheels. Core installation provides diagnostics and command help.
+Install Python **3.11.9 x64** with the Windows Python Launcher. For a source
+checkout, install **Node.js 24.22.1+ within 24.x** and **npm 11.19.1+ within
+11.x**. Allow at least 4 GB for the model archive and its extraction, plus space
+for the Python and npm dependencies, SQLite and uploads. Setup installs pinned
+packages into `.ict-venv` in the checkout.
 
-```text
-python -m pip install .
+```powershell
+git clone --branch refactor/image-only-v2 https://github.com/Sipsam/2026_ICT_Model.git
+cd 2026_ICT_Model
+.\setup.bat
+.\start.bat
+```
+
+Setup verifies and reuses an installed bundle, or checks the pinned ZIP in
+`dist/`, then tries the versioned GitHub asset with Google Drive fallback
+for provider availability failures. Setup also builds the frontend and runs
+the SQLite migration. Prebuilt delivery ZIPs include the frontend and application
+wheel. Use the same scripts from the extracted directory.
+[GitHub Releases model asset](https://github.com/Sipsam/2026_ICT_Model/releases/tag/portable-model-bundle-v1.0.0)
+· [Google Drive model copy](https://drive.google.com/file/d/1z_Lz9q4qxJdMl5jOqSLtJPbffKMxSsQT/view?usp=sharing)
+
+```powershell
+.\setup.bat -LocalArchive 'D:/Downloads/ict-model-p0-v1.0.0.zip'
+.\setup.bat -Provider drive
+.\start.bat -Port 8010 -NoBrowser
+```
+
+The first command is the local ZIP alternative. The second selects Drive
+when acquisition is needed. The launcher starts one FastAPI server and opens
+**http://127.0.0.1:8000/** after model readiness by default. Model initialization
+can take several minutes on CPU. Use Ctrl+C in the launcher window to stop
+the server. If the port is occupied, close your running instance or pass an
+unused port. `/health`, `/ready`, and `/api/v1/system` expose server, model,
+and application readiness. Database and images are stored under
+`%LOCALAPPDATA%\ICT\PoC\application` by default, alongside the separate
+`models` workspace under `PoC`. Use `-AppRoot` and `-ModelWorkspace` at setup
+to choose other locations. [Installation and troubleshooting](docs/step17/installation.md)
+
+Use **설정** to register a product and a process. Submit single or batch
+inspection images, or map and import CSV/XLSX inspection records. Review
+the original image and detected regions, save final judgments, filter the
+dashboard and history, and download CSV/XLSX results. [Application workflows](docs/inspection-dashboard.md#step-15-application-workflows)
+
+## Development
+
+For CLI and API development use a separate virtual environment. Start the
+local API with an explicit external database root and use Vite's proxy during
+frontend development. An unadorned `ict serve` still starts the model API.
+
+```powershell
+python -m pip install -e '.[app,test,test-api]'
 ict --help
 ict doctor
 ```
-
-For model execution, install a [validated model runtime](docs/runtime.md#step-12-portable-inference-runtime)
-and obtain the pinned P0 ZIP through an approved channel. Put the installation
-in a dedicated Workspace. It needs only the bundle and the images submitted
-for inspection.
-
-```powershell
-$Workspace = 'D:/ICT_Inspection'
-ict --workspace $Workspace bundle install dist/ict-model-p0-v1.0.0.zip
-ict --workspace $Workspace bundle resolve-default
-ict --workspace $Workspace inspect 'D:/inspection-inputs/pcb.jpg'
-ict --workspace $Workspace serve
-```
-
-The wheel includes the P0 distribution pin. A clone and model runtime still
-require separate access to the ZIP. GitHub Releases and Google Drive provider
-links are currently unset. [Portable export and installation](docs/artifact-management.md#v2-portable-inference-bundle-design)
-
-## Local inspection application
-
-Install the application dependencies into the configured P0 environment and use
-a separate data directory on the local disk.
-
-```powershell
-python -m pip install -e '.[app]'
-python -m pip check
-$AppRoot = 'D:/ICT_AppData'
-ict app db upgrade --app-root $AppRoot
-ict app db status --app-root $AppRoot
-ict --workspace $Workspace serve --app-root $AppRoot
-```
-
-Open `http://127.0.0.1:8000/docs` to use the API. `/ready` reports model
-readiness and `/api/v1/system` reports application and model status. The
-database and managed images persist across restarts. [Application API](docs/rest-api.md#v2-application-api-design)
-
-With the backend running, start the React inspection application in a second terminal
-using Node.js 24.22.1 and npm 11.19.1.
-
-```powershell
-npm --prefix frontend ci
-npm --prefix frontend run dev
-```
-
-Open **http://127.0.0.1:5173**. Use Settings to register a product and process,
-then submit images or map and import CSV/XLSX inspection records. Review stored
-results, filter the dashboard and history, and download CSV/XLSX exports.
-Build the React UI with `npm --prefix frontend ci` and `npm --prefix frontend run build`. After upgrading a separate application database, run `ict --workspace <model-workspace> serve --app-root <absolute-app-root> --frontend-dist <absolute-build-root>` and open `http://127.0.0.1:8000/`. One FastAPI process serves React and both APIs. Omitting `--frontend-dist` runs the application API and omitting both UI and application options runs the model API. [Setup and verification](docs/runtime.md#step-16-integrated-web-runtime) · [Application workflows](docs/inspection-dashboard.md#step-15-application-workflows)
 
 - [Install and configure the runtime](docs/runtime.md)
 - [Run individual workflow stages and reuse existing artifacts](docs/inspection-interface.md)
