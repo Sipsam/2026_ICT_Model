@@ -7,6 +7,12 @@
 }
 
 inspection.example.com {
+	tls {
+		issuer acme https://acme.zerossl.com/v2/DV90 {
+			email acme-contact@example.com
+		}
+		issuer acme https://acme-v02.api.letsencrypt.org/directory
+	}
 	log {
 		format filter {
 			wrap json

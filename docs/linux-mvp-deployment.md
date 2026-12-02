@@ -140,7 +140,9 @@ redistribution verification both false.
 ## Configure and start
 
 Render the templates under [deploy/linux](../deploy/linux) with the exact DNS
-name replacing `inspection.example.com`. Save `app.env.example` as
+name replacing `inspection.example.com`. Replace `acme-contact@example.com`
+with the approved ACME contact in the host's Caddyfile and keep the actual
+address out of Git. Save `app.env.example` as
 `/etc/ict/app.env` with mode `0600`. On first install generate the shared
 proxy token as root with `umask 077; openssl rand -hex 32 | tr -d '\n' > /etc/ict/proxy-token`.
 Set the proxy token owner to `root:ict` and its mode to `0640`. Caddy
@@ -162,6 +164,28 @@ admin socket and systemd credentials. Future Caddyfile-only changes can use
 `systemctl reload caddy` after validation. Keep request URI and headers
 out of the access log. Caddy's outer upload ceiling is 33 MiB, with
 the application applying its existing lower endpoint limits.
+
+The site's automatic TLS policy uses free ZeroSSL ACME first and Let's Encrypt
+ACME as the fallback. Caddy 2.11.9 obtains ZeroSSL external account binding
+credentials using the configured contact when creating the ACME account.
+Keep Caddy's persistent state in `/var/lib/caddy/.local/share/caddy` so it can
+reuse the certificate and account for renewal. Caddy schedules renewal and
+handles ACME challenges through the public listener. Keep the site's DNS
+records and TCP 80 and 443 reachable.
+[Caddy 2.11.9 ACME issuer](https://github.com/caddyserver/caddy/blob/v2.11.9/modules/caddytls/acmeissuer.go) ·
+[Caddy automatic HTTPS](https://caddyserver.com/docs/automatic-https) ·
+[ZeroSSL ACME](https://zerossl.com/features/acme)
+
+For an existing installation, check the certificate from an external client
+with normal trust verification and review the Caddy journal before changing
+issuers. Keep a working public certificate in place. If Let's Encrypt is
+rate-limited and the host needs a certificate, back up the Caddyfile in a
+root-only directory and validate a candidate containing only the ZeroSSL
+issuer. Apply the site-local TLS change with a Caddy reload. After ZeroSSL
+serves a publicly trusted certificate, back up and validate again before
+adding the Let's Encrypt fallback. This sequence avoids sending a new Let's
+Encrypt order during the logged retry window and keeps the working ZeroSSL
+configuration available for rollback.
 
 Install `ict.service` into `/etc/systemd/system/` and run
 `systemctl daemon-reload`. With ICT stopped, migrate and switch the release.
@@ -219,9 +243,11 @@ backup of the proxy configuration and Caddy's ACME state as private material.
 
 ## Verification scope
 
-Use a separate AppRoot for acceptance. Measure startup and request wall time,
-process high-water RSS, available memory, swap and API reads while inference
-runs. Compare thread counts on the same sample. End-to-end inference timing
+Use a separate AppRoot for acceptance that writes business records. Use the
+stateless `POST /v1/predictions` endpoint for a live inference check that
+leaves production inspection records untouched. Measure startup and request
+wall time, process high-water RSS, available memory, swap and API reads while
+inference runs. Compare thread counts on the same sample. End-to-end inference timing
 depends on ROI count and host contention. Benchmark results represent an MVP
 operating check. Final Test, cross-product generalization and multi-user
 isolation require separate evidence.
@@ -287,7 +313,26 @@ A transient loopback Caddy listener with an explicitly trusted test CA
 validated TLS hostname and chain checks, Basic Auth, an authenticated SPA and
 API, the Host/Origin rules, header spoofing, traversal, private-file access
 and upload limits. That listener and its CA were removed after the check.
-The public listener uses Caddy's automatic certificate management. At the
-first rollout, Let's Encrypt returned HTTP 429 for the shared `kro.kr`
-registered-domain quota. Public browser acceptance depends on a publicly
-trusted certificate. The staging ACME result verifies reachability only.
+
+## Public HTTPS acceptance (Step 20.1)
+
+On 2026-12-02 UTC, Let's Encrypt still returned HTTP 429 for the shared
+`kro.kr` registered-domain quota. Caddy obtained a public ZeroSSL certificate
+through HTTP-01 before the Let's Encrypt fallback was enabled. Caddy was
+reloaded after validating each configuration. The application process remained
+running throughout.
+
+| Check | Verified result |
+| --- | --- |
+| Certificate | Issuer `ZeroSSL ECC DV SSL CA 2`. Subject `CN=ict-bisang.kro.kr`. SAN `DNS:ict-bisang.kro.kr`. |
+| Validity (UTC) | 2026-12-02 00:00:00 through 2027-03-02 23:59:59. |
+| Public trust | TLS 1.3 with hostname and chain validation. The IPv4 client built the chain through `ZeroSSL ECC DV SSL CA 2` and `Sectigo Public Server Authentication Root E46` to `USERTrust ECC Certification Authority`. |
+| IPv4 and IPv6 | Public HTTPS succeeded on both addresses. Three independent IPv6 probes verified the same leaf certificate and received HTTP 401. |
+| HTTP redirect | IPv4 and external IPv6 requests returned HTTP 308 to the public HTTPS URL. |
+| Basic Auth | Unauthenticated requests to the SPA, system API and model catalog returned HTTP 401. |
+| Authenticated Edge | Dashboard, system status, direct navigation and refresh at `/results`, and reads of the inspections, products, processes and model APIs passed over public HTTPS. |
+| P0 | `/ready` reported the expected bundle. One stateless request with the approved development image returned schema version 1, `defective`, `complete` and two ROIs in 7.64 s. Research-only and deployment eligibility flags were preserved. |
+| Renewal | The running Caddy configuration uses automatic TLS with ZeroSSL first and Let's Encrypt second. Persistent ACME storage is present. A scheduled renewal has yet to occur. |
+
+[External IPv6 HTTPS measurement](https://globalping.io/?measurement=2LEqJ5G4ovDG9rv2j00021c1Q) ·
+[External IPv6 redirect measurement](https://globalping.io/?measurement=26DvUb1RufsZqwjcO00021c1R)
