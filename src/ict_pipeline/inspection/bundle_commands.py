@@ -209,6 +209,7 @@ def serve_command(
     log_level: Annotated[str, typer.Option(help="Uvicorn log level.")] = "info",
     public_host: Annotated[str | None, typer.Option(help="Public HTTPS DNS name for reverse proxy mode.")] = None,
     proxy_token_file: Annotated[Path | None, typer.Option(help="Private reverse proxy token file.")] = None,
+    torch_intraop_threads: Annotated[int | None, typer.Option(min=1, help="PyTorch intra-op CPU threads.")] = None,
     torch_interop_threads: Annotated[int | None, typer.Option(min=1, help="PyTorch inter-op CPU threads.")] = None,
 ) -> None:
     """Serve one visual bundle with a single serialized inference worker."""
@@ -255,10 +256,15 @@ def serve_command(
                                     reverse_proxy=reverse_proxy)
         except FrontendBuildError as exc:
             raise typer.BadParameter(str(exc), param_hint="--frontend-dist") from None
-        if torch_interop_threads is not None:
+        if torch_intraop_threads is not None or torch_interop_threads is not None:
             import torch
 
-            torch.set_num_interop_threads(torch_interop_threads)
+            if torch_interop_threads is not None:
+                torch.set_num_interop_threads(torch_interop_threads)
+            if torch_intraop_threads is not None:
+                torch.set_num_threads(torch_intraop_threads)
+            typer.echo(f"PyTorch CPU threads: intra-op={torch.get_num_threads()}, "
+                       f"inter-op={torch.get_num_interop_threads()}", err=True)
         uvicorn.run(app, host=host, port=port, workers=1, access_log=False, proxy_headers=False, lifespan="on",
                     log_level=log_level, limit_concurrency=32, timeout_keep_alive=5)
     except ImportError:

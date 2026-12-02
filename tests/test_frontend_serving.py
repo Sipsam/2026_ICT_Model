@@ -272,3 +272,27 @@ def test_cli_reverse_proxy_requires_explicit_configuration(tmp_path):
     result = runner.invoke(app, [*options, "--proxy-token-file", str(token_file)])
     assert result.exit_code == 2 and "32-byte lowercase hex" in result.output
     assert "malformed-secret" not in result.output
+
+
+def test_cli_sets_torch_cpu_threads_before_serving(tmp_path, monkeypatch):
+    import sys
+    from types import SimpleNamespace
+
+    import uvicorn
+    from typer.testing import CliRunner
+
+    from ict_pipeline.cli import app
+
+    calls = []
+    monkeypatch.setitem(sys.modules, "torch", SimpleNamespace(
+        set_num_threads=lambda value: calls.append(("intra-op", value)),
+        set_num_interop_threads=lambda value: calls.append(("inter-op", value)),
+        get_num_threads=lambda: 3,
+        get_num_interop_threads=lambda: 1,
+    ))
+    monkeypatch.setattr(uvicorn, "run", lambda _app, **options: calls.append(("workers", options["workers"])))
+    result = CliRunner().invoke(app, ["--workspace", str(tmp_path), "serve", "--bundle", "fixture",
+                                    "--torch-intraop-threads", "3", "--torch-interop-threads", "1"])
+    assert result.exit_code == 0, result.output
+    assert "intra-op=3, inter-op=1" in result.output
+    assert calls == [("inter-op", 1), ("intra-op", 3), ("workers", 1)]
