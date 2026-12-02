@@ -38,8 +38,12 @@ and verify a production certificate through a normal TLS client.
 Use independent CPython 3.11.18, PyTorch 2.9.1+cu126 and TorchVision
 0.24.1+cu126 with CPU FP32. The Portable P0 v1.0.0 manifest pins this exact
 Linux profile. The `cu126` wheels add CUDA libraries to disk even though the
-process runs on CPU. Linux `+cpu` wheels need separately verified compatibility
-evidence before use with this bundle. Node 24.22.1 includes npm 11.19.1
+process runs on CPU. Linux `+cpu` used 3.3 GiB for the equivalent runtime and
+passed standalone NMS and ROI Align on this host. The original Portable runtime
+contract rejected that wheel pair. The Portable engine fingerprints cover the
+profile validator and loader, so extending support requires separately verified
+engine and bundle compatibility. The deployed runtime retains the bundled Linux
+profile. Node 24.22.1 includes npm 11.19.1
 and is used during the build.
 
 | Path | Purpose |
@@ -231,31 +235,29 @@ was 439 MiB, with 7.3 GiB available. The existing persistent 8 GiB swapfile
 was reused. The installed runtime occupied 7.4 GiB, and the archive plus
 extraction occupied 3.6 GiB.
 
-The table compares one cold and one warm API request per process on the same
-720x540 synthetic board, with four ROIs and FP32. Ready time is measured from
-process spawn through the first successful `/ready`. RSS is Linux process
-high-water memory. API read p95 is for authenticated-path-equivalent loopback
-reads during warm inference.
+The table compares one cold and one warm request per process on the same
+approved Step 17 development PCB in CPU FP32. The server logs confirmed the
+explicit PyTorch thread counts. With OMP/MKL settings alone the wheel selected
+two intra-op threads for all three settings. Ready time includes process spawn
+through the first successful `/ready`. Peak RSS is the process high-water mark.
+API read p95 is measured during warm inference through the loopback API.
 
-| OMP/MKL threads | Ready (s) | Cold (s) | Warm (s) | Ready / inference peak RSS (GiB) | API read p95 (ms) |
+| Intra-op and OMP/MKL threads | Ready (s) | Cold (s) | Warm (s) | Startup / inference peak RSS (GiB) | API read p95 (ms) |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| 2 | 22.62 | 21.84 | 22.27 | 3.13 / 3.16 | 3.86 |
-| 3 | 22.02 | 20.26 | 20.70 | 3.09 / 3.12 | 3.36 |
-| 4 | 20.65 | 20.59 | 20.16 | 3.09 / 3.12 | 3.37 |
+| 2 | 22.91 | 10.21 | 10.39 | 3.13 / 3.16 | 3.48 |
+| 3 | 21.40 | 9.04 | 9.30 | 3.09 / 3.12 | 3.26 |
+| 4 | 19.89 | 7.03 | 6.97 | 3.09 / 3.12 | 6.13 |
 
-Three OMP/MKL threads, one PyTorch inter-op thread and one Uvicorn worker
-provide similar warm latency and API read response to four threads with a
-lower thread ceiling. Each process initialized the predictors once. All
-observed concurrent reads succeeded. A second inference received HTTP 429.
+The service uses four intra-op and OMP/MKL threads, one inter-op thread and one
+Uvicorn worker. Four had the shortest measured inspection time. All 81
+concurrent system API reads succeeded for that configuration, with a maximum
+of 144 ms. A second inference received HTTP 429. Each process initialized the
+predictors once.
 
-On the approved Step 17 development PCB, the selected configuration reached
-readiness in 19.30 s. Cold and warm requests took 10.03 s and 10.44 s.
-Startup peak RSS was 3.09 GiB, steady RSS at readiness 2.24 GiB, and inference
-peak RSS 3.12 GiB. After inference, 5.27 GiB RAM remained available.
-System swap usage was 524 KiB, with zero process swap. Average application
-CPU during warm inference was 1.93 core equivalents. Host CPU use and steal
-were 48.9% and 0.02%. During inference 124 system API reads succeeded with a
-3.40 ms p95.
+With four threads, steady RSS at readiness was 2.24 GiB and 5.08 GiB RAM
+remained available after inference. System swap usage was 780 KiB and the
+application used zero swap. Average application CPU during warm inference was
+3.10 core equivalents. Host CPU use and steal were 77.8% and 0.00%.
 
 The actual inspection was `defective` with `complete` execution and two
 ROIs. The Windows reference used the same original bundle and approved
