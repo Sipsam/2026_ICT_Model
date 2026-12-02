@@ -12,6 +12,9 @@ checkout, install **Node.js 24.22.1+ within 24.x** and **npm 11.19.1+ within
 for the Python and npm dependencies, SQLite and uploads. Setup installs pinned
 packages into `.ict-venv` in the checkout.
 
+The Windows CPU PoC source is on `refactor/image-only-v2`. Select it explicitly
+when cloning while GitHub's default `main` still serves the earlier workflow.
+
 ```powershell
 git clone --branch refactor/image-only-v2 https://github.com/Sipsam/2026_ICT_Model.git
 cd 2026_ICT_Model
