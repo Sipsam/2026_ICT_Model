@@ -3,6 +3,7 @@ import { z } from 'zod'
 import { type Schema } from '../../lib/api'
 import { defects, EmptyState, ScoreDisplay } from '../common/presentation'
 import { Button } from '../ui/primitives'
+import { decisionExplanations } from './decision-explanations'
 
 const xyxy = z.tuple([z.number(), z.number(), z.number(), z.number()])
 const geometry = z.object({
@@ -209,9 +210,24 @@ function RegionEvidence({ label, object }: { label: string; object: Region }) {
   const classes = object.classification?.class_order
   const scores = object.classification?.class_scores
   const prediction = object.classification?.predicted_class
+  const rule = object.decision.rule
+  const missing = object.decision.missing_evidence
+  const reasons = decisionExplanations([
+    ...(typeof rule === 'string' ? [rule] : []),
+    ...(Array.isArray(missing)
+      ? missing.filter((code): code is string => typeof code === 'string')
+      : []),
+  ])
   return (
     <section className="region-evidence" aria-label={`${label} 판정 근거`}>
       <h3>{label} 판정 근거</h3>
+      {reasons.length > 0 && (
+        <ul>
+          {reasons.map((reason) => (
+            <li key={reason}>{reason}</li>
+          ))}
+        </ul>
+      )}
       <dl className="definition-list">
         {values.map(([name, meaning, value, kind]) => (
           <div key={name}>

@@ -232,6 +232,12 @@ test('synthetic EXIF orientation keeps original pixels under the ROI', async ({ 
   await row.focus()
   await expect(row).toHaveAttribute('aria-pressed', 'true')
   await expect(frame.locator('.crop-box')).toHaveAttribute('x', '8')
+  await expect(frame.locator('[data-active="true"] .roi-box')).toHaveCSS('stroke', 'rgb(89, 221, 255)')
+  const evidence = page.getByRole('region', { name: '영역 1 판정 근거' })
+  const explanation = '이상 근거가 기준을 넘었으며 불량 유형은 미확정입니다.'
+  await expect(evidence.getByText(explanation)).toBeVisible()
+  await expect(evidence.getByText('unknown_anomaly', { exact: true })).toBeVisible()
+  await expect(page.getByRole('definition').filter({ hasText: explanation })).toBeVisible()
 })
 
 test('submission reload polls a running job and stops on interrupted', async ({ page }) => {

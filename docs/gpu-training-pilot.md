@@ -915,3 +915,183 @@ Run the lightweight suite before using the existing CPU backend fixtures. Real S
 python -m pytest -q -rs -m "not cpu_backend and not real_data_smoke"
 python -m pytest -q -rs --ict-artifact-summary
 ```
+
+## V2 Step 21 research normal decision replay
+
+The Step 21 grid did not qualify a P1 operating policy. Policy development
+replay found annotated defect ROIs accepted by every candidate with nonzero
+image acceptance. The public research MVP still uses P0.
+There is no new policy or Portable Bundle identity.
+
+### Protocol and lineage
+
+Selection was designated for threshold search and Policy for development
+validation, using fixed memberships and the existing predicted-ROI caches and
+calibrations. The Windows selection backup held the Selection receipts, but
+the three RF-DETR Large 512, ConvNeXt V2-Tiny and Sharded PatchCore prediction
+files were absent. The Linux research host required additional Tailscale
+authentication. Replay proceeded as a Policy diagnostic with selection
+withheld. Protected historical and independent Final Test data stayed closed.
+The reported web inspection and external diagnostics were excluded from
+threshold ranking.
+
+The replay verifies Portable Bundle
+`88cc2baf462b17acc94a4d1d394c2317b107d18b12a2dcd21c194ab5a2c8a613`,
+its receipt for source Research Bundle
+`bf5e7287fb40d9dde5bb9e79e632f84a1009be50ad09469af6bb0cf94b2d747d`,
+and the calibration, policy, checkpoint, dataset and role bindings. PreparedDataset
+`c52466dac7f6ed7b08e1a355fc5b6001d973431d9f51c03246e81e8706bdeb96` and
+Development Protocol
+`10c6c8c52b4f5c7c9faf6be2f621c5c3bed884f2321cfb674a448010cb5ba6ab`
+are the existing Step 8 inputs. The local P0 ZIP SHA-256 matched
+`7bd09665bafe0bf4b274f9c56f1b6ff6ceca25724516ae77b9a7e32b3cc1752d`.
+
+| Policy cache | Prediction rows | Artifact fingerprint |
+| --- | ---: | --- |
+| Detector | 1,815 | `f2633d7ccb2764b69d3459f74aecfd876f1fda4ad6ba2eaa2a71eb55a71ce217` |
+| Classifier | 4,496 | `1b6818b2777dc445d6ab762ced6dff31151ab9d71d581b9dc8f0d506649d67ed` |
+| Anomaly | 4,496 | `a05fb6a5d0ff3e5c5ecb7c446213bedf729e0c723411e1fb9d15def4bc871292` |
+
+Require a P0 missing-evidence review, three valid calibrated scores,
+positive P0 localization evidence, a normal class prediction, low anomaly
+evidence, and absence of defect evidence, conflicts and failures. Unknown
+image quality and domain can be carried through as unknown. An image
+qualifies only if its P0 result is review-required, its execution is complete
+and every retained ROI qualifies. The geometry variant also rejects crops
+touching the frame and ROIs flagged by the existing overlap rule (IoU ≥ 0.90).
+Ground-truth matching uses the existing one-to-one association at IoU ≥ 0.50
+only for metrics. The P0 capture floor remains 0.001 and the ROI floor 0.25.
+
+Compare inclusive localization floors 0.19429536184157603, 0.50, 0.70,
+0.80, 0.90 and 0.95, calibrated classification defect ceilings 0.005,
+0.01, 0.02, 0.05, 0.10 and 0.20, and calibrated anomaly ceilings 0.01,
+0.02, 0.05, 0.10 and 0.20. This yields 180 threshold combinations per
+family. Eligibility requires preservation of P0 automatic defects, known
+and anomaly evidence, and failure behavior. Each role must show positive
+image coverage and zero observed false normals at the annotated ROI and
+image levels. Rank eligible Selection configurations by image acceptance
+then accepted supplier-normal matched ROIs. Break ties using the geometry
+guard, higher localization floor, lower anomaly ceiling and lower classifier
+ceiling. Freeze a single Selection candidate for Policy replay. Observed
+false-normal original images in the external stress test would also block
+release.
+
+The localization score is logistic-calibrated match evidence. It is distinct
+from detector confidence and measures one predicted region. The calibrated
+classifier defect score is 1 minus the temperature-scaled normal class
+score. The UI class scores show the raw softmax. The anomaly evidence is a
+logistic transform of a PatchCore score, with calibration tied to the
+development cohort and predicted-crop contract. In Policy, localization
+had a median of 0.999985 and an interquartile range of 0.998480 to 0.999992.
+The smallest calibrated classifier defect score was 0.00556, so the 0.005
+ceiling allowed zero regions. The anomaly evidence median was 0.87698 with
+an interquartile range of 0.17876 to 0.98699. The original PatchCore
+score has model-specific units. No score estimates complete image coverage.
+
+### Policy development results
+
+There were 4,496 predicted ROIs and 1,815 images, including 1,151 images
+with at least one annotated defect. ROI truth denominators are 1,572
+supplier-normal, 1,176 Known and 1,006 Other annotations, including misses.
+The normal counts below denote counterfactual research acceptance.
+
+| Candidate (location, classification, anomaly) | Predicted normal ROIs | Supplier-normal accepted | Known false normal | Other false normal | Normal images | Defect-bearing normal images | ROI / image reviews |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| P0 | 0 | 0 | 0 | 0 | 0 | 0 | 2,671 / 908 |
+| 0.95, 0.005, 0.01 | 0 | 0 | 0 | 0 | 0 | 0 | 2,671 / 908 |
+| 0.80, 0.02, 0.05 | 674 | 671 | 1 | 1 | 174 | 0 | 1,997 / 734 |
+| 0.80, 0.02, 0.05 with geometry guard | 533 | 531 | 1 | 1 | 96 | 0 | 2,138 / 812 |
+| 0.95, 0.05, 0.05 | 687 | 684 | 1 | 1 | 179 | 0 | 1,984 / 729 |
+| P0 localization floor, 0.20, 0.20 | 1,149 | 1,112 | 1 | 17 | 371 | 3 | 1,522 / 537 |
+| P0 localization floor, 0.20, 0.20 with geometry guard | 809 | 795 | 1 | 12 | 200 | 2 | 1,862 / 708 |
+
+At the middle point, automatic normal coverage would be 15.0% of predicted
+ROIs, 42.7% of supplier-normal annotations and 9.6% of images. Image review
+would fall by 19.2% (174/908). The false-normal rates are 1/1,176 (0.085%)
+Known and 1/1,006 (0.099%) Other. Observed annotated defects account for
+2/674 (0.30%) accepted ROIs. The 0/174 observed false-normal images has
+an illustrative one-sided 95% binomial upper bound of 1.71% under independent
+sampling. Group dependence, partial annotations and prior development
+exposure limit interpretation of that bound.
+
+At the loosest point, 3/1,151 (0.26%) annotated-defect images qualified,
+or 3/371 (0.81%) among accepted images. Two of the three contained a missed
+defect annotation. In all, 7 accepted images at this point contained a missed
+annotation and 19 accepted ROIs had unknown background truth. The middle
+point still had four accepted images containing missed annotations and
+141 accepted border-touching ROIs. The geometry variant removed accepted
+border crops while retaining both annotated false-normal defects at that
+point. Across Policy there were 14/1,176 Known and 41/1,006 Other detector
+misses. Low anomaly evidence and a normal classification were both present
+on each accepted defect ROI. Matched targets with uncertain annotation
+coverage and unmatched predictions prevent claims of normal precision.
+
+Automatic defects remain 1,825 predicted ROIs and 907 images. Automatic
+defect recall is 1,477/2,182 annotated defects (67.69%) and matched evidence
+interception is 1,942/2,182 (89.00%). The supplier-normal automatic-defect
+FPR is 4/1,572 (0.25%). There are 964 anomaly reviews and 830 conflicts.
+1,115/1,151 defect-bearing images had automatic-defect or unknown-anomaly
+evidence somewhere in the image, and 1,102/1,151 had evidence associated
+with a matched defect annotation. There were zero failed, partial and
+zero-retained-ROI images in this Policy cache. Synthetic checks exercise
+those paths.
+
+Lowering the middle-point localization floor back to P0 preserved 674 ROI
+and 174 image acceptances. Removing the additional classifier ceiling while
+retaining the P0 classifier evidence gate increased those counts to 691 and
+180. Removing the additional anomaly ceiling while retaining the P0
+anomaly review gate yielded 1,475 ROIs and 474 images, including 117
+annotated defect ROIs and 23 defect-bearing images. None of the 300 grid
+settings with nonzero image acceptance met the predeclared Policy criteria.
+
+### Windows CPU spot checks
+
+Three approved development originals exercised the verified Portable P0
+bundle with four intra-op threads and one inter-op thread. The existing
+defective reference retained two `cold_solder` objects and a complete
+`defective` image result. A development image with Other Defect annotations
+also returned complete `defective`, with six predicted ROIs classified as
+`missing`. This model type does not establish the annotated defect type.
+The supplier-normal image produced one ROI with raw and calibrated
+localization of 0.97177 and 0.99999, calibrated classifier defect evidence
+of 0.00955, and raw and calibrated anomaly scores of 18.71945 and
+0.01700. P0 returned `review_required` with a complete execution, a
+normal-candidate flag, and unknown coverage, quality and domain. The
+middle-point replay would accept that ROI without the geometry guard.
+Its crop touches the image boundary and the geometry variant would keep
+it in review. Both defective results retain their known-defect signals
+in the replay. The same saved model evidence feeds both decisions.
+The three measured inference times were 59.77 s, 404.10 s and 12.89 s on
+the shared local host. The measurements are spot checks with concurrent
+verification work.
+
+### External stress test and decision
+
+The replay checked the three Step 9 prediction files and frozen label
+protocols against their pinned identities and prediction hashes. SolDef_AI
+had zero accepted images across the grid, with 428 original images, 311
+images with annotated defect evidence, and 43 incomplete executions. Only 42/311 defect
+images had evidence associated with a matched defect annotation. It localized
+67/541 eligible annotated regions and missed 74/116 Known,
+239/239 Other and 66/66 supplier-normal regions. Its severe localization
+gap and the development cases with missed defects show why localized normal
+evidence alone cannot establish whole-image coverage. The Ülger cache has
+3,177 scored crops out of 3,389 protocol entries. PCBSPDefect has 3,519 of
+3,519 scored crops. Neither crop diagnostic passed the paired component
+cutoffs anywhere in the grid. These diagnostics use supplier labels and
+reference crop geometry. They provide no PCB-wide normal rate.
+
+P1 operating-policy activation is withheld. P0 retains its
+`research_only=true`, `deployment_eligible=false` and
+`redistribution_verified=false` qualifications. Verified Normal population
+remains zero. Coverage, quality qualification, external generalization and
+the independent Tier A Final Test requirement remain unresolved.
+
+Replay against the preserved Workspace to generate the full aggregate matrix
+and rates. Use a fresh private report path. The report for this replay has
+SHA-256 `d08ce2e49017be804946686be97501ccb89ba140b9fd4593ac97abfc5593dd09`.
+
+```powershell
+$env:PYTHONPATH = 'src'
+python scripts/research_normal_diagnostics.py --workspace D:/ICT_Workspace --output PATH_TO_NEW_REPORT.json
+```

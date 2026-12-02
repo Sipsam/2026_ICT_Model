@@ -595,7 +595,7 @@ td a {
   cursor: pointer;
 }
 [data-active='true'] .roi-box {
-  stroke: #ff6464;
+  stroke: #59ddff;
   stroke-width: 3;
 }
 .crop-box {

@@ -1,6 +1,7 @@
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router'
+import { decisionExplanations } from '../components/inspection/decision-explanations'
 import type { ColumnDef } from '@tanstack/react-table'
 import { downloadInspections, inspectionImage, type InspectionFilters, type Schema } from '../lib/api'
 import { inspectionPageQuery, inspectionQuery, systemQuery } from '../lib/query'
@@ -172,6 +173,7 @@ export function InspectionDetail() {
   const result = useQuery(inspectionQuery(inspectionId))
   const system = useQuery(systemQuery)
   const detail = result.data
+  const reasons = decisionExplanations(detail?.inference_reason_codes ?? [])
   return (
     <>
       <PageHeader title="검사 상세">
@@ -263,17 +265,33 @@ export function InspectionDetail() {
                   <dd>유형 미확정 이상</dd>
                 </div>
               )}
-              {detail.ai_evidence?.research_normal_candidate && (
-                <div>
-                  <dt>연구 증거</dt>
-                  <dd>연구용 정상 후보</dd>
-                </div>
-              )}
+              {detail.ai_evidence?.research_normal_candidate &&
+                detail.ai_judgment === 'review_required' && (
+                  <div>
+                    <dt>연구 증거</dt>
+                    <dd>
+                      연구용 정상 후보 · 검출된 영역의 분류는 정상이며 이상 근거는 검토 기준 미만입니다.
+                      이미지 판정은 검토 필요입니다.
+                    </dd>
+                  </div>
+                )}
               {detail.inference_error && (
                 <div>
                   <dt>추론 오류</dt>
                   <dd>
                     {detail.inference_error.code} · {detail.inference_error.message}
+                  </dd>
+                </div>
+              )}
+              {reasons.length > 0 && (
+                <div>
+                  <dt>판정 근거</dt>
+                  <dd>
+                    <ul>
+                      {reasons.map((reason) => (
+                        <li key={reason}>{reason}</li>
+                      ))}
+                    </ul>
                   </dd>
                 </div>
               )}

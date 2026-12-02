@@ -51,3 +51,31 @@ ict --workspace $Workspace serve --bundle $Bundle --expected-bundle-id $Id
 The single-image command writes one JSON inspection record to stdout. Multiple image arguments load one engine and return `{"schema_version":1,"items":[...]}` in input order. Each item gets its own generated request ID. The command exits with status 1 if any item has incomplete or failed execution. Review and defect decisions with complete execution return status 0. Save stdout separately from diagnostic messages on stderr.
 
 Publication creates a fresh directory for each image under the explicit output root and writes `inspection.json`. With `--visualize`, it also writes `boxes.png`, available ROI maps and an image heatmap. The merged map's `valid_mask` identifies evaluated pixels. Heatmaps are model responses for research review. Check `state`, `execution`, `objects`, `reasons` and `failures` together. P0 keeps anomaly-only evidence in `review_required`. [Result fields and meanings](rest-api.md#evidence-and-decisions) ? [Troubleshooting](troubleshooting.md)
+
+## P0 normal classification and image review
+
+A normal classification expresses the class with the highest raw score on
+one retained ROI. A research normal candidate indicates that all retained
+ROIs predict normal below the P0 classifier defect threshold and have
+anomaly evidence below the P0 review threshold, with no recorded failures
+or detector defect signal. Candidate status and AI judgment are separate
+fields.
+
+The default P0 profile supplies no expected-region reference, quality
+size qualification, or accepted domain list. Inside the ROI decision,
+`quality_unknown` and `domain_unknown` count as missing evidence and
+produce `missing_evidence` when no stronger rule applies. At image level,
+the aggregator adds `coverage_unknown`, `quality_unknown`, `domain_unknown`
+and, when an ROI needs review, `object_review_required`. The classifier's
+normal prediction cannot satisfy these profile checks. In the default
+Portable P0 path, normal is unreachable. The general engine can reach it
+with supported coverage, quality and domain, complete required evidence,
+and normal results for all retained regions. Automatic defects still take
+precedence, and anomaly-only evidence remains in review.
+
+Image detail presents the AI judgment, research candidate and human final
+judgment separately. Its Korean explanations describe missing evidence and
+keep the original reason codes available. The cyan outline highlights the
+selected ROI and the white dashed outline shows its crop. Human review and
+display, dashboard and export judgment rules retain their existing data
+contracts. See the [Step 21 candidate replay](gpu-training-pilot.md#v2-step-21-research-normal-decision-replay).

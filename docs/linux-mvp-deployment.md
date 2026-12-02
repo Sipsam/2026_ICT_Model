@@ -336,3 +336,16 @@ running throughout.
 
 [External IPv6 HTTPS measurement](https://globalping.io/?measurement=2LEqJ5G4ovDG9rv2j00021c1Q) ·
 [External IPv6 redirect measurement](https://globalping.io/?measurement=26DvUb1RufsZqwjcO00021c1R)
+
+### Step 21 research normal replay
+
+The Step 21 development gate withheld P1. The active application release
+remains `2e33bcd8606e2c30cd70de4da071afc5fd09451f` and the Portable P0
+bundle remains `88cc2baf462b17acc94a4d1d394c2317b107d18b12a2dcd21c194ab5a2c8a613`.
+The deployment branch baseline `535697b7a8a541bd71d5a9c0d16f67e2a940e45d`
+includes subsequent HTTPS configuration and documentation. Step 21 verified
+the public TLS and Basic Auth boundary and read the reported inspection
+through a read-only SQLite connection. The withheld release required no
+database backup, migration, service restart or rollback exercise. The
+existing release and rollback procedure remains applicable. See the
+[Step 21 metrics and release gate](gpu-training-pilot.md#v2-step-21-research-normal-decision-replay).
