@@ -2,12 +2,12 @@
 <html lang="ko">
 <head>
   <meta charset="utf-8">
-  <title>ICT Model V2 PoC 운영 매뉴얼</title>
+  <title>ICT 애플리케이션 v0.2.0 운영 매뉴얼</title>
   <link rel="stylesheet" href="report-style.css">
 </head>
 <body><main>
 <section class="sheet">
-  <div class="eyebrow">ICT MODEL V2 · 실무자 안내서</div>
+  <div class="eyebrow">ICT MODEL V2 · 애플리케이션 v0.2.0</div>
   <h1>PCB SMT 외관검사<br>PoC 운영 매뉴얼</h1>
   <p class="lead">검사 이미지와 협력사 검사 기록을 등록하고, AI 근거와 담당자 최종 확인을 함께 관리합니다.</p>
   <h3>Windows CPU에서 설치</h3>
@@ -15,15 +15,19 @@
     때는 Node.js 24.22.1 이상(24.x)과 npm 11.19.1 이상(11.x)을 준비합니다.
     모델 ZIP과 압축 해제본에는 약 3.8 GB가 필요합니다. 의존성과 검사 기록을 위한
     여유 공간도 확인합니다.</p>
-  <pre><code>git clone --branch refactor/image-only-v2 https://github.com/Sipsam/2026_ICT_Model.git
+  <pre><code>git clone https://github.com/Sipsam/2026_ICT_Model.git
 cd 2026_ICT_Model
-.\setup.bat
-.\start.bat</code></pre>
+.\setup.bat</code></pre>
   <p>전달 ZIP을 사용할 때는 압축을 풀고 해당 폴더에서 <code>setup.bat</code>와
     <code>start.bat</code>를 실행합니다. 프런트엔드 빌드가 포함되어 있어 Node.js를
     설치할 필요가 없습니다. 설치는 기존 모델을 검증해 재사용하거나 GitHub Releases에서
     모델을 받은 뒤, 연결이 실패하면 Google Drive를 시도합니다.</p>
   <pre><code>.\setup.bat -LocalArchive 'D:/Downloads/ict-model-p0-v1.0.0.zip'</code></pre>
+  <h3>최초 관리자와 로그인</h3>
+  <p>설치가 끝나면 콘솔에 표시된 <code>ict app auth bootstrap-admin</code> 명령을
+    같은 PowerShell에서 실행합니다. 설치와 같은 앱 루트를 지정하고 숨김 입력으로
+    15자 이상의 비밀번호를 등록합니다. 계정 생성 후 <code>.\start.bat</code>를 실행하고
+    웹 로그인 화면에서 등록한 계정으로 접속합니다.</p>
   <p>로컬 ZIP을 사용할 때도 크기, SHA-256과 Bundle ID를 검증합니다.
     기본 주소는 <strong>http://127.0.0.1:8000/</strong>입니다. 모델 초기화에 수 분이
     걸릴 수 있습니다. 콘솔에서 HTTP 준비를 확인합니다. 종료할 때는 콘솔에서
@@ -38,6 +42,9 @@ cd 2026_ICT_Model
 <section class="sheet">
   <div class="eyebrow">이미지 검사</div>
   <h2>제품·공정을 등록하고 검사 요청</h2>
+  <p>팀원은 <strong>회원가입</strong>에서 신청합니다. 관리자는 <strong>사용자 관리</strong>에서
+    승인하고 역할을 지정합니다. 작업자는 검사와 가져오기, 검토자는 검사와 최종 검토,
+    조회자는 조회를 맡습니다.</p>
   <ol>
     <li><strong>설정</strong>에서 <strong>제품 등록</strong>과 <strong>공정 등록</strong>을
       각각 선택합니다. 예시로 제품 코드 PCB와 공정 코드 SMT를 입력한 뒤 각각 저장합니다.</li>
@@ -72,7 +79,9 @@ cd 2026_ICT_Model
   <figure><img src="screens/result-roi.jpg" alt="원본 이미지, ROI와 AI 판정 근거">
     <figcaption>검사 상세 및 ROI. 브라우저 기능 시험에서 촬영한 합성 데이터입니다.</figcaption></figure>
   <div class="note">신뢰도는 해당 모델의 근거 점수입니다. 낮은 점수, 근거 누락,
-    재검토 또는 불완전 판정이 나오면 원본과 현장 검사 기준을 함께 확인합니다.</div>
+    재검토 또는 불완전 판정이 나오면 원본과 현장 검사 기준을 함께 확인합니다.
+    분류기의 정상 출력과 연구용 정상 후보는 모델 근거와 연구 신호입니다.
+    일반 이미지의 P0 자동 정상 확정은 제한되며, 품질담당자의 최종 정상은 별도 이력에 남습니다.</div>
   <span class="page-number">3 / 5</span>
 </section>
 <section class="sheet">
@@ -108,7 +117,9 @@ cd 2026_ICT_Model
       사용합니다. <strong>데이터 관리</strong>에서도 다운로드를 수행할 수 있습니다.</li>
     <li><strong>통계 분석</strong>과 불량 유형 화면에서 제품·공정별 추이 및 분포를 확인합니다.
       <strong>모델 관리</strong>에서 활성 Bundle과 연구 사용 상태를 확인합니다.</li>
-    <li>왼쪽의 <strong>시스템 상태</strong>에서 서버·DB·저장소·모델을 확인합니다.
+    <li>세션이 끝나면 로그인하고 권한이 부족하면 관리자에게 역할을 확인합니다.
+      검증 계획이 변경되면 매핑을 다시 검증하고, 검토가 충돌하면 최신 이력을 확인합니다.
+      왼쪽의 <strong>시스템 상태</strong>에서 서버·DB·저장소·모델을 확인합니다.
       연결 실패 시 런처 콘솔과 <code>/ready</code>를 확인합니다. 포트가 이미 사용 중이면
       <code>start.bat -Port 8010</code>처럼 다른 포트를 사용합니다.</li>
   </ul>

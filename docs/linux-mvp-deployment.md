@@ -1,14 +1,14 @@
 # Linux MVP on Vultr
 
-The Caddy listener serves the integrated FastAPI application and its Vite
-production build. FastAPI listens at `127.0.0.1:8000`. One Uvicorn worker
-owns the model predictors and shares inference admission between both APIs.
-Caddy authenticates the SPA, assets and APIs before proxying. The application
-checks the actual peer, public Host, HTTPS Origin and a private proxy token.
-Caddy preserves Origin and sets its own token. Uvicorn has forwarded header
-processing disabled. Requests that mutate state or trigger inference require
-the exact public Origin. The shared MVP login grants access to the same
-inspection records and images for every operator.
+Application v0.2.0 serves the React login and inspection application over
+HTTPS through Caddy. FastAPI listens at `127.0.0.1:8000`. One Uvicorn worker
+owns the predictors and shares inference admission between both APIs. Caddy
+preserves Origin and sets a private proxy token. Uvicorn disables forwarded
+header processing. FastAPI checks the peer, public Host and proxy token,
+requires the exact Origin for mutations or inference, and enforces application
+sessions, CSRF and role permissions. Approved users share the organization’s
+inspection records and images under the single-tenant contract.
+[Authentication and permissions](authentication.md)
 
 ## Host and network
 
@@ -56,7 +56,7 @@ and is used during the build.
 | `/var/lib/ict/app` | SQLite database, WAL/SHM as applicable, images, staging and review history |
 | `/var/lib/ict/cache` | Runtime cache |
 | `/etc/ict` | Root-owned service environment and proxy token |
-| `/etc/caddy/ict-auth.caddy` | Caddy-readable Basic Auth password hash |
+| `/etc/caddy/ict-auth.caddy` | Historical Basic Auth material for pre-Step-22 rollback, where retained |
 
 Run the provisioning commands as an administrator on an audited host.
 Use the distro development headers for CPython (OpenSSL, zlib, bzip2,
@@ -214,6 +214,11 @@ printf 'X-ICT-Proxy-Token: %s\n' "$(cat /etc/ict/proxy-token)" |
 ```
 
 ## Update, backup and rollback
+
+For the v0.2.0 update from the authenticated Step 22 deployment, the migration
+head remains `0002_authentication`. Verify that the active and staged releases
+both accept the restored AppRoot before switching. Retain the current proxy,
+administrator accounts, checked model Workspace and runtime profile.
 
 Stage a reviewed commit with the release commands above. Verify its pin and
 build marker before switching. For a consistent pre-migration backup, stop the

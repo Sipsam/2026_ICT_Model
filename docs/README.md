@@ -5,7 +5,8 @@
 | Deploy the integrated application to an Ubuntu server with HTTPS | [Linux MVP deployment](linux-mvp-deployment.md) |
 | Create the first administrator, approve accounts, and use authenticated review | [Authentication and permissions](authentication.md) |
 | Install the Windows CPU PoC from the repository or application ZIP | [Windows CPU installation](step17/installation.md) |
-| Review the archived Step 17 Task 2 submission | [Requirement acceptance](step17/requirement-acceptance.md) · [Benchmark source](step17/benchmark.html) · [PoC manual source](step17/manual.html) |
+| Review Task 2 acceptance and prepare a demonstration | [v0.2.0 requirement acceptance](requirement-acceptance.md) · [Demo](step23-demo.md) · [Benchmark source](step17/benchmark.html) · [PoC manual source](step17/manual.html) |
+| Review historical Windows delivery evidence | [Step 17 acceptance](step17/requirement-acceptance.md) · [Step 17 report sources](https://github.com/Sipsam/2026_ICT_Model/tree/v0.1.0/docs/step17) |
 | Install, select a CPU or CUDA device, set workspace roots | [Runtime](runtime.md) ? [Local application](runtime.md#step-13-local-application-runtime) |
 | Run the CLI workflow, inspect images and visualize results | [User guide](inspection-interface.md) |
 | Acquire, audit or reuse prepared image data | [Data and PreparedDataset](data-access.md) |

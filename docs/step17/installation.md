@@ -1,4 +1,4 @@
-# ICT Model V2 Windows CPU 설치
+# ICT Model V2 Windows CPU 설치 (애플리케이션 v0.2.0)
 
 Python 3.11.9 x64와 Windows Python Launcher(`py.exe`)가 필요합니다.
 소스에서 프런트엔드를 처음 빌드할 때는 Node.js 24.22.1 이상(24.x)과
@@ -12,32 +12,28 @@ Windows Python Launcher는 별도로 설치해야 합니다. 모델 원격 설�
 git clone https://github.com/Sipsam/2026_ICT_Model.git
 cd 2026_ICT_Model
 .\setup.bat
-.\start.bat
 ```
 
 전달 ZIP을 사용하면 위 명령의 처음 두 줄 대신 ZIP을 풀고 해당 디렉터리로
-이동합니다. 설치용 터미널에서 `setup.bat`를 실행하고 완료 후 `start.bat`를
-실행합니다. PowerShell에서는 `setup.ps1`과 `start.ps1`을 직접 실행할 수도
+이동합니다. `setup.bat`를 실행하고 최초 설치라면 아래 초기 관리자 생성
+절차를 따릅니다. PowerShell에서는 `setup.ps1`과 `start.ps1`을 직접 실행할 수도
 있습니다. 브라우저 주소는 **http://127.0.0.1:8000/** 입니다.
 CPU 모델 준비에 수 분이 걸릴 수 있습니다. 콘솔에 HTTP 준비 메시지가
 표시된 후 접속합니다. 실행 콘솔에서 Ctrl+C로 종료합니다.
 
-기존 Step 17 전달 ZIP과 PDF 매뉴얼의 `refactor/image-only-v2` 지정 명령도
-당시 개발 브랜치를 받는 대체 경로로 사용할 수 있습니다. 일반 설치는 위의
-기본 브랜치 Clone 명령을 사용합니다.
+## 최초 설치와 로그인
 
-## Step 22 소스 설치의 로그인
-
-Step 22 기능을 포함한 브랜치에서는 설치 후 서버를 시작하기 전에 초기 관리자를
-생성합니다. 승인된 배포 브랜치 또는 Step 22 기능 브랜치의 소스를 사용할 때
-적용합니다. 기존 Step 17 배포 ZIP은 기존 실행 절차를 따릅니다.
+소스와 v0.2.0 ZIP 모두 서버를 시작하기 전에 초기 관리자를 생성합니다.
+설치 완료 메시지에 실제 앱 경로가 포함된 명령이 표시됩니다.
 
 ```powershell
 .\.ict-venv\Scripts\ict.exe app auth bootstrap-admin --app-root "$env:LOCALAPPDATA\ICT\PoC\application" --username ict-admin --display-name "ICT Administrator"
+.\start.bat
 ```
 
 사용자 지정 AppRoot를 사용했다면 동일한 경로를 지정합니다. 터미널에서
-숨김 입력으로 새 비밀번호를 설정합니다. 시작한 뒤 브라우저에서 로그인하거나
+숨김 입력으로 15자 이상의 새 비밀번호를 설정합니다. 기존 관리자 계정은
+재실행해도 유지됩니다. 시작한 뒤 브라우저에서 로그인하거나
 회원가입을 신청할 수 있습니다. [계정과 권한](../authentication.md)
 
 ## 모델 획득과 데이터 위치

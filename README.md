@@ -1,5 +1,9 @@
 # ICT Model V2
 
+Application v0.2.0 brings the Windows CPU package and Linux HTTPS deployment
+onto the same approval-based account and inspection workflow. The P0 model
+remains on Portable Bundle v1.0.0. [Task 2 acceptance](docs/requirement-acceptance.md)
+
 ICT Model V2 inspects PCB solder joints from original RGB images. The visual engine detects inspection regions, classifies each crop, measures anomaly evidence, and applies a frozen decision policy. The `ict` CLI covers data preparation, model assets, training, evaluation, inspection and serving. The same FastAPI process also serves the optional local application for inspection history, review, spreadsheet import, reporting and export.
 
 **Research status.** The frozen P0 bundle combines RF-DETR Large 512, ConvNeXt V2-Tiny and Sharded PatchCore. External diagnostics found weak generalization. Verified Normal count is zero and independent Tier A Final Test is outstanding. The bundle reports `research_only=true`, `deployment_eligible=false`, and `redistribution_verified=false`.

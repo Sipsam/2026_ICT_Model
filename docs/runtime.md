@@ -356,7 +356,7 @@ Stage and verify the approved assets and run the model-specific [Pilot preflight
 
 ## Build or install a wheel
 
-From a source checkout, run `python -m pip wheel --no-deps --wheel-dir dist .` to build the code-only wheel. Install it with `python -m pip install dist/ict_pipeline-0.1.0-py3-none-any.whl`. The wheel contains the console script, package defaults and official asset catalog. Provision models and the Workspace separately. Use the release's V2 constraints when setting up a model environment from source.
+From a source checkout, run `python -m pip wheel --no-deps --wheel-dir dist .` to build the code-only wheel. Install v0.2.0 with `python -m pip install dist/ict_pipeline-0.2.0-py3-none-any.whl`. The wheel contains the console script, package defaults and official asset catalog. Provision models and the Workspace separately. Use the release's V2 constraints when setting up a model environment from source.
 
 ## Core settings and execution
 

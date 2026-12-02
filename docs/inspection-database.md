@@ -49,8 +49,8 @@ Python 3.11에서도 read snapshot과 DDL 경계를 명시적으로 시작하고
 
 `ict app db upgrade --app-root <absolute-app-root>` creates or upgrades the
 database. `ict app db status --app-root <absolute-app-root>` shows the installed
-and expected revisions. The first revision is `0001_inspection`. A repeated
-upgrade preserves records. The schema has named constraints, foreign keys,
+and expected revisions. The first revision is `0001_inspection` and v0.2.0
+expects `0002_authentication`. A repeated upgrade preserves records. The schema has named constraints, foreign keys,
 indexed lookups and SQLite triggers for append-only evidence, reviews and
 audit records. An unversioned legacy database requires a separate conversion
 workflow. Restore a verified backup to roll back a migration. Startup checks
