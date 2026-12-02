@@ -24,7 +24,7 @@ from ..workspace import Workspace, new_run_id
 from .admission import InferenceAdmission
 from .errors import APIError
 from .schemas import ErrorInfo, ErrorResponse
-from .settings import is_loopback
+from .settings import SAFE_METHODS, ReverseProxySettings, is_loopback
 from .uploads import read_form
 
 if TYPE_CHECKING:
@@ -314,9 +314,12 @@ def create_visual_app(
     workspace: Workspace, reference: str | None, resources: ResourceSettings, *,
     expected_id: str | None = None, limits: VisualUploadSettings = VisualUploadSettings(), loopback_only: bool = False,
     app_settings: "AppSettings | None" = None, frontend_dist: Path | None = None,
+    reverse_proxy: ReverseProxySettings | None = None,
 ) -> FastAPI:
     if frontend_dist is not None and app_settings is None:
         raise ValueError("Frontend serving requires an application root.")
+    if reverse_proxy is not None and (not loopback_only or app_settings is None):
+        raise ValueError("Reverse proxy mode requires a loopback bind and an application root.")
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
@@ -379,12 +382,15 @@ def create_visual_app(
     async def identify(request: Request, call_next):
         request.state.request_id = new_run_id()
         try:
-            if loopback_only or app_settings is not None:
+            if reverse_proxy is not None:
+                if not reverse_proxy.allows(request):
+                    raise APIError("proxy_access_required")
+            elif loopback_only or app_settings is not None:
                 host = request.headers.get("host")
                 origins = request.headers.getlist("origin")
                 local_origin = [f"{request.scope['scheme']}://{host}"]
                 path = request.scope["path"]
-                app_mutation = (frontend_dist is not None and request.method not in {"GET", "HEAD", "OPTIONS"}
+                app_mutation = (frontend_dist is not None and request.method not in SAFE_METHODS
                                 and (path == "/api/v1" or path.startswith("/api/v1/")))
                 try:
                     local_host = bool(host and is_loopback(request.url.hostname or ""))

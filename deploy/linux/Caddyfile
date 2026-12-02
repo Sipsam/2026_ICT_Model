@@ -1,0 +1,34 @@
+{
+	admin unix//run/caddy/ict-admin.sock
+	servers {
+		protocols h1 h2
+		strict_sni_host on
+	}
+}
+
+inspection.example.com {
+	log {
+		format filter {
+			wrap json
+			fields {
+				request>headers delete
+				request>uri delete
+				resp_headers delete
+				user_id delete
+			}
+		}
+	}
+	header Strict-Transport-Security "max-age=31536000"
+	basic_auth {
+		import /etc/caddy/ict-auth.caddy
+	}
+	request_body {
+		max_size 33MiB
+	}
+	reverse_proxy 127.0.0.1:8000 {
+		header_up -Authorization
+		header_up -Forwarded
+		header_up -X-Forwarded-*
+		header_up X-ICT-Proxy-Token {file./run/credentials/caddy.service/ict-proxy-token}
+	}
+}

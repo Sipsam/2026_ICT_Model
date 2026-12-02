@@ -1,0 +1,32 @@
+[Unit]
+Description=ICT integrated inspection application
+After=network.target
+StartLimitIntervalSec=15min
+StartLimitBurst=3
+
+[Service]
+Type=exec
+User=ict
+Group=ict
+WorkingDirectory=/opt/ict/current/repository
+EnvironmentFile=/etc/ict/app.env
+LoadCredential=proxy-token:/etc/ict/proxy-token
+Environment=HOME=/var/lib/ict
+Environment=XDG_CACHE_HOME=/var/lib/ict/cache
+Environment=HF_HUB_OFFLINE=1
+Environment=TRANSFORMERS_OFFLINE=1
+Environment=PYTHONUNBUFFERED=1
+ExecStart=/opt/ict/current/venv/bin/ict --workspace /var/lib/ict/model-workspace serve --host 127.0.0.1 --port 8000 --app-root /var/lib/ict/app --frontend-dist /opt/ict/current/repository/frontend/dist --public-host ${ICT_PUBLIC_HOST} --proxy-token-file %d/proxy-token --torch-interop-threads 1
+Restart=on-failure
+RestartSec=15s
+TimeoutStartSec=4min
+TimeoutStopSec=90s
+UMask=0027
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectHome=yes
+ProtectSystem=strict
+ReadWritePaths=/var/lib/ict/app /var/lib/ict/cache
+
+[Install]
+WantedBy=multi-user.target

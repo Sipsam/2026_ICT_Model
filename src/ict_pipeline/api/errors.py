@@ -8,6 +8,7 @@ ERRORS: dict[str, tuple[int, str]] = {
     "malformed_request": (400, "Send a complete multipart form with the documented fields."),
     "unauthorized": (401, "Supply a valid bearer token."),
     "local_access_required": (403, "Use a loopback connection and a loopback Host header."),
+    "proxy_access_required": (403, "Use the configured HTTPS proxy and same-origin requests."),
     "not_found": (404, "The requested resource was not found."),
     "model_not_found": (404, "The selected model is not configured."),
     "inspection_not_found": (404, "The inspection is unknown or has expired."),

@@ -205,3 +205,70 @@ def test_cli_rejects_bad_frontend_option(tmp_path):
     assert result.exit_code == 2 and "requires --app-root" in result.output
     result = CliRunner().invoke(app, [*command, "--app-root", str(tmp_path / "app")])
     assert result.exit_code == 2 and "Vite build first" in result.output
+
+
+def test_reverse_proxy_request_boundary(visual_fixture, app_settings, build):
+    from ict_pipeline.api.settings import PROXY_TOKEN_HEADER, ReverseProxySettings
+
+    host = "inspection.example.com"
+    origin = f"https://{host}"
+    token = "c" * 64
+    proxy = ReverseProxySettings(host, token)
+    assert token not in repr(proxy)
+    with pytest.raises(ValueError, match="loopback bind"):
+        visual_fixture(app_settings, build, reverse_proxy=proxy)
+    app, initialized, _, _ = visual_fixture(app_settings, build, reverse_proxy=proxy, loopback_only=True)
+    trusted = {PROXY_TOKEN_HEADER: token}
+    forwarded = {"X-Forwarded-For": "127.0.0.1", "X-Forwarded-Proto": "https", "X-Forwarded-Host": host,
+                 "Forwarded": f"for=127.0.0.1;host={host};proto=https"}
+
+    with TestClient(app, base_url=f"http://{host}", client=("127.0.0.1", 1234)) as client:
+        assert client.get("/", headers=trusted).status_code == 200
+        asset = client.get(f"/{JS}", headers={**trusted, "Host": f"{host}:443"})
+        assert asset.headers["cache-control"] == "public, max-age=31536000, immutable"
+        assert client.get("/api/v1/system", headers=trusted).headers["cache-control"] == "no-store"
+        for path in ("/.env.local", "/db/inspection.sqlite3", "/models/detection/checkpoint.pt",
+                     "/assets/%2e%2e/index.html"):
+            assert_error(client.get(path, headers=trusted), 404, "not_found")
+        for headers in (
+            forwarded,
+            {**trusted, **forwarded, "Host": "untrusted.invalid"},
+            {**trusted, "Origin": "null"},
+            {**trusted, "Origin": f"http://{host}"},
+            {PROXY_TOKEN_HEADER: "wrong"},
+            [(PROXY_TOKEN_HEADER, token), (PROXY_TOKEN_HEADER, token)],
+            [*trusted.items(), ("Origin", origin), ("Origin", "https://other.example.com")],
+        ):
+            denied = client.get("/ready", headers=headers)
+            assert_error(denied, 403, "proxy_access_required")
+            assert token not in denied.text
+
+        for path in ("/api/v1/products", "/v1/predictions"):
+            for headers in (trusted, {**trusted, **forwarded, "Origin": "https://untrusted.invalid"}):
+                assert_error(client.post(path, json={}, headers=headers), 403, "proxy_access_required")
+        same_origin = {**trusted, "Origin": origin}
+        assert client.post("/api/v1/products", json={"code": "PCB", "name": "Board"},
+                           headers=same_origin).status_code == 201
+        assert_error(client.post("/v1/predictions", files={"image": ("big.png", b"x" * 3000)},
+                                 headers=same_origin), 413, "request_too_large")
+
+        external = TestClient(app, base_url=f"http://{host}", client=("192.0.2.2", 1234))
+        assert_error(external.get("/ready", headers={**trusted, **forwarded}), 403, "proxy_access_required")
+    assert initialized == [True]
+
+
+def test_cli_reverse_proxy_requires_explicit_configuration(tmp_path):
+    from typer.testing import CliRunner
+
+    from ict_pipeline.cli import app
+
+    token_file = tmp_path / "proxy-token"
+    token_file.write_text("malformed-secret", encoding="ascii")
+    options = ["serve", "--app-root", str(tmp_path / "app"), "--public-host", "inspection.example.com"]
+    runner = CliRunner()
+    for extra in ([], ["--proxy-token-file", str(token_file), "--host", "0.0.0.0"]):
+        result = runner.invoke(app, [*options, *extra])
+        assert result.exit_code == 2 and "127.0.0.1 bind" in result.output
+    result = runner.invoke(app, [*options, "--proxy-token-file", str(token_file)])
+    assert result.exit_code == 2 and "32-byte lowercase hex" in result.output
+    assert "malformed-secret" not in result.output
