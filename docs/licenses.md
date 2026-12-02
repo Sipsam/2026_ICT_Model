@@ -14,6 +14,6 @@ Optional detector backends have their own licenses. Check the terms for the vers
 
 For other installed dependencies, retain the applicable license files and notices from their distributions.
 
-For pretrained checkpoint terms and provenance fields, see the [detector model guide](models.md#licensing).
+For pretrained checkpoint terms and provenance fields, see the [detector model guide](https://github.com/Sipsam/2026_ICT_Model/blob/57498d7e527d049a94326474407fc0bc0db4cf0e/docs/models.md#licensing).
 
-V2 Architecture D reviews each proposed model, encoder and teacher checkpoint separately. [Candidate use and deployment terms](models.md#candidate-ids-weights-and-terms)
+V2 Architecture D reviews each proposed model, encoder and teacher checkpoint separately. [Candidate use and deployment terms](https://github.com/Sipsam/2026_ICT_Model/blob/57498d7e527d049a94326474407fc0bc0db4cf0e/docs/models.md#candidate-ids-weights-and-terms)

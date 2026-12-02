@@ -1,129 +1,141 @@
-# Step 11 · Task 2 통합 품질검사 애플리케이션 설계
+# Application architecture
 
-Step 22 integrates user accounts, server-side sessions and role checks into the same FastAPI process. The deployment uses Caddy for HTTPS and FastAPI for authentication, authorization and actor attribution. [Authentication design](authentication.md)
+React and FastAPI share one origin. The integrated `ict serve` process loads one P0 engine and serves the Vite build, stateless model routes and application routes. The application API manages asynchronous submissions and shares bounded inference admission with the model API. Linux puts Caddy in front of Uvicorn on loopback. [Deployment](linux-mvp-deployment.md) · [API contracts](rest-api.md)
 
-Step 11에서 설계를 확정했고 Step 12에서 Portable Bundle, Step 13에서 통합 업무 백엔드를 구현했다. 기준 브랜치는 `refactor/image-only-v2`, 소스 기준점은 `71bd212edfa264438f5f0f447b1557928ec3456b`이다. 조사 시 로컬과 원격이 일치했고 현재 트리에는 V2 모델 API와 CLI가 있다. 통합 앱과 React 프런트엔드는 신규다.
+The model Workspace holds the pinned Portable Bundle. A separate AppRoot holds the SQLite database, uploaded originals, staging and the single-process lock. Alembic manages schema changes. The inspection row records identity, origin, product, process and time. The model and ROI rows hold AI evidence. Human reviews append revisioned judgments with authenticated attribution. Imported rows retain their own provenance and may have no image or model evidence.
 
-Step 12의 모델 API는 설치된 기본 P0와 명시적으로 선택한 Portable 또는 Research Bundle을 사용한다.
-학습 Workspace가 없는 환경의 설치와 시작 명령은 [Portable Bundle 설치](artifact-management.md#install-and-run-offline)를 참조한다.
-`--app-root`는 업무 API를 활성화한다. `--frontend-dist`를 함께 지정하면 같은 FastAPI에서 Vite Production Build를 서빙한다.
+### Transactions and recovery
 
-## 과제 2 요구사항과 검증
+Python 3.11에서도 read snapshot과 DDL 경계를 명시적으로 시작하고 연결마다 `PRAGMA foreign_keys=ON`과 busy timeout(기본 5초)을 적용한다. 로컬 디스크에서 WAL을 사용한다. 요청 단위 세션과 짧은 쓰기 트랜잭션을 사용하고, 이미지 추론·파일 복사·워크북 파싱 중에는 DB 쓰기 잠금을 보유하지 않는다. 동일 app root에는 OS 파일 락으로 한 서버만 실행한다. Alembic revision은 명시적 CLI로만 업그레이드하고 이름 있는 제약을 배치 마이그레이션으로 검증한다. 시작 시 revision을 확인한다. 변경 전 SQLite backup API와 원본 파일 집합을 함께 백업하고 복구본에서 `integrity_check`·`foreign_key_check` 및 이미지 해시를 검사한다.
 
-「특화산업연계 수요기반 참가기업 모집.pdf」의 PDF 뷰어 기준 11·12쪽을 직접 확인했다. 11쪽은 과제 2의 개발기능, 12쪽은 MVP 구현범위, 산출물 및 구현결과 예시를 담고 있다. 확인본 SHA-256은 `a7a0254a95e8ce2c920bf4cdab2391ae3ed2b3b9cb1fdeed512e8de3a275e8cd`이다. 원본은 로컬 참고 자료로 관리한다.
+- 추론 슬롯을 예약한 뒤 순서가 있는 파일 SHA-256 및 정규화된 메타데이터로 요청 fingerprint를 만든다. 동일 키·내용이면 기존 제출 상태를 돌려주며 최초 요청만 신규 제출을 생성한다. 항목별 전처리에서 유효한 원본은 서비스 소유 경로에 해시 기반 키로 임시 기록 뒤 같은 볼륨에서 원자 publish한다. 기존 키는 바이트 해시를 검증한다. 디코딩 실패 항목은 제출 결과에만 오류를 남긴다. 검증된 원본에 대한 모델 실패는 이미지와 실행 실패를 저장한다.
+- 아이템 단위로 검사·이미지 참조·추론·ROI·진행 상태를 같은 DB 트랜잭션에서 확정한다. 파일 publish를 DB commit보다 먼저 수행해 불완전 참조를 피한다. DB rollback 이후 참조 없는 파일은 별도 점검에서 식별한다. 자동 재추론은 하지 않는다. 서버 재시작 시 단독 락을 획득한 뒤 진행 중 제출을 `interrupted`로 확정하고 완료 아이템과 식별자를 보존한다. 미완료 항목은 사용자 확인 후 새 키로 제출한다.
+- 검토는 기대 revision과 최신 revision을 한 쓰기 트랜잭션에서 비교한다. 불일치는 `409`; 변경된 기록을 보고 재입력한다. 새 검토와 감사 이벤트를 같은 commit에 추가한다. 검토를 수정할 때 AI evidence와 외부 제출 필드를 변경하지 않는다.
+- 가져오기는 업로드 해시, 탭, 열 인덱스, 값 매핑, timezone과 정규화된 행에 plan ID를 결합한다. `source_namespace + source_id`가 같고 정규화 내용이 같으면 duplicate, 다르면 conflict다. ID가 없는 행은 namespace와 정규화된 5개 공통 필드의 fingerprint로 중복 범위를 정의하고 그 fingerprint를 안정적인 외부 키로 저장한다. 동일 속성의 별개 검사는 원천 ID가 필요하다. preview 후 확정 트랜잭션에서 다시 검사하며 오류·신규 충돌 또는 다른 duplicate 결과는 새 preview를 요구한다. 허용된 행과 감사·결과는 일괄 commit하고 확인 완료 후 staging 원본을 정리한다.
 
-| PDF 요구사항 | 현재 V2에서 재사용 | 신규 범위와 인수 증거 |
-| --- | --- | --- |
-| p.11 CSV·Excel 검사결과와 제품 이미지 업로드, 제품코드·검사일시·공정·판정·불량유형 매핑 | JPEG/PNG 업로드 검증, 이미지 모델 API | Step 13/15에서 시트/열 미리보기 → 값 매핑 → 검증 → 중복 확인 → 확정, 직접 이미지 단건/배치 저장. 외부 제출값과 AI 증거의 출처 확인 |
-| p.11 크기 조정, ROI 설정, 기본 정규화 및 이미지 기반 정상·불량과 대표 유형 판정 | 기존 모델의 resize, 탐지 기반 ROI 설정·crop, 모델별 정규화, 보정 및 결합 | Step 12/13에서 동등한 입력·점수·판정 계약 확인. ROI 좌표는 원본 기준. 임의 수동 ROI 편집은 범위 밖 |
-| p.11 품질담당자 확인·수정과 최종판정 저장 | 구조화된 AI 판정·이유·실행 상태 | Step 13/15에서 사람 판정 추가 후 AI evidence의 동일성 및 검토 이력 확인 |
-| p.11 웹 대시보드, 불량유형별 발생건수, 반복패턴, 판정과 검사이력, 제품·기간·유형 조회 및 Excel 출력 | 모델 응답과 연구용 시각화 출력 | Step 13/15에서 DB 집계, 추이·반복 조회, 화면과 CSV/XLSX 조회 조건 일치 확인 |
-| p.12 대표 제품·검사공정 1종 및 확인 가능한 불량 3–5종 | PCB SMT 솔더 접합부 외관검사 및 대표 불량 5종 | Step 15/17에서 제품·공정 메타데이터로 PoC 대상 한 조합을 등록하고 동일 분류 체계로 시연 |
-| p.12 공개·기존 샘플 또는 가상·합성 이미지 기반 데이터셋, 분류/이상탐지 모델 3종 이상 비교 및 MVP 적용모델 1종 선정과 근거 | 기존 PreparedDataset, 분류·이상탐지 비교와 선정 기록, 최종 Architecture D 조합 | Step 17 벤치마크 산출물에서 공정·유형·선정 근거·한계를 연결. 앱은 검증된 단일 활성 조합을 사용 |
-| p.12 업로드 → 기본 전처리 → AI 판정 → 담당자 확인 → 시각화의 단방향 흐름. 정상·불량, 유형, 신뢰도, 주요 결과를 보여 주는 웹 프로토타입 | 추론 결과와 ROI 점수 | Step 15/16에서 전체 브라우저 흐름, 원본 좌표, 보정 점수의 의미와 누락값 표시 확인 |
-| p.12 합성·테스트데이터 기능 검증과 기초 판정성능 검증 | 기존 시험·진단 및 보존된 집계 근거 | Step 17에서 합성 앱 E2E와 기존 성능 보고를 재현 가능한 방식으로 연결. 독립 최종 Test는 별도 승인 범위 |
-| p.12 벤치마크 보고서, 검사·협력사 데이터 통합 실행 패키지, 실무자 운영 및 PoC 시연 매뉴얼 약 5쪽 | [모델 비교](models.md#v2-independent-evaluation-and-calibration), [연구 결과](gpu-training-pilot.md#v2-step-10-research-delivery) | Step 17 실행 패키지, 모델 준비 절차, PoC 매뉴얼 및 기능 인수표 |
+### Evidence, decisions and aggregation
 
-## 모듈과 요청 흐름
+대표 유형과 한국어 표기는 `normal` 정상, `cold_solder` 냉납, `misalignment` 위치이탈, `short` 쇼트, `missing` 부품 누락, `tombstone` 툼스톤이다. `normal`은 판정이며 불량 유형 필드에는 5종 또는 null만 넣는다. AI 유형은 기존 ROI 판정의 알려진 불량 유형 집합으로 제공한다. 여러 ROI가 같은 유형이면 검사당 한 번 센다. Unknown Anomaly는 별도 플래그이며, 연구 평가의 Other Defect 의미를 대표 유형으로 치환하지 않는다. 분류 argmax와 결합 판정 및 보정 점수는 각각 기존 의미를 유지한다.
 
-```text
-frontend/
-  package.json, package-lock.json, vite.config.ts
-  src/
-    app/                  라우터와 AppShell
-    components/ui/        필요한 shadcn/ui 컴포넌트
-    features/             dashboard, inspection, imports, history 등
-    lib/                  API 클라이언트와 공통 검증
-  dist/                   Vite 빌드 출력, Git 제외
-src/ict_pipeline/
-  cli.py                  기존 ict 진입점
-  api/                    기존 FastAPI 팩터리, Model API, 공통 추론 실행/HTTP 보호
-  app/
-    routes.py, schemas.py   /api/v1 라우터와 Pydantic 입출력
-    submissions.py          제출과 이미지·AI 결과 저장
-    repository.py           메타데이터, 검토, 이력 공통 조회
-    imports.py, reporting.py  스프레드시트, 집계, 내보내기
-    settings.py, storage.py, lifecycle.py, commands.py
-    db/                     SQLAlchemy Core, 트랜잭션과 Alembic revision
-  inspection/             기존 VisualInspector 및 bundle 검증, portable 검증 진입점
-  models/                 기존 registry와 backend predictor
-tests/                    기존 회귀 및 신규 앱 통합 테스트
-```
+표시 판정은 최신 사람 판정 → 직접 검사 AI 상태 또는 외부 제출 판정 순이다. 저장 검사에 AI 판정 없이 실행 실패만 있으면 UI 및 집계 상태는 `inference_failed`이며 AI 판정 필드는 null이다. 중단은 제출의 별도 상태이며 아직 검사로 저장되지 않은 항목은 KPI에서 빠진다. AI 원본 판정과 실행 상태는 별도 필드로 남으므로 사후 사람이 정상 판정한 검사에서도 AI 실패/검토 신호를 확인한다. `review_required`와 `inference_failed`는 자동 정상/불량으로 집계하지 않는다. 직접 검사 중 최신 검토가 없는 종료 건은 검토 대기이며, 외부 제출의 검토는 선택이다. P0의 정상 후보는 원래 상태 그대로 기록한다.
 
-하나의 `ict serve`가 하나의 FastAPI 팩터리를 사용해 Uvicorn 단일 프로세스·워커·HTTP 포트(기본 `127.0.0.1:8000`)를 실행한다. 기존 옵션만 쓰면 모델 API 모드다. `--app-root`로 업무 API 모드를 활성화한다. `--frontend-dist`와 `--app-root`는 절대 경로를 받는다. 두 옵션을 함께 지정하면 서버가 모델을 초기화하기 전에 빌드 manifest, `index.html` 및 참조 자산을 검증한다. API 모드에서 UI 경로는 404다. 모델 초기화 실패 시 기존 `/ready`는 503이고 DB가 준비된 통합 앱의 이력·검토·가져오기는 사용 가능하다. 잘못된 DB revision은 통합 모드 시작 오류다.
+대시보드 KPI 정상/불량은 위 표시 판정, 재검토 필요는 미검토 직접 검사 중 AI `review_required` 또는 `inference_failed` 표시 상태인 건수다. 각 KPI의 기준을 표시하며 총 건에는 모든 저장 검사 한 건씩이 포함된다. 검토 경합·재실행이 건수를 부풀리지 않도록 최신 검토만 사용한다. AI·사람 일치율은 **실행 complete인 직접 검사에서 AI와 최신 사람 판정이 둘 다 normal/defective인 쌍**의 binary 일치 / 쌍 수를 표시한다. 표본 수가 0이면 null이다. Excel 기존 판정, AI 실패, review-required는 일치율 대상에서 제외한다.
 
-```mermaid
-flowchart LR
-    Browser --> FastAPI
-    FastAPI --> Static[StaticFiles / SPA]
-    FastAPI --> Model["/v1 · stateless"]
-    FastAPI --> App["/api/v1 · persistent"]
-    App --> DB[(SQLite)]
-    App --> Images[Private image store]
-    Model --> Admission[Shared admission and inference worker]
-    App --> Admission
-    Admission --> Engine[VisualInspector]
-    Engine --> Predictors[RF-DETR / ConvNeXt / PatchCore]
-```
+불량 분포는 표시 판정이 불량인 검사에서 최신 사람 유형 또는 해당 출처의 확인된 유형을 사용해 검사×유형 한 번씩 센다. 여러 유형을 가진 검사는 각 유형에 한 번씩 포함한다. 도넛 분모는 이 유형 발생건의 합이고 중앙에 단위를 표시한다. 유형 미확정과 이상 증거는 별도 건수로 보여 준다. TOP 5는 빈도 내림차순과 고정 taxonomy 순서로 정렬한다. 추이는 선택 timezone의 날짜 버킷(기본 `Asia/Seoul`) 기준이고, 반복 발생은 제품·공정·유형별 같은 범위의 일별 건수, 발생일 수와 최종 발생일로 제공한다. 데이터가 없는 날짜는 0이다. 범위·필터·단위 및 집계 기준 레이블을 화면/내보내기에 표시한다.
 
-`cli.py` → `bundle_commands.serve_command` → `api.visual_app.create_visual_app`의 lifespan이 `load_bundle`로 모델을 한 번 로드한다. `api.admission.InferenceAdmission`이 busy 확인, 작업 실행과 취소 시 슬롯 반환을 담당한다. 기존 Model API와 업무 제출은 공통 multipart 보호 및 `inspect_upload`을 사용한다. 요청 메타데이터 스키마는 라우터별로 두고, 슬롯 획득은 이미지 요청의 본문 읽기 전 동일 위치에서 수행한다. 기존 바이트/픽셀/차원 제한, 검증·decode·에러 매핑 및 결과 정규화를 재사용한다. 한 worker에서 배치를 순서대로 실행하며 슬롯 대기열 없이 `429`와 `Retry-After`를 반환한다. 작업이 제출되면 disconnect 후에도 완료까지 슬롯을 유지한다. 앱의 내구성 작업은 완료 또는 복구 가능한 중단 상태를 기록하며, DB 작업·시트 파싱은 별도 제한된 I/O 경로로 처리한다. 기존 예산 체크는 Torch 연산 중 강제 중단을 보장하지 않는다.
+### Schema and storage checks
 
-통합 앱은 같은 프로세스에서 이 실행 인터페이스를 호출한다. 기존 stateless Model API도 외부 호출자를 위해 유지한다. 두 API는 하나의 predictor set, bundle identity 및 실행 슬롯을 공유한다. 이미지 전처리와 점수·판정 계산의 소유자는 모델 엔진이다. [Model 및 Application API](rest-api.md)
+`ict app db upgrade --app-root <absolute-app-root>` creates or upgrades the
+database. `ict app db status --app-root <absolute-app-root>` shows the installed
+and expected revisions. The first revision is `0001_inspection` and v0.2.0
+expects `0002_authentication`. A repeated upgrade preserves records. The schema has named constraints, foreign keys,
+indexed lookups and SQLite triggers for append-only evidence, reviews and
+audit records. An unversioned legacy database requires a separate conversion
+workflow. Restore a verified backup to roll back a migration. Startup checks
+the schema revision before loading the model.
 
-## 기술 스택과 설치
+Validated image bytes are written to `images/<sha256>.jpg` or
+`images/<sha256>.png`. Retrieval checks the stored descriptor and file hash.
+The original basename is display metadata. Following a failed DB write or
+abrupt shutdown, stop the server and run
+`ict app storage-check --app-root <absolute-app-root>` to list missing image
+files, unreferenced managed images and incomplete image writes. The check
+preserves files. Staging cleanup removes service-generated files when imports
+commit or expire. Startup also sweeps unreferenced staging files under the
+exclusive root lock.
 
-| 계층 | 선정 범위와 호환성 기준 |
-| --- | --- |
-| Python/HTTP | Python 3.11 기준. 현재 `api` extra와 Pydantic 2 유지. 로컬 3.11.9에서 FastAPI 0.165.0, Starlette 1.10.0, Uvicorn 0.55.0, Pydantic 2.14.4, python-multipart 0.0.34 확인 |
-| 저장·가져오기 | SQLAlchemy 2.0 계열과 Alembic 1.x, 표준 `sqlite3`, 표준 `csv`, 기존 openpyxl 3.1.5 기준 및 XLSX XML 방어용 defusedxml. Windows는 IANA timezone 변환에 `tzdata`를 사용한다. Python 3.11의 SQLite 트랜잭션 모드를 명시적으로 구성하고 신규 묶음으로 설치/마이그레이션 검증. [SQLite dialect](https://docs.sqlalchemy.org/en/20/dialects/sqlite.html) · [Alembic batch](https://alembic.sqlalchemy.org/en/latest/batch.html) · [openpyxl](https://openpyxl.readthedocs.io/en/stable/) |
-| 브라우저 빌드 | Node 24 LTS 및 npm, React 19, TypeScript 5.9, Vite 8, 해당 Vite용 React 플러그인 6, Tailwind CSS 4와 Vite 플러그인, shadcn/ui 소스 컴포넌트, Lucide React. 로컬 Node 24.22.1/npm 11.19.1 확인. [Node releases](https://nodejs.org/en/about/previous-releases) · [Vite 8](https://vite.dev/blog/announcing-vite8) · [shadcn/ui](https://ui.shadcn.com/docs/tailwind-v4) |
-| 앱 UI | React Router 7, TanStack Query 5, TanStack Table 8, React Hook Form 7과 `@hookform/resolvers` 5 및 Zod 4, Recharts 3와 React에 맞춘 `react-is`. 공개 registry 메타데이터에서 Node 24, Vite 8, React 19가 선정 패키지의 엔진·peer 범위에 들어감을 확인했다. Step 14 clean install, typecheck, build 후 정확한 패치 및 transitive 버전을 lockfile에 저장 |
-| 모델 | RF-DETR 1.12.1, timm 1.0.26, anomalib 2.6.2, Lightning 2.6.6 및 Torch 2.9.1 / TorchVision 0.24.1부터 검증. 추론용 의존성 범위는 Step 12에서 확정. [기존 런타임과 wheel 선택](runtime.md) |
+## Authentication and RBAC
 
-DB 및 XLSX 추가분은 `app` extra로 제공한다. 모델 패키지와 CPU wheel 선택에는 기존 Portable profile을 적용한다. Redis·Celery·PostgreSQL·Node 운영 서버·Kubernetes는 도입 범위에서 제외한다.
+Pass `--app-root` to
+enable the integrated API and its mandatory session checks. Public HTTPS
+also requires the existing loopback proxy token, exact Host and same-origin
+Origin checks. Caddy terminates TLS and replaces the client address header
+with the direct peer address. Loopback HTTP uses separate, non-Secure
+cookie names. Treat loopback clients and other local services on the same
+host as trusted. Running the model API without an application root retains
+the existing research API contract and must be kept on an approved local
+interface.
 
-1. 이 저장소 한 개를 clone하고 릴리스 브랜치 또는 태그를 checkout한다.
-2. Python 3.11 가상 환경을 구성한 뒤 기기별 lock으로 CPU/CUDA wheel 및 프로젝트 API·App·모델 의존성을 설치한다. `pip check`와 `ict doctor --device cpu` 또는 승인된 CUDA 기기를 확인한다.
-3. `npm --prefix frontend ci`와 `npm --prefix frontend run build`로 `frontend/dist`를 생성한다. 개발 중에는 `npm --prefix frontend run dev`로 Step 13 API와 연동한다. [Step 14 실행 및 검증](runtime.md#step-14-frontend-runtime)
-4. 별도의 승인된 전달 경로에서 Portable Bundle을 복원하고 독립적으로 전달받은 ID로 확인한다. 모델 준비 경로는 외부 Workspace이며 Git은 코드와 lock을 전달한다.
-5. 로컬 디스크에 별도 앱 데이터 root를 두고 `ict app db upgrade --app-root <absolute-app-root>`로 초기화한다. Step 13에서는 `ict --workspace <model-workspace> serve --app-root <absolute-app-root>`로 업무 API를 실행하고 `/docs`에서 확인한다.
-6. Step 16에서는 `ict --workspace <absolute-model-workspace> serve --bundle <workspace-reference> --expected-bundle-id <portable-id> --app-root <absolute-app-root> --frontend-dist <absolute-dist>`를 실행하고 `http://127.0.0.1:8000/`을 연다. 로그인한 뒤 시스템 패널에서 모델·DB 상태를 확인한다. 익명 `/ready`는 준비 상태를 제공하며, 모델 식별자는 [인증된 모델 API](rest-api.md#http-contract)에서 확인한다.
+## Password, sessions and request protection
 
-## Step 14 구현
+New passwords accept 15–128 characters, including spaces within a passphrase.
+Argon2id uses random per-password salts with 64 MiB, 3 iterations and one lane.
+The service permits two parallel hashing operations and can rehash at login
+if configured parameters change. Password input, hashes and raw session
+values are excluded from JSON output and audit records.
 
-읽기 화면, 검사 상세 ROI 및 제출 상태 복구 기반을 공통 셸로 제공한다.
-실제 FastAPI OpenAPI에서 TypeScript 경로·DTO와 응답 검사 계약을 생성한다.
-TanStack Query는 필터·cursor를 키에 포함하고 요청 취소 신호를 전달한다.
-변경 요청의 자동 재시도를 끄고 검토·가져오기 확정 후 읽기 캐시를 무효화한다.
-제출 상태는 백엔드의 `running`, `completed`, `interrupted`를 그대로 따르며 종료 후 폴링을 멈춘다.
-[대시보드 구조](inspection-dashboard.md#step-14-frontend-foundation)
+Sessions use 256-bit opaque random values. SQLite stores SHA-256 digests,
+user ID, activity, idle and absolute deadlines, and revocation time. Login
+rotates the token and expires the oldest sessions beyond ten per account.
+The default idle lifetime is 30 minutes and the default absolute lifetime
+is 12 hours. Set `ICT_APP_SESSION_IDLE_SECONDS` and
+`ICT_APP_SESSION_ABSOLUTE_SECONDS` in the server environment to configure
+these values. Background status and submission polling do not renew idle
+time. Cleanup reaps expired and revoked rows at startup and hourly.
+Logout revokes the session and clears its cookies. Password, role and
+status changes invalidate existing sessions when applicable.
 
-## Step 15 업무 화면
+HTTPS cookies are host-only, prefixed with `__Host-`, Secure, HttpOnly,
+SameSite=Strict and scoped to `/`. Login and mutation calls require the
+exact same-origin Origin and an `X-CSRF-Token` matching the HttpOnly CSRF
+cookie. Call `GET /api/v1/auth/csrf` to obtain that separate token. After
+login it must also match the digest associated with the server-side session.
+Use browser cookies for the session and keep the CSRF value in memory.
+Business and authentication responses use `Cache-Control: no-store`.
 
-이미지 제출, CSV/XLSX의 열·값 매핑 및 검증, 사람 검토와 리비전 이력,
-검사 이력 필터·내보내기, 제품·공정 관리와 통계 분석을 기존 업무 API에 연결했다.
-원본 ROI와 점수별 의미를 검사 상세에서 확인할 수 있다. 브라우저의 읽기와
-쓰기 요청은 기존 Vite 개발 프록시를 경유한다.
-[화면별 동작과 한계](inspection-dashboard.md#step-15-application-workflows)
+The single worker tracks five-minute fixed windows. Registration permits
+8 requests per peer, 4 per username and 160 globally. Login permits 40 per
+peer, 12 per username and 600 globally. Password change and reset each
+permit 25 per peer, 8 per subject and 200 globally. IPv6 peers are grouped
+by /64. The counters are process-local and clear on restart. Limits return
+429 with Retry-After. The service uses the same invalid-credentials response
+for incorrect passwords and missing accounts. Account status is disclosed
+on login only after password verification. Registration returns conflict
+for an existing canonical username.
 
-## Step 16 정적 서빙 설계와 Step 13 운영 경계
+## Permission inventory
 
-API, 상태, OpenAPI와 문서 경로를 먼저 등록한다. `app.frontend`는 프로젝트 모듈이다. Vite base는 `/`이며 빌드에 포함된 해시 assets만 `/assets`의 StaticFiles로 마운트한다. 서버는 루트와 Router에 등록된 SPA 경로에서만 HTML을 제공한다. GET/HEAD HTML 탐색, 직접 링크 및 새로고침을 지원한다. `/api`, `/v1`, `/health`, `/ready`, `/docs`, `/redoc`, `/openapi.json` 및 정적 경로는 fallback에서 제외한다. 서버에 직접 요청한 미등록 UI 경로, 없는 API 및 자산은 구조화된 HTTP 404다. 브라우저 내 Router가 미등록 경로를 만나면 기존 오류 화면을 표시한다. `index.html`은 `no-cache`, 해시 리소스는 `public, max-age=31536000, immutable`, API와 검사 이미지는 `no-store`다. HTTP middleware는 검증된 정적 응답에만 정적 캐시 정책을 적용한다.
+All active accounts in this single organization can read the shared inspection
+records. Permission checks run before parsing uploads or allocating inference.
 
-빌드 root와 Workspace는 실행 위치와 독립적으로 지정한다. `app.frontend`는 manifest에 등록된 해시 자산만 허용하고 링크와 재분석 지점을 거부한다. 빌드와 업무 데이터 및 모델 Workspace는 서로 분리하며 실행 중 검증된 빌드 파일을 고정한다. 브라우저는 상대 API 경로로 같은 origin을 사용한다. 개발 Vite는 loopback에 띄우고 API와 상태 경로를 FastAPI로 프록시한다. 프록시는 Host를 대상 loopback으로 맞추고 신뢰하는 개발 origin만 검사해 일치하는 target Origin을 전달한다. 공개 CORS는 추가하지 않는다.
+| Capability | Admin | Reviewer | Operator | Viewer |
+| --- | --- | --- | --- | --- |
+| Read dashboard, history, evidence, image, reviews, analytics, catalogs, submission status, system and model info | Yes | Yes | Yes | Yes |
+| Submit inspections or call stateless model inference | Yes | Yes | Yes | |
+| Upload, view, preview and commit spreadsheet imports | Yes | | Yes | |
+| Save or revise final judgments and export CSV or XLSX | Yes | Yes | | |
+| Create or update products and processes, manage users and read the audit log | Yes | | | |
 
-MVP는 로컬 OS 사용자 한 명이 운영하며 사용자 계정·역할 관리 화면은 범위 밖이다. 감사 행의 actor는 서버 설정의 로컬 운영자 식별자다. 사용자별 신원 확인은 외부 접근 단계의 조건이다. 통합 모드는 loopback 전용이며 현행 peer/Host/Origin 검사에 더해 브라우저 변경 요청의 same-origin을 확인한다. 기존 모델 API 단독 모드의 bind 계약은 [현행 설명](rest-api.md#errors-and-operating-limits)을 따른다. 통합 모드의 외부 허용은 별도 검증된 인증·TLS·접근 제한·보안 검증이 생긴 뒤 다룬다. 연구 자격은 `research_only=true`, `deployment_eligible=false`다.
+The explicit inventory is enforced by [access.py](../src/ict_pipeline/app/access.py)
+and compared against OpenAPI by the authorization regression tests. Public API
+routes are `POST /api/v1/auth/register`, `POST /api/v1/auth/login` and
+`GET /api/v1/auth/csrf`. The remaining auth routes are `GET /auth/me`,
+`POST /auth/logout` and `POST /auth/change-password` under `/api/v1`.
+`/health` and anonymous `/ready` provide basic health and readiness.
+Anonymous readiness sets `bundle_id` and `error` to null. Use an eligible
+signed-in session to read model details from `GET /v1/models`. Public HTTPS disables the interactive
+documentation and schema routes. The SPA and allowlisted static assets
+are public so users can load the login page.
 
-## 구현 순서와 검증
+## Attribution and audit
 
-| 단계 | 선행 조건과 실제 변경 범위 | 완료 기준 |
-| --- | --- | --- |
-| 11 통합 설계 | 기준 소스 및 PDF 확인, 설계 문서와 색인 | 요구사항 → 신규 범위 → 인수 테스트 연결, 보존 계약 명시, 문서 링크와 diff 검증 |
-| 12 Portable Bundle | 신뢰된 원본 Workspace와 검증 핀 확보 후 artifact projection, loader 인증 및 CPU/CUDA 매트릭스 | 연구 verifier 회귀, 변조 거부, 학습 데이터 없는 offline 부팅, 비교 및 자원 영수증. 플랫폼별 검증 상태 기록 |
-| 13 Application Backend | Step 11 스키마/API와 Step 12 loader 인터페이스. SQLAlchemy/Alembic, 저장과 검토, 공통 실행 객체, 통계와 입출력 | migration 및 강제 중단 복구, 동시 경합·idempotency·첨부 무결성, 검토 감사, 모델 API 회귀와 앱 API 계약. 합성 predictor로 검증 가능 |
-| 14 Frontend Foundation | 확정 API fixture·디자인 토큰. lock, Router, Query, AppShell, 공통 UI | clean build, typecheck, 키보드 포커스, 한국어 레이아웃, fixture를 외부 데이터와 격리. Step 13 상세 구현과 독립 검증 가능 |
-| 15 Dashboard and Features | Step 13 조회·쓰기 계약과 Step 14 UI. 9개 화면 및 DB 집계 연결 | 업로드/가져오기 → 검토 → 이력/통계 → XLSX에서 동일 레코드 추적, 빈 상태와 실패 상태 검증 |
-| 16 Unified Serving | 단계 13–15 통합. StaticFiles와 SPA fallback + `ict serve` | 단일 포트·predictor 초기화 1회. 직접 탐색/새로고침, 정적 404/API 404, 캐시, 잘못된 build, 다른 작업 디렉터리, OpenAPI 및 개발 proxy 검증 |
-| 17 검증·패키징·매뉴얼 | 검증된 타깃 runtime과 승인된 artifact 전달, 빌드 lock과 운영 기록 | 새 checkout으로 준비부터 브라우저까지 재현, 실행 패키지·모델 보고서·약 5쪽 PoC 매뉴얼, 테스트 및 모델 한계를 명시 |
+Alembic revision `0002_authentication` creates the account and session
+tables and adds nullable account references to submission, import,
+inspection, review and audit records. Existing rows retain their evidence,
+review revisions, display labels and audit details. A missing account ID
+distinguishes a historical display label from an authenticated user.
 
-API 회귀는 `tests/test_visual_api.py`, 엔진 회귀는 `tests/test_visual_inspection.py`를 기반으로 한다. 새 테스트는 임시 SQLite와 별도 파일 root, 작은 JPEG/PNG/CSV/XLSX 및 결정적 fake predictor를 사용한다. 경합/취소/재시작 시 슬롯·결과·파일 상태와 동일 idempotency key를 검증한다. import 공격면, DB foreign key, export 수식, 검토 충돌, API 오류/보안, 이미지 overlay와 React 접근성은 경계별로 검증한다. 브라우저 smoke는 빈 DB와 명시적으로 표시한 합성 환경에서 진행한다. 승인된 artifact 사용과 CPU/CUDA 호환성 시험은 별도 작업이며 실제 학습이나 Final Test를 포함하지 않는다. [데이터 설계](inspection-database.md) · [UI](inspection-dashboard.md) · [Portable Bundle](artifact-management.md#v2-portable-inference-bundle-design)
+The job captures its submitter when the request is accepted. Human reviews
+capture the signed-in account ID, its display name at review time and the
+previous revision. The review transaction still checks expected revision
+and appends the judgment separately from AI evidence. A committed spreadsheet
+records both the uploader and the confirmer. Product and process changes,
+exports and account operations also record an audit event.
+
+The admin audit screen pages and filters recorded events. It exposes a
+structured subset of event metadata. Old review notes, names, arbitrary
+audit payloads and authentication material are excluded from audit details.
+Audit rows remain in the application database and its backups. They have
+no automatic retention schedule, deletion API or tamper-evident signature.
+
+[User guide](inspection-interface.md) · [Initial administrator setup](step17/installation.md#최초-설치와-로그인)

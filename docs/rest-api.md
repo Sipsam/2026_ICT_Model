@@ -7,45 +7,13 @@ The V2 image-only service runs the same detector ? ROI ? classifier and anomaly 
 ROI anomaly detector. The model API accepts source IDs and returns evidence and
 verdicts synchronously. Model API uploads are handled in memory. The optional [application API](#v2-application-api-design) provides persistence, review and reporting.
 
-### Publish and serve
+### Start the model API
 
-Use the existing optional `api` dependencies and the backend extras for the
-selected runs. Set the device and execution budgets in the core runtime
-configuration. This PowerShell example uses an existing
-[visual YAML](models.md#v2-integrated-visual-inspection).
-For an evaluated composition, the [composition study](models.md#v2-end-to-end-composition-evaluation)
-produces `visual-config.json` with the predicted-ROI calibration and Policy pins.
-Use the same Workspace when exporting or serving its reference bundle.
-
-~~~powershell
-$ws = 'D:/ict-workspace'
-$export = ict --workspace $ws export --visual-config visual.yaml | ConvertFrom-Json
-ict --workspace $ws bundle verify $export.bundle --expected-bundle-id $export.bundle_id
-ict --workspace $ws bundle info $export.bundle
-ict --workspace $ws inspect image.png --bundle $export.bundle --request-id image-001
-ict --workspace $ws serve --bundle $export.bundle --expected-bundle-id $export.bundle_id
-~~~
-
-Relative YAML, image, and manifest paths resolve against the Workspace.
-Export publishes `outputs/bundles/<bundle_id>/bundle.json` after checking
-artifact bindings and initializing all three predictors. The manifest records
-workspace-relative dependencies, checkpoint hashes, input and score contracts,
-runtime requirements, licenses, and system exposure. The ID covers the
-effective configuration, artifact identities, and inspection engine code.
-`bundle verify` rechecks the manifest and references without initializing
-predictors. Serve performs both checks at startup. An engine or score contract
-change can require a fresh export. Keep source artifacts and their verification
-dependencies available and immutable while serving.
-
-The Research Bundle export contains the Workspace reference manifest. Portable
-schema 1 packages selected checkpoints and runtime contracts for inference in
-a separate Workspace. Install the pinned ZIP with `ict bundle install` and run
-`ict serve` to load the installed P0. Explicit `--bundle` and
-`--expected-bundle-id` select a custom portable or research bundle. The same
-FastAPI lifecycle and request admission control apply to both types.
-Portable responses carry the active portable ID and expose
-`source_research_bundle_id` in model metadata and prediction provenance.
-Research eligibility continues to apply. [Installation and verification](artifact-management.md#install-and-run-offline)
+Use `ict --workspace <path> bundle resolve-default` to verify the installed P0 and
+`ict --workspace <path> serve` to bind the model API to loopback. Add
+`--app-root <absolute-path>` and `--frontend-dist <absolute-path>` for integrated
+serving. A custom bundle requires its Workspace-relative reference and a
+trusted `--expected-bundle-id`. [Windows setup](step17/installation.md)
 
 ### HTTP contract
 
@@ -171,7 +139,7 @@ original code. [Historical REST contract](https://github.com/Sipsam/2026_ICT_Mod
 
 ## V2 Application API design
 
-Step 13 구현 계약. 아래 경로는 모두 `/api/v1` 아래에 둔다. 기존 `/health`, `/ready`, `/v1/models`, `/v1/predictions[/batch]`는 그대로 제공하며 stateless다. 앱은 기존 model catalog 계약을 사용하므로 별도의 model listing API가 필요 없다. 기존 API의 OpenAPI, 오류코드, 응답 schema 및 요청 제한을 회귀 테스트로 확인한다. [통합 구조](application-design.md)
+아래 경로는 모두 `/api/v1` 아래에 둔다. 기존 `/health`, `/ready`, `/v1/models`, `/v1/predictions[/batch]`는 그대로 제공하며 stateless다. 앱은 기존 model catalog 계약을 사용하므로 별도의 model listing API가 필요 없다. 기존 API의 OpenAPI, 오류코드, 응답 schema 및 요청 제한을 회귀 테스트로 확인한다. [통합 구조](application-design.md)
 
 | Method + path | Request | Success |
 | --- | --- | --- |
@@ -196,7 +164,7 @@ Step 13 구현 계약. 아래 경로는 모두 `/api/v1` 아래에 둔다. 기�
 
 `InspectionInput`은 `product_code, process_code, inspected_at, source_id?, domain?`을 받는다. 시간에는 offset이 필요하며 코드로 활성 메타데이터를 조회한다. 응답 `InspectionSummary`는 `id, product, process, inspected_at, source_kind, source_id?, ai_judgment?, ai_defect_types[], unknown_anomaly, execution_status?, bundle_id?, external_judgment?, external_defect_type?, human_final_judgment?, human_final_defect_type?, review_status, review_revision, display_judgment, image_available`을 포함한다. `InspectionDetail`은 여기에 `image{width,height,media_type,url}?`, `ai_evidence: InspectionResponse?`, `inference_error?`, `inference_reason_codes`, `inference_elapsed_ms?`, `latest_review?`, `import_origin?`을 추가한다. `Review`는 요청의 최종판정·유형·메모와 `inspection_id, revision, reviewer_id, reviewed_at`을 포함한다. `Metadata`는 `id, code, name, active`이다. 선택 불가 값은 null을 사용한다. `items[]` 내 오류는 모델의 이유 코드를 재사용한다.
 
-공통 필터는 `from` 포함, `to` 제외, `product_code`, `process_code`, `defect_type`, `judgment`(표시 판정), `review_status`, `source_kind`, `ai_judgment`, `final_judgment`(사람의 최종판정), `execution_status`, `bundle_id`이다. `review_status`는 `pending`, `reviewed`, `optional`을 받는다. `defect_type`에서 `unknown_anomaly`와 `unspecified`는 별도 필터다. 화면의 날짜 선택 끝 날은 설정 timezone의 다음 날 자정으로 변환한다. 범위 기본은 표시 timezone의 오늘과 과거 29일, 최대 366일이다. 목록·내보내기 및 같은 범위의 통계는 동일 view를 사용한다. `Page<T>`는 `items, next_cursor`이며 검사 목록은 `(inspected_at DESC,id DESC)` 키셋, 기본 50 / 최대 100개다. 커서는 필터와 정렬에 묶어 검증하고 변동 중 페이지가 전역 snapshot임을 약속하지 않는다. 단일 dashboard/analytics 응답과 한 번의 export는 각각 하나의 DB read snapshot을 사용한다. `summary`는 총/정상/불량/재검토 및 일치/비교 가능 수와 null 가능한 비율을 담는다. `distribution/top_defects`는 유형별 count, `trend`는 날짜별 상태 count를 반환한다. [집계 의미](inspection-database.md#evidence-decisions-and-aggregation)
+공통 필터는 `from` 포함, `to` 제외, `product_code`, `process_code`, `defect_type`, `judgment`(표시 판정), `review_status`, `source_kind`, `ai_judgment`, `final_judgment`(사람의 최종판정), `execution_status`, `bundle_id`이다. `review_status`는 `pending`, `reviewed`, `optional`을 받는다. `defect_type`에서 `unknown_anomaly`와 `unspecified`는 별도 필터다. 화면의 날짜 선택 끝 날은 설정 timezone의 다음 날 자정으로 변환한다. 범위 기본은 표시 timezone의 오늘과 과거 29일, 최대 366일이다. 목록·내보내기 및 같은 범위의 통계는 동일 view를 사용한다. `Page<T>`는 `items, next_cursor`이며 검사 목록은 `(inspected_at DESC,id DESC)` 키셋, 기본 50 / 최대 100개다. 커서는 필터와 정렬에 묶어 검증하고 변동 중 페이지가 전역 snapshot임을 약속하지 않는다. 단일 dashboard/analytics 응답과 한 번의 export는 각각 하나의 DB read snapshot을 사용한다. `summary`는 총/정상/불량/재검토 및 일치/비교 가능 수와 null 가능한 비율을 담는다. `distribution/top_defects`는 유형별 count, `trend`는 날짜별 상태 count를 반환한다. [집계 의미](application-design.md#evidence-decisions-and-aggregation)
 
 이미지 제출은 기존 보호층의 슬롯을 획득하고 요청 모양·개수·메타데이터와 제한된 바이트 읽기를 마친 시점에 제출을 기록한다. 실행 작업이 제출을 소유하며 202 이후 브라우저는 상태를 polling한다. 진행은 완료 이미지 수를 사용하며 동시에 하나의 제출만 실제 추론한다. 검증된 이미지에서 모델이 실패하면 해당 원본 descriptor를 내부 공통 결과에 보존해 앱의 실패 기록에 사용한다. 기존 모델 API에서 같은 실패는 현행 HTTP 오류로 투영한다. 작업 재개는 사용자가 선택한다. 업로드 진행은 바이트 진행 또는 진행 중 표시를 사용하며 이를 추론 단계 진행률로 표시하지 않는다.
 
@@ -210,7 +178,7 @@ Model API는 기존 오류 envelope를 유지한다. App API도 `{request_id, er
 
 초기 예산은 스트리밍 요청/파일 합계 10 MiB, 10,000 데이터 행, 시트 16개, 64열, 시트별 미리보기 20행 및 응답당 오류 100개, 24시간 staging TTL, 원시 텍스트 셀 4 KiB, 내보내기 50,000행이다. 범위를 초과하면 사용자에게 코드와 줄일 범위를 알린다. XLSX는 별도 제한으로 ZIP 엔트리 수 256, 비압축 합계 100 MiB 및 실제 읽기에 같은 한도를 둔다. 파싱된 셀 텍스트는 합계 16 MiB로 제한한다. XLSX read-only 파서와 defusedxml을 사용하고 허위 시트 dimension을 신뢰하지 않는다. 입력은 UTF-8/UTF-8 BOM CSV 및 단일 선택 탭의 `.xlsx`다. 매크로·수식·외부 링크·암호화 문서·이전 `.xls`는 거부한다. 스프레드시트 처리 슬롯은 한 개다. 다른 가져오기 작업이 처리 중이면 `429 import_busy`다. 만료 원본은 백그라운드 정리와 다음 시작 시 제거한다.
 
-CSV는 UTF-8 BOM으로 인용/이스케이프를 적용하고, 신뢰되지 않은 텍스트에서 `= + - @`, 제어문자, 앞 공백이나 유니코드 변종을 통한 수식 시작을 무력화한다. XLSX는 같은 사용자 값을 명시적 문자열 셀로 쓰고 링크나 수식을 생성하지 않는다. 헤더와 다운로드 이름은 서버가 정한다. 이미지 조회는 검사 ID → DB descriptor → 검증된 서비스 소유 파일 순으로 찾으며 경로를 요청에서 받지 않는다. 확장자, 정규 경로와 링크를 검증하고 MIME 고정과 `nosniff`를 적용한다. [스토리지·중복 정책](inspection-database.md#transactions-and-recovery)
+CSV는 UTF-8 BOM으로 인용/이스케이프를 적용하고, 신뢰되지 않은 텍스트에서 `= + - @`, 제어문자, 앞 공백이나 유니코드 변종을 통한 수식 시작을 무력화한다. XLSX는 같은 사용자 값을 명시적 문자열 셀로 쓰고 링크나 수식을 생성하지 않는다. 헤더와 다운로드 이름은 서버가 정한다. 이미지 조회는 검사 ID → DB descriptor → 검증된 서비스 소유 파일 순으로 찾으며 경로를 요청에서 받지 않는다. 확장자, 정규 경로와 링크를 검증하고 MIME 고정과 `nosniff`를 적용한다. [스토리지·중복 정책](application-design.md#transactions-and-recovery)
 
 ### Integrated static serving
 
@@ -227,9 +195,9 @@ use `public, max-age=31536000, immutable`. Missing assets and unregistered
 UI paths return HTTP 404. API responses and managed inspection images use
 `no-store`. The loopback server checks Host, peer, and Origin. Integrated
 application mutations under `/api/v1` require the exact server Origin. The
-model API retains its existing loopback client contract. See [runtime](runtime.md#step-16-integrated-web-runtime).
+model API retains its existing loopback client contract. See [runtime](inspection-interface.md#cli).
 
-### Step 13 requests and responses
+### Requests and responses
 
 The running server publishes the Pydantic contracts at `/openapi.json` and
 interactive requests at `/docs`. After creating the `PCB` product and `SMT`
@@ -255,7 +223,7 @@ revision as `expected_revision`.
 {"expected_revision":0,"final_judgment":"defective","final_defect_type":"short","note":"Inspected the connector joints."}
 ```
 
-The integrated API requires a server session. For writes, include the matching Origin and CSRF header. The signed-in account supplies the actor identity. [Authentication and permissions](authentication.md)
+The integrated API requires a server session. For writes, include the matching Origin and CSRF header. The signed-in account supplies the actor identity. [Authentication and permissions](application-design.md#authentication-and-rbac)
 The service preserves earlier revisions, original AI evidence and external
 source values.
 
@@ -287,7 +255,7 @@ The browser sends inspections through the persistent Application API. It
 reuses a submission key for a manual retry of identical input and respects
 the server's Busy `Retry-After` interval. Inspection history and exports
 share the applied filter values. The browser omits history pagination
-parameters from exports. [Browser workflows](inspection-dashboard.md#step-15-application-workflows)
+parameters from exports. [Browser workflows](inspection-interface.md#browser-workflow)
 
 The export column order is `inspection_id, product_code, inspected_at,
 process_code, source_kind, source_id, ai_judgment, ai_defect_types,
