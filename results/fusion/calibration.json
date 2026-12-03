@@ -1,0 +1,783 @@
+{
+  "detection": {
+    "kind": "calibration",
+    "role": "calibration",
+    "composition": [
+      "rf-large",
+      "convnext",
+      "patchcore"
+    ],
+    "selection_fingerprint": "13a7bc565ea136e9cc9b31d46b1f11272d7410f11dd0feb95888c712c54a2da8",
+    "population": {
+      "samples": 1857,
+      "objects": 3836,
+      "source_images": 1857,
+      "groups": 1838,
+      "supplier_split_images": {
+        "validation": 219,
+        "train": 1638
+      },
+      "target_classes": {
+        "inspection_region": 3836
+      },
+      "missing_target_classes": [],
+      "conditions": {
+        "normal": 1533,
+        "defect": 2303
+      },
+      "defect_families": {
+        "missing_component": 403,
+        "tombstone": 247,
+        "other_defect": 1028,
+        "misalignment": 273,
+        "short": 145,
+        "cold_solder": 207
+      },
+      "cohorts": {},
+      "fingerprint": "3451e54724843c75b3dee31e57dfe9f372d3e051851d354790aa0e601c878dca",
+      "group_fingerprint": "6f100b862a33dae26af94543157704abc4b0f66d1fa0c5e36aa8aa11f25f2783",
+      "partition": "sha256-group-mod-3-v1",
+      "assigned_groups": 1838,
+      "checkpoint_selection_groups": 0,
+      "checkpoint_selection_overlap_groups": 0,
+      "checkpoint_selection_groups_excluded": 0
+    },
+    "eligible_predictions": 4485,
+    "excluded_predictions": 583,
+    "input_contract": "detector_generated_roi",
+    "method": "logistic",
+    "parameters": {
+      "slope": 3.4626880718287123,
+      "intercept": 9.890344311016317,
+      "center": 0.8657471493062211,
+      "scale": 0.1884734583908133,
+      "ridge": 0.0001
+    },
+    "objective": "mean binary NLL plus half ridge times standardized nonnegative slope squared",
+    "fallback": null,
+    "target": {
+      "task": "inspection_region",
+      "definition": "conditional annotated region localization; duplicate negatives only",
+      "class_order": [
+        "inspection_region"
+      ]
+    },
+    "eligible_count": 3902,
+    "fit_fingerprint": "25566bf50e632b25c1e9dad51d0a77f9850a855bef7ccc30b972cec900b383d2",
+    "label_counts": {
+      "1": 3741,
+      "0": 161
+    },
+    "diagnostics": {
+      "before": {
+        "negative_log_likelihood": 0.1495723323853557,
+        "binary_brier": 0.03813859841210106,
+        "ece": 0.09382543402381706,
+        "reliability": [
+          {
+            "lower": 0.0,
+            "upper": 0.1,
+            "count": 0,
+            "mean_score": null,
+            "observed_rate": null
+          },
+          {
+            "lower": 0.1,
+            "upper": 0.2,
+            "count": 0,
+            "mean_score": null,
+            "observed_rate": null
+          },
+          {
+            "lower": 0.2,
+            "upper": 0.3,
+            "count": 115,
+            "mean_score": 0.27500965284264606,
+            "observed_rate": 0.2608695652173913
+          },
+          {
+            "lower": 0.3,
+            "upper": 0.4,
+            "count": 144,
+            "mean_score": 0.34347472050123745,
+            "observed_rate": 0.5972222222222222
+          },
+          {
+            "lower": 0.4,
+            "upper": 0.5,
+            "count": 129,
+            "mean_score": 0.44747135597606036,
+            "observed_rate": 0.8604651162790697
+          },
+          {
+            "lower": 0.5,
+            "upper": 0.6,
+            "count": 81,
+            "mean_score": 0.5495006567166175,
+            "observed_rate": 1.0
+          },
+          {
+            "lower": 0.6,
+            "upper": 0.7,
+            "count": 61,
+            "mean_score": 0.6484866914201955,
+            "observed_rate": 1.0
+          },
+          {
+            "lower": 0.7,
+            "upper": 0.8,
+            "count": 114,
+            "mean_score": 0.7541538591970477,
+            "observed_rate": 1.0
+          },
+          {
+            "lower": 0.8,
+            "upper": 0.9,
+            "count": 429,
+            "mean_score": 0.8615770328850735,
+            "observed_rate": 1.0
+          },
+          {
+            "lower": 0.9,
+            "upper": 1.0,
+            "count": 2829,
+            "mean_score": 0.954286947124794,
+            "observed_rate": 1.0
+          }
+        ]
+      },
+      "after": {
+        "negative_log_likelihood": 0.05357097086300242,
+        "binary_brier": 0.017622277584554098,
+        "ece": 0.004052531969983766,
+        "reliability": [
+          {
+            "lower": 0.0,
+            "upper": 0.1,
+            "count": 0,
+            "mean_score": null,
+            "observed_rate": null
+          },
+          {
+            "lower": 0.1,
+            "upper": 0.2,
+            "count": 4,
+            "mean_score": 0.1964974340837924,
+            "observed_rate": 0.5
+          },
+          {
+            "lower": 0.2,
+            "upper": 0.3,
+            "count": 67,
+            "mean_score": 0.2450467270707832,
+            "observed_rate": 0.26865671641791045
+          },
+          {
+            "lower": 0.3,
+            "upper": 0.4,
+            "count": 60,
+            "mean_score": 0.35272385594193084,
+            "observed_rate": 0.26666666666666666
+          },
+          {
+            "lower": 0.4,
+            "upper": 0.5,
+            "count": 33,
+            "mean_score": 0.4438552195067157,
+            "observed_rate": 0.42424242424242425
+          },
+          {
+            "lower": 0.5,
+            "upper": 0.6,
+            "count": 36,
+            "mean_score": 0.5454683231247395,
+            "observed_rate": 0.5555555555555556
+          },
+          {
+            "lower": 0.6,
+            "upper": 0.7,
+            "count": 29,
+            "mean_score": 0.6584721842082106,
+            "observed_rate": 0.6896551724137931
+          },
+          {
+            "lower": 0.7,
+            "upper": 0.8,
+            "count": 40,
+            "mean_score": 0.7535658899272022,
+            "observed_rate": 0.825
+          },
+          {
+            "lower": 0.8,
+            "upper": 0.9,
+            "count": 56,
+            "mean_score": 0.8588531386831759,
+            "observed_rate": 0.8214285714285714
+          },
+          {
+            "lower": 0.9,
+            "upper": 1.0,
+            "count": 3577,
+            "mean_score": 0.9983265699183461,
+            "observed_rate": 0.9986021805982667
+          }
+        ]
+      }
+    },
+    "research_only": true,
+    "created_at": "2026-12-01T16:55:53.817237+00:00",
+    "artifact_fingerprint": "24fee4593427c4721ec41d1a7cbad0cc53a0a64a7a5645c501d1e21a595a8206"
+  },
+  "classification": {
+    "kind": "calibration",
+    "role": "calibration",
+    "composition": [
+      "rf-large",
+      "convnext",
+      "patchcore"
+    ],
+    "selection_fingerprint": "13a7bc565ea136e9cc9b31d46b1f11272d7410f11dd0feb95888c712c54a2da8",
+    "population": {
+      "samples": 1857,
+      "objects": 3836,
+      "source_images": 1857,
+      "groups": 1838,
+      "supplier_split_images": {
+        "validation": 219,
+        "train": 1638
+      },
+      "target_classes": {
+        "inspection_region": 3836
+      },
+      "missing_target_classes": [],
+      "conditions": {
+        "normal": 1533,
+        "defect": 2303
+      },
+      "defect_families": {
+        "missing_component": 403,
+        "tombstone": 247,
+        "other_defect": 1028,
+        "misalignment": 273,
+        "short": 145,
+        "cold_solder": 207
+      },
+      "cohorts": {},
+      "fingerprint": "3451e54724843c75b3dee31e57dfe9f372d3e051851d354790aa0e601c878dca",
+      "group_fingerprint": "6f100b862a33dae26af94543157704abc4b0f66d1fa0c5e36aa8aa11f25f2783",
+      "partition": "sha256-group-mod-3-v1",
+      "assigned_groups": 1838,
+      "checkpoint_selection_groups": 0,
+      "checkpoint_selection_overlap_groups": 0,
+      "checkpoint_selection_groups_excluded": 0
+    },
+    "eligible_predictions": 4485,
+    "excluded_predictions": 2380,
+    "input_contract": "detector_generated_roi",
+    "method": "temperature",
+    "parameters": {
+      "temperature": 1.6375718311308514,
+      "log_temperature_bounds": [
+        -5.0,
+        5.0
+      ]
+    },
+    "objective": "mean multiclass NLL",
+    "fallback": null,
+    "target": {
+      "task": "classification",
+      "definition": "eligible unambiguous matched annotation",
+      "class_order": [
+        "normal",
+        "cold_solder",
+        "misalignment",
+        "short",
+        "missing",
+        "tombstone"
+      ]
+    },
+    "eligible_count": 2105,
+    "fit_fingerprint": "fa057f29494ed592fde9e68aa2a8fde0c4f140566a501ffeab5cf4ff580269eb",
+    "label_counts": {
+      "0": 866,
+      "4": 376,
+      "5": 247,
+      "2": 272,
+      "3": 139,
+      "1": 205
+    },
+    "diagnostics": {
+      "before": {
+        "negative_log_likelihood": 0.12185772840735018,
+        "multiclass_brier": 0.04338794964989841,
+        "top_label_ece": 0.018967977870883522,
+        "top_label_reliability": [
+          {
+            "lower": 0.0,
+            "upper": 0.1,
+            "count": 0,
+            "mean_score": null,
+            "observed_rate": null
+          },
+          {
+            "lower": 0.1,
+            "upper": 0.2,
+            "count": 0,
+            "mean_score": null,
+            "observed_rate": null
+          },
+          {
+            "lower": 0.2,
+            "upper": 0.3,
+            "count": 0,
+            "mean_score": null,
+            "observed_rate": null
+          },
+          {
+            "lower": 0.3,
+            "upper": 0.4,
+            "count": 0,
+            "mean_score": null,
+            "observed_rate": null
+          },
+          {
+            "lower": 0.4,
+            "upper": 0.5,
+            "count": 1,
+            "mean_score": 0.4860944180828758,
+            "observed_rate": 1.0
+          },
+          {
+            "lower": 0.5,
+            "upper": 0.6,
+            "count": 4,
+            "mean_score": 0.5512098711045332,
+            "observed_rate": 0.5
+          },
+          {
+            "lower": 0.6,
+            "upper": 0.7,
+            "count": 7,
+            "mean_score": 0.6575273046892971,
+            "observed_rate": 0.5714285714285714
+          },
+          {
+            "lower": 0.7,
+            "upper": 0.8,
+            "count": 16,
+            "mean_score": 0.7486650438075315,
+            "observed_rate": 0.5625
+          },
+          {
+            "lower": 0.8,
+            "upper": 0.9,
+            "count": 14,
+            "mean_score": 0.8748059438145603,
+            "observed_rate": 0.6428571428571429
+          },
+          {
+            "lower": 0.9,
+            "upper": 1.0,
+            "count": 2063,
+            "mean_score": 0.9987301179373365,
+            "observed_rate": 0.983034415899176
+          }
+        ],
+        "binary_defect": {
+          "negative_log_likelihood": 0.054901552675584414,
+          "binary_brier": 0.010171473326656851,
+          "ece": 0.00920954620288895,
+          "reliability": [
+            {
+              "lower": 0.0,
+              "upper": 0.1,
+              "count": 851,
+              "mean_score": 0.001105887772243928,
+              "observed_rate": 0.008225616921269096
+            },
+            {
+              "lower": 0.1,
+              "upper": 0.2,
+              "count": 4,
+              "mean_score": 0.1320427263315783,
+              "observed_rate": 0.25
+            },
+            {
+              "lower": 0.2,
+              "upper": 0.3,
+              "count": 5,
+              "mean_score": 0.23865388927359343,
+              "observed_rate": 0.2
+            },
+            {
+              "lower": 0.3,
+              "upper": 0.4,
+              "count": 1,
+              "mean_score": 0.3991968297282439,
+              "observed_rate": 1.0
+            },
+            {
+              "lower": 0.4,
+              "upper": 0.5,
+              "count": 0,
+              "mean_score": null,
+              "observed_rate": null
+            },
+            {
+              "lower": 0.5,
+              "upper": 0.6,
+              "count": 0,
+              "mean_score": null,
+              "observed_rate": null
+            },
+            {
+              "lower": 0.6,
+              "upper": 0.7,
+              "count": 3,
+              "mean_score": 0.651117217517337,
+              "observed_rate": 0.6666666666666666
+            },
+            {
+              "lower": 0.7,
+              "upper": 0.8,
+              "count": 7,
+              "mean_score": 0.7508412707530182,
+              "observed_rate": 0.42857142857142855
+            },
+            {
+              "lower": 0.8,
+              "upper": 0.9,
+              "count": 4,
+              "mean_score": 0.8712902061151877,
+              "observed_rate": 1.0
+            },
+            {
+              "lower": 0.9,
+              "upper": 1.0,
+              "count": 1230,
+              "mean_score": 0.9993853066029992,
+              "observed_rate": 0.991869918699187
+            }
+          ]
+        }
+      },
+      "after": {
+        "negative_log_likelihood": 0.09218874409054745,
+        "multiclass_brier": 0.040113452020626675,
+        "top_label_ece": 0.006086114051474484,
+        "top_label_reliability": [
+          {
+            "lower": 0.0,
+            "upper": 0.1,
+            "count": 0,
+            "mean_score": null,
+            "observed_rate": null
+          },
+          {
+            "lower": 0.1,
+            "upper": 0.2,
+            "count": 0,
+            "mean_score": null,
+            "observed_rate": null
+          },
+          {
+            "lower": 0.2,
+            "upper": 0.3,
+            "count": 0,
+            "mean_score": null,
+            "observed_rate": null
+          },
+          {
+            "lower": 0.3,
+            "upper": 0.4,
+            "count": 1,
+            "mean_score": 0.3904511644291035,
+            "observed_rate": 1.0
+          },
+          {
+            "lower": 0.4,
+            "upper": 0.5,
+            "count": 2,
+            "mean_score": 0.48269550501954567,
+            "observed_rate": 0.5
+          },
+          {
+            "lower": 0.5,
+            "upper": 0.6,
+            "count": 10,
+            "mean_score": 0.5586882278637856,
+            "observed_rate": 0.3
+          },
+          {
+            "lower": 0.6,
+            "upper": 0.7,
+            "count": 16,
+            "mean_score": 0.6427689686004469,
+            "observed_rate": 0.6875
+          },
+          {
+            "lower": 0.7,
+            "upper": 0.8,
+            "count": 20,
+            "mean_score": 0.7572120039647429,
+            "observed_rate": 0.65
+          },
+          {
+            "lower": 0.8,
+            "upper": 0.9,
+            "count": 27,
+            "mean_score": 0.8575663569278649,
+            "observed_rate": 0.6296296296296297
+          },
+          {
+            "lower": 0.9,
+            "upper": 1.0,
+            "count": 2029,
+            "mean_score": 0.9894361763210666,
+            "observed_rate": 0.9891572203055693
+          }
+        ],
+        "binary_defect": {
+          "negative_log_likelihood": 0.042824511018506366,
+          "binary_brier": 0.009785072387905191,
+          "ece": 0.007026710665860855,
+          "reliability": [
+            {
+              "lower": 0.0,
+              "upper": 0.1,
+              "count": 840,
+              "mean_score": 0.010134789635042175,
+              "observed_rate": 0.004761904761904762
+            },
+            {
+              "lower": 0.1,
+              "upper": 0.2,
+              "count": 9,
+              "mean_score": 0.1531851105372052,
+              "observed_rate": 0.2222222222222222
+            },
+            {
+              "lower": 0.2,
+              "upper": 0.3,
+              "count": 6,
+              "mean_score": 0.24198729090661134,
+              "observed_rate": 0.3333333333333333
+            },
+            {
+              "lower": 0.3,
+              "upper": 0.4,
+              "count": 5,
+              "mean_score": 0.35187954156111756,
+              "observed_rate": 0.2
+            },
+            {
+              "lower": 0.4,
+              "upper": 0.5,
+              "count": 1,
+              "mean_score": 0.477774126183207,
+              "observed_rate": 1.0
+            },
+            {
+              "lower": 0.5,
+              "upper": 0.6,
+              "count": 1,
+              "mean_score": 0.5780463747553061,
+              "observed_rate": 1.0
+            },
+            {
+              "lower": 0.6,
+              "upper": 0.7,
+              "count": 7,
+              "mean_score": 0.6571706132320964,
+              "observed_rate": 0.42857142857142855
+            },
+            {
+              "lower": 0.7,
+              "upper": 0.8,
+              "count": 6,
+              "mean_score": 0.7511595632584397,
+              "observed_rate": 0.8333333333333334
+            },
+            {
+              "lower": 0.8,
+              "upper": 0.9,
+              "count": 4,
+              "mean_score": 0.8484389870540354,
+              "observed_rate": 1.0
+            },
+            {
+              "lower": 0.9,
+              "upper": 1.0,
+              "count": 1226,
+              "mean_score": 0.9956815124198624,
+              "observed_rate": 0.9918433931484503
+            }
+          ]
+        }
+      }
+    },
+    "research_only": true,
+    "created_at": "2026-12-01T16:55:53.845771+00:00",
+    "artifact_fingerprint": "16e79ce32f6eb65d2a63d7d57e887d96794d6de973d6a5b37bd7f20389cf5316"
+  },
+  "anomaly": {
+    "kind": "calibration",
+    "role": "calibration",
+    "composition": [
+      "rf-large",
+      "convnext",
+      "patchcore"
+    ],
+    "selection_fingerprint": "13a7bc565ea136e9cc9b31d46b1f11272d7410f11dd0feb95888c712c54a2da8",
+    "population": {
+      "samples": 1857,
+      "objects": 3836,
+      "source_images": 1857,
+      "groups": 1838,
+      "supplier_split_images": {
+        "validation": 219,
+        "train": 1638
+      },
+      "target_classes": {
+        "inspection_region": 3836
+      },
+      "missing_target_classes": [],
+      "conditions": {
+        "normal": 1533,
+        "defect": 2303
+      },
+      "defect_families": {
+        "missing_component": 403,
+        "tombstone": 247,
+        "other_defect": 1028,
+        "misalignment": 273,
+        "short": 145,
+        "cold_solder": 207
+      },
+      "cohorts": {},
+      "fingerprint": "3451e54724843c75b3dee31e57dfe9f372d3e051851d354790aa0e601c878dca",
+      "group_fingerprint": "6f100b862a33dae26af94543157704abc4b0f66d1fa0c5e36aa8aa11f25f2783",
+      "partition": "sha256-group-mod-3-v1",
+      "assigned_groups": 1838,
+      "checkpoint_selection_groups": 0,
+      "checkpoint_selection_overlap_groups": 0,
+      "checkpoint_selection_groups_excluded": 0
+    },
+    "eligible_predictions": 4485,
+    "excluded_predictions": 744,
+    "input_contract": "detector_generated_roi",
+    "method": "logistic",
+    "parameters": {
+      "slope": 3.621248952854629,
+      "intercept": 1.175658381717623,
+      "center": 21.947444225434662,
+      "scale": 2.2337243167883014,
+      "ridge": 0.0001
+    },
+    "objective": "mean binary NLL plus half ridge times standardized nonnegative slope squared",
+    "fallback": null,
+    "target": {
+      "task": "anomaly",
+      "definition": "eligible unambiguous matched annotation",
+      "class_order": [
+        "normal",
+        "defect"
+      ]
+    },
+    "eligible_count": 3741,
+    "fit_fingerprint": "8089f7be59fc1038d596ffd7d52a4b49f1ef153f452fa9e88d5302ac253343d5",
+    "label_counts": {
+      "0": 1510,
+      "1": 2231
+    },
+    "diagnostics": {
+      "before": {
+        "probability_metrics": null,
+        "ranking": {
+          "auroc": 0.9574603495002687,
+          "average_precision": 0.9637367090272404
+        }
+      },
+      "after": {
+        "negative_log_likelihood": 0.2575645810831392,
+        "binary_brier": 0.07558877106802821,
+        "ece": 0.02834181943451934,
+        "reliability": [
+          {
+            "lower": 0.0,
+            "upper": 0.1,
+            "count": 892,
+            "mean_score": 0.0376825809583453,
+            "observed_rate": 0.008968609865470852
+          },
+          {
+            "lower": 0.1,
+            "upper": 0.2,
+            "count": 250,
+            "mean_score": 0.14437100214664764,
+            "observed_rate": 0.124
+          },
+          {
+            "lower": 0.2,
+            "upper": 0.3,
+            "count": 141,
+            "mean_score": 0.24614158058474347,
+            "observed_rate": 0.2907801418439716
+          },
+          {
+            "lower": 0.3,
+            "upper": 0.4,
+            "count": 99,
+            "mean_score": 0.35168662083188895,
+            "observed_rate": 0.42424242424242425
+          },
+          {
+            "lower": 0.4,
+            "upper": 0.5,
+            "count": 96,
+            "mean_score": 0.4499394109634289,
+            "observed_rate": 0.59375
+          },
+          {
+            "lower": 0.5,
+            "upper": 0.6,
+            "count": 113,
+            "mean_score": 0.5532681594314808,
+            "observed_rate": 0.5929203539823009
+          },
+          {
+            "lower": 0.6,
+            "upper": 0.7,
+            "count": 128,
+            "mean_score": 0.6479149468055934,
+            "observed_rate": 0.71875
+          },
+          {
+            "lower": 0.7,
+            "upper": 0.8,
+            "count": 174,
+            "mean_score": 0.7531515762251678,
+            "observed_rate": 0.7931034482758621
+          },
+          {
+            "lower": 0.8,
+            "upper": 0.9,
+            "count": 269,
+            "mean_score": 0.8578771688438092,
+            "observed_rate": 0.8773234200743495
+          },
+          {
+            "lower": 0.9,
+            "upper": 1.0,
+            "count": 1579,
+            "mean_score": 0.9761291978590013,
+            "observed_rate": 0.9620012666244458
+          }
+        ]
+      }
+    },
+    "research_only": true,
+    "created_at": "2026-12-01T16:55:53.871137+00:00",
+    "artifact_fingerprint": "884aaf30f9e46caae32f35f562da27f626248e447df056f2d77a407ca3f18f69"
+  }
+}

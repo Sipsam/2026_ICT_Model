@@ -1,0 +1,2551 @@
+{
+  "counts": {
+    "images": 428,
+    "annotated_defect_images": 311,
+    "annotated_defect_automatic_images": 215,
+    "annotated_defect_images_without_positive_evidence": 0,
+    "image_review": 143,
+    "image_automatic": 285,
+    "actual_normal_images": 0,
+    "automatic_defective_images": 285,
+    "image_inference_failed": 0,
+    "image_incomplete": 43,
+    "research_normal_candidate_images": 0,
+    "spike_polygons": 130,
+    "regions": 541,
+    "localized": 67,
+    "missed_regions": 474,
+    "localized_and_calibrated": 67,
+    "defects": 355,
+    "automatic_defects": 10,
+    "intercepted_defects": 42,
+    "defects_without_evidence": 313,
+    "detector_missed_defects": 313,
+    "poorly_localized_defects": 313,
+    "localized_without_automatic_defect": 32,
+    "anomaly_assisted_review": 32,
+    "defect_type_errors": 6,
+    "correctly_typed": 4,
+    "actual_normal_defect_regions": 0,
+    "total_known": 116,
+    "localized_known": 42,
+    "auto_known": 10,
+    "intercepted_known": 42,
+    "roi_events": 633,
+    "roi_defective": 347,
+    "match_unmatched": 558,
+    "unknown_background_defect_events": 332,
+    "roi_research_normal_candidates": 0,
+    "match_matched": 67,
+    "roi_review_required": 286,
+    "total_unknown": 120,
+    "localized_unknown": 25,
+    "auto_unknown": 4,
+    "intercepted_unknown": 25,
+    "match_duplicate": 8,
+    "total_other": 239,
+    "localized_other": 0,
+    "auto_other": 0,
+    "intercepted_other": 0,
+    "total_normal": 66,
+    "localized_normal": 0,
+    "auto_normal": 0,
+    "intercepted_normal": 0
+  },
+  "geometric_groups": 6,
+  "rates": {
+    "localization_recall": {
+      "numerator": 67,
+      "denominator": 541,
+      "rate": 0.12384473197781885
+    },
+    "localization_policy_recall": {
+      "numerator": 67,
+      "denominator": 541,
+      "rate": 0.12384473197781885
+    },
+    "known_region_localization_recall": {
+      "numerator": 42,
+      "denominator": 116,
+      "rate": 0.3620689655172414
+    },
+    "other_region_localization_recall": {
+      "numerator": 0,
+      "denominator": 239,
+      "rate": 0.0
+    },
+    "automatic_defect_recall": {
+      "numerator": 10,
+      "denominator": 355,
+      "rate": 0.028169014084507043
+    },
+    "evidence_interception": {
+      "numerator": 42,
+      "denominator": 355,
+      "rate": 0.11830985915492957
+    },
+    "known_automatic_defect_recall": {
+      "numerator": 10,
+      "denominator": 116,
+      "rate": 0.08620689655172414
+    },
+    "other_automatic_defect_recall": {
+      "numerator": 0,
+      "denominator": 239,
+      "rate": 0.0
+    },
+    "correct_type_recall": {
+      "numerator": 4,
+      "denominator": 116,
+      "rate": 0.034482758620689655
+    },
+    "supplier_normal_region_fpr": {
+      "numerator": 0,
+      "denominator": 66,
+      "rate": 0.0
+    },
+    "roi_review_rate": {
+      "numerator": 286,
+      "denominator": 633,
+      "rate": 0.4518167456556082
+    },
+    "image_review_rate": {
+      "numerator": 143,
+      "denominator": 428,
+      "rate": 0.3341121495327103
+    },
+    "image_automatic_coverage": {
+      "numerator": 285,
+      "denominator": 428,
+      "rate": 0.6658878504672897
+    },
+    "annotated_defect_image_recall": {
+      "numerator": 215,
+      "denominator": 311,
+      "rate": 0.6913183279742765
+    }
+  },
+  "intervals": {
+    "localization_recall": {
+      "interval": [
+        0.07311028500619579,
+        0.23357664233576642
+      ],
+      "defined_replicates": 500
+    },
+    "localization_policy_recall": {
+      "interval": [
+        0.07311028500619579,
+        0.23357664233576642
+      ],
+      "defined_replicates": 500
+    },
+    "known_region_localization_recall": {
+      "interval": [
+        0.2631184716877405,
+        0.4583333333333333
+      ],
+      "defined_replicates": 500
+    },
+    "other_region_localization_recall": {
+      "interval": [
+        0.0,
+        0.0
+      ],
+      "defined_replicates": 496
+    },
+    "automatic_defect_recall": {
+      "interval": [
+        0.01809954751131222,
+        0.04184100418410042
+      ],
+      "defined_replicates": 500
+    },
+    "evidence_interception": {
+      "interval": [
+        0.06066176470588235,
+        0.2331447963800904
+      ],
+      "defined_replicates": 500
+    },
+    "known_automatic_defect_recall": {
+      "interval": [
+        0.03432802829354554,
+        0.1523809523809524
+      ],
+      "defined_replicates": 500
+    },
+    "other_automatic_defect_recall": {
+      "interval": [
+        0.0,
+        0.0
+      ],
+      "defined_replicates": 496
+    },
+    "correct_type_recall": {
+      "interval": [
+        0.008130081300813009,
+        0.07207207207207207
+      ],
+      "defined_replicates": 500
+    },
+    "supplier_normal_region_fpr": {
+      "interval": [
+        0.0,
+        0.0
+      ],
+      "defined_replicates": 496
+    },
+    "roi_review_rate": {
+      "interval": [
+        0.25825825825825827,
+        0.6381320456798736
+      ],
+      "defined_replicates": 500
+    },
+    "image_review_rate": {
+      "interval": [
+        0.17604895104895105,
+        0.5217807017543858
+      ],
+      "defined_replicates": 500
+    },
+    "image_automatic_coverage": {
+      "interval": [
+        0.47821929824561404,
+        0.8239510489510489
+      ],
+      "defined_replicates": 500
+    },
+    "annotated_defect_image_recall": {
+      "interval": [
+        0.5207100591715976,
+        0.8495024629656263
+      ],
+      "defined_replicates": 500
+    }
+  },
+  "by_domain": {
+    "board/CS1": {
+      "images": 90,
+      "rates": {
+        "localization_recall": {
+          "numerator": 13,
+          "denominator": 137,
+          "rate": 0.0948905109489051
+        },
+        "localization_policy_recall": {
+          "numerator": 13,
+          "denominator": 137,
+          "rate": 0.0948905109489051
+        },
+        "known_region_localization_recall": {
+          "numerator": 12,
+          "denominator": 22,
+          "rate": 0.5454545454545454
+        },
+        "other_region_localization_recall": {
+          "numerator": 0,
+          "denominator": 77,
+          "rate": 0.0
+        },
+        "automatic_defect_recall": {
+          "numerator": 2,
+          "denominator": 99,
+          "rate": 0.020202020202020204
+        },
+        "evidence_interception": {
+          "numerator": 12,
+          "denominator": 99,
+          "rate": 0.12121212121212122
+        },
+        "known_automatic_defect_recall": {
+          "numerator": 2,
+          "denominator": 22,
+          "rate": 0.09090909090909091
+        },
+        "other_automatic_defect_recall": {
+          "numerator": 0,
+          "denominator": 77,
+          "rate": 0.0
+        },
+        "correct_type_recall": {
+          "numerator": 0,
+          "denominator": 22,
+          "rate": 0.0
+        },
+        "supplier_normal_region_fpr": {
+          "numerator": 0,
+          "denominator": 28,
+          "rate": 0.0
+        },
+        "roi_review_rate": {
+          "numerator": 62,
+          "denominator": 126,
+          "rate": 0.49206349206349204
+        },
+        "image_review_rate": {
+          "numerator": 36,
+          "denominator": 90,
+          "rate": 0.4
+        },
+        "image_automatic_coverage": {
+          "numerator": 54,
+          "denominator": 90,
+          "rate": 0.6
+        },
+        "annotated_defect_image_recall": {
+          "numerator": 48,
+          "denominator": 81,
+          "rate": 0.5925925925925926
+        }
+      }
+    },
+    "board/CS2": {
+      "images": 96,
+      "rates": {
+        "localization_recall": {
+          "numerator": 14,
+          "denominator": 94,
+          "rate": 0.14893617021276595
+        },
+        "localization_policy_recall": {
+          "numerator": 14,
+          "denominator": 94,
+          "rate": 0.14893617021276595
+        },
+        "known_region_localization_recall": {
+          "numerator": 9,
+          "denominator": 20,
+          "rate": 0.45
+        },
+        "other_region_localization_recall": {
+          "numerator": 0,
+          "denominator": 42,
+          "rate": 0.0
+        },
+        "automatic_defect_recall": {
+          "numerator": 2,
+          "denominator": 62,
+          "rate": 0.03225806451612903
+        },
+        "evidence_interception": {
+          "numerator": 9,
+          "denominator": 62,
+          "rate": 0.14516129032258066
+        },
+        "known_automatic_defect_recall": {
+          "numerator": 2,
+          "denominator": 20,
+          "rate": 0.1
+        },
+        "other_automatic_defect_recall": {
+          "numerator": 0,
+          "denominator": 42,
+          "rate": 0.0
+        },
+        "correct_type_recall": {
+          "numerator": 1,
+          "denominator": 20,
+          "rate": 0.05
+        },
+        "supplier_normal_region_fpr": {
+          "numerator": 0,
+          "denominator": 12,
+          "rate": 0.0
+        },
+        "roi_review_rate": {
+          "numerator": 91,
+          "denominator": 165,
+          "rate": 0.5515151515151515
+        },
+        "image_review_rate": {
+          "numerator": 41,
+          "denominator": 96,
+          "rate": 0.4270833333333333
+        },
+        "image_automatic_coverage": {
+          "numerator": 55,
+          "denominator": 96,
+          "rate": 0.5729166666666666
+        },
+        "annotated_defect_image_recall": {
+          "numerator": 46,
+          "denominator": 75,
+          "rate": 0.6133333333333333
+        }
+      }
+    },
+    "board/CS3": {
+      "images": 30,
+      "rates": {
+        "localization_recall": {
+          "numerator": 5,
+          "denominator": 30,
+          "rate": 0.16666666666666666
+        },
+        "localization_policy_recall": {
+          "numerator": 5,
+          "denominator": 30,
+          "rate": 0.16666666666666666
+        },
+        "known_region_localization_recall": {
+          "numerator": 2,
+          "denominator": 15,
+          "rate": 0.13333333333333333
+        },
+        "other_region_localization_recall": {
+          "numerator": 0,
+          "denominator": 0,
+          "rate": null
+        },
+        "automatic_defect_recall": {
+          "numerator": 0,
+          "denominator": 15,
+          "rate": 0.0
+        },
+        "evidence_interception": {
+          "numerator": 2,
+          "denominator": 15,
+          "rate": 0.13333333333333333
+        },
+        "known_automatic_defect_recall": {
+          "numerator": 0,
+          "denominator": 15,
+          "rate": 0.0
+        },
+        "other_automatic_defect_recall": {
+          "numerator": 0,
+          "denominator": 0,
+          "rate": null
+        },
+        "correct_type_recall": {
+          "numerator": 0,
+          "denominator": 15,
+          "rate": 0.0
+        },
+        "supplier_normal_region_fpr": {
+          "numerator": 0,
+          "denominator": 0,
+          "rate": null
+        },
+        "roi_review_rate": {
+          "numerator": 36,
+          "denominator": 49,
+          "rate": 0.7346938775510204
+        },
+        "image_review_rate": {
+          "numerator": 19,
+          "denominator": 30,
+          "rate": 0.6333333333333333
+        },
+        "image_automatic_coverage": {
+          "numerator": 11,
+          "denominator": 30,
+          "rate": 0.36666666666666664
+        },
+        "annotated_defect_image_recall": {
+          "numerator": 6,
+          "denominator": 15,
+          "rate": 0.4
+        }
+      }
+    },
+    "board/CS4": {
+      "images": 40,
+      "rates": {
+        "localization_recall": {
+          "numerator": 14,
+          "denominator": 40,
+          "rate": 0.35
+        },
+        "localization_policy_recall": {
+          "numerator": 14,
+          "denominator": 40,
+          "rate": 0.35
+        },
+        "known_region_localization_recall": {
+          "numerator": 7,
+          "denominator": 22,
+          "rate": 0.3181818181818182
+        },
+        "other_region_localization_recall": {
+          "numerator": 0,
+          "denominator": 0,
+          "rate": null
+        },
+        "automatic_defect_recall": {
+          "numerator": 0,
+          "denominator": 22,
+          "rate": 0.0
+        },
+        "evidence_interception": {
+          "numerator": 7,
+          "denominator": 22,
+          "rate": 0.3181818181818182
+        },
+        "known_automatic_defect_recall": {
+          "numerator": 0,
+          "denominator": 22,
+          "rate": 0.0
+        },
+        "other_automatic_defect_recall": {
+          "numerator": 0,
+          "denominator": 0,
+          "rate": null
+        },
+        "correct_type_recall": {
+          "numerator": 0,
+          "denominator": 22,
+          "rate": 0.0
+        },
+        "supplier_normal_region_fpr": {
+          "numerator": 0,
+          "denominator": 0,
+          "rate": null
+        },
+        "roi_review_rate": {
+          "numerator": 57,
+          "denominator": 75,
+          "rate": 0.76
+        },
+        "image_review_rate": {
+          "numerator": 26,
+          "denominator": 40,
+          "rate": 0.65
+        },
+        "image_automatic_coverage": {
+          "numerator": 14,
+          "denominator": 40,
+          "rate": 0.35
+        },
+        "annotated_defect_image_recall": {
+          "numerator": 8,
+          "denominator": 22,
+          "rate": 0.36363636363636365
+        }
+      }
+    },
+    "board/CS5": {
+      "images": 40,
+      "rates": {
+        "localization_recall": {
+          "numerator": 12,
+          "denominator": 40,
+          "rate": 0.3
+        },
+        "localization_policy_recall": {
+          "numerator": 12,
+          "denominator": 40,
+          "rate": 0.3
+        },
+        "known_region_localization_recall": {
+          "numerator": 8,
+          "denominator": 21,
+          "rate": 0.38095238095238093
+        },
+        "other_region_localization_recall": {
+          "numerator": 0,
+          "denominator": 0,
+          "rate": null
+        },
+        "automatic_defect_recall": {
+          "numerator": 2,
+          "denominator": 21,
+          "rate": 0.09523809523809523
+        },
+        "evidence_interception": {
+          "numerator": 8,
+          "denominator": 21,
+          "rate": 0.38095238095238093
+        },
+        "known_automatic_defect_recall": {
+          "numerator": 2,
+          "denominator": 21,
+          "rate": 0.09523809523809523
+        },
+        "other_automatic_defect_recall": {
+          "numerator": 0,
+          "denominator": 0,
+          "rate": null
+        },
+        "correct_type_recall": {
+          "numerator": 1,
+          "denominator": 21,
+          "rate": 0.047619047619047616
+        },
+        "supplier_normal_region_fpr": {
+          "numerator": 0,
+          "denominator": 0,
+          "rate": null
+        },
+        "roi_review_rate": {
+          "numerator": 31,
+          "denominator": 69,
+          "rate": 0.4492753623188406
+        },
+        "image_review_rate": {
+          "numerator": 14,
+          "denominator": 40,
+          "rate": 0.35
+        },
+        "image_automatic_coverage": {
+          "numerator": 26,
+          "denominator": 40,
+          "rate": 0.65
+        },
+        "annotated_defect_image_recall": {
+          "numerator": 14,
+          "denominator": 21,
+          "rate": 0.6666666666666666
+        }
+      }
+    },
+    "board/CS6": {
+      "images": 132,
+      "rates": {
+        "localization_recall": {
+          "numerator": 9,
+          "denominator": 200,
+          "rate": 0.045
+        },
+        "localization_policy_recall": {
+          "numerator": 9,
+          "denominator": 200,
+          "rate": 0.045
+        },
+        "known_region_localization_recall": {
+          "numerator": 4,
+          "denominator": 16,
+          "rate": 0.25
+        },
+        "other_region_localization_recall": {
+          "numerator": 0,
+          "denominator": 120,
+          "rate": 0.0
+        },
+        "automatic_defect_recall": {
+          "numerator": 4,
+          "denominator": 136,
+          "rate": 0.029411764705882353
+        },
+        "evidence_interception": {
+          "numerator": 4,
+          "denominator": 136,
+          "rate": 0.029411764705882353
+        },
+        "known_automatic_defect_recall": {
+          "numerator": 4,
+          "denominator": 16,
+          "rate": 0.25
+        },
+        "other_automatic_defect_recall": {
+          "numerator": 0,
+          "denominator": 120,
+          "rate": 0.0
+        },
+        "correct_type_recall": {
+          "numerator": 2,
+          "denominator": 16,
+          "rate": 0.125
+        },
+        "supplier_normal_region_fpr": {
+          "numerator": 0,
+          "denominator": 26,
+          "rate": 0.0
+        },
+        "roi_review_rate": {
+          "numerator": 9,
+          "denominator": 149,
+          "rate": 0.06040268456375839
+        },
+        "image_review_rate": {
+          "numerator": 7,
+          "denominator": 132,
+          "rate": 0.05303030303030303
+        },
+        "image_automatic_coverage": {
+          "numerator": 125,
+          "denominator": 132,
+          "rate": 0.946969696969697
+        },
+        "annotated_defect_image_recall": {
+          "numerator": 93,
+          "denominator": 97,
+          "rate": 0.9587628865979382
+        }
+      }
+    },
+    "capture_date/20220329": {
+      "images": 228,
+      "rates": {
+        "localization_recall": {
+          "numerator": 67,
+          "denominator": 228,
+          "rate": 0.29385964912280704
+        },
+        "localization_policy_recall": {
+          "numerator": 67,
+          "denominator": 228,
+          "rate": 0.29385964912280704
+        },
+        "known_region_localization_recall": {
+          "numerator": 42,
+          "denominator": 116,
+          "rate": 0.3620689655172414
+        },
+        "other_region_localization_recall": {
+          "numerator": 0,
+          "denominator": 0,
+          "rate": null
+        },
+        "automatic_defect_recall": {
+          "numerator": 10,
+          "denominator": 116,
+          "rate": 0.08620689655172414
+        },
+        "evidence_interception": {
+          "numerator": 42,
+          "denominator": 116,
+          "rate": 0.3620689655172414
+        },
+        "known_automatic_defect_recall": {
+          "numerator": 10,
+          "denominator": 116,
+          "rate": 0.08620689655172414
+        },
+        "other_automatic_defect_recall": {
+          "numerator": 0,
+          "denominator": 0,
+          "rate": null
+        },
+        "correct_type_recall": {
+          "numerator": 4,
+          "denominator": 116,
+          "rate": 0.034482758620689655
+        },
+        "supplier_normal_region_fpr": {
+          "numerator": 0,
+          "denominator": 0,
+          "rate": null
+        },
+        "roi_review_rate": {
+          "numerator": 198,
+          "denominator": 360,
+          "rate": 0.55
+        },
+        "image_review_rate": {
+          "numerator": 99,
+          "denominator": 228,
+          "rate": 0.4342105263157895
+        },
+        "image_automatic_coverage": {
+          "numerator": 129,
+          "denominator": 228,
+          "rate": 0.5657894736842105
+        },
+        "annotated_defect_image_recall": {
+          "numerator": 63,
+          "denominator": 116,
+          "rate": 0.5431034482758621
+        }
+      }
+    },
+    "capture_date/20220330": {
+      "images": 116,
+      "rates": {
+        "localization_recall": {
+          "numerator": 0,
+          "denominator": 161,
+          "rate": 0.0
+        },
+        "localization_policy_recall": {
+          "numerator": 0,
+          "denominator": 161,
+          "rate": 0.0
+        },
+        "known_region_localization_recall": {
+          "numerator": 0,
+          "denominator": 0,
+          "rate": null
+        },
+        "other_region_localization_recall": {
+          "numerator": 0,
+          "denominator": 119,
+          "rate": 0.0
+        },
+        "automatic_defect_recall": {
+          "numerator": 0,
+          "denominator": 119,
+          "rate": 0.0
+        },
+        "evidence_interception": {
+          "numerator": 0,
+          "denominator": 119,
+          "rate": 0.0
+        },
+        "known_automatic_defect_recall": {
+          "numerator": 0,
+          "denominator": 0,
+          "rate": null
+        },
+        "other_automatic_defect_recall": {
+          "numerator": 0,
+          "denominator": 119,
+          "rate": 0.0
+        },
+        "correct_type_recall": {
+          "numerator": 0,
+          "denominator": 0,
+          "rate": null
+        },
+        "supplier_normal_region_fpr": {
+          "numerator": 0,
+          "denominator": 40,
+          "rate": 0.0
+        },
+        "roi_review_rate": {
+          "numerator": 84,
+          "denominator": 173,
+          "rate": 0.48554913294797686
+        },
+        "image_review_rate": {
+          "numerator": 42,
+          "denominator": 116,
+          "rate": 0.3620689655172414
+        },
+        "image_automatic_coverage": {
+          "numerator": 74,
+          "denominator": 116,
+          "rate": 0.6379310344827587
+        },
+        "annotated_defect_image_recall": {
+          "numerator": 73,
+          "denominator": 114,
+          "rate": 0.6403508771929824
+        }
+      }
+    },
+    "capture_date/20220408": {
+      "images": 84,
+      "rates": {
+        "localization_recall": {
+          "numerator": 0,
+          "denominator": 152,
+          "rate": 0.0
+        },
+        "localization_policy_recall": {
+          "numerator": 0,
+          "denominator": 152,
+          "rate": 0.0
+        },
+        "known_region_localization_recall": {
+          "numerator": 0,
+          "denominator": 0,
+          "rate": null
+        },
+        "other_region_localization_recall": {
+          "numerator": 0,
+          "denominator": 120,
+          "rate": 0.0
+        },
+        "automatic_defect_recall": {
+          "numerator": 0,
+          "denominator": 120,
+          "rate": 0.0
+        },
+        "evidence_interception": {
+          "numerator": 0,
+          "denominator": 120,
+          "rate": 0.0
+        },
+        "known_automatic_defect_recall": {
+          "numerator": 0,
+          "denominator": 0,
+          "rate": null
+        },
+        "other_automatic_defect_recall": {
+          "numerator": 0,
+          "denominator": 120,
+          "rate": 0.0
+        },
+        "correct_type_recall": {
+          "numerator": 0,
+          "denominator": 0,
+          "rate": null
+        },
+        "supplier_normal_region_fpr": {
+          "numerator": 0,
+          "denominator": 26,
+          "rate": 0.0
+        },
+        "roi_review_rate": {
+          "numerator": 4,
+          "denominator": 100,
+          "rate": 0.04
+        },
+        "image_review_rate": {
+          "numerator": 2,
+          "denominator": 84,
+          "rate": 0.023809523809523808
+        },
+        "image_automatic_coverage": {
+          "numerator": 82,
+          "denominator": 84,
+          "rate": 0.9761904761904762
+        },
+        "annotated_defect_image_recall": {
+          "numerator": 79,
+          "denominator": 81,
+          "rate": 0.9753086419753086
+        }
+      }
+    },
+    "component/C0805": {
+      "images": 35,
+      "rates": {
+        "localization_recall": {
+          "numerator": 6,
+          "denominator": 55,
+          "rate": 0.10909090909090909
+        },
+        "localization_policy_recall": {
+          "numerator": 6,
+          "denominator": 55,
+          "rate": 0.10909090909090909
+        },
+        "known_region_localization_recall": {
+          "numerator": 3,
+          "denominator": 5,
+          "rate": 0.6
+        },
+        "other_region_localization_recall": {
+          "numerator": 0,
+          "denominator": 33,
+          "rate": 0.0
+        },
+        "automatic_defect_recall": {
+          "numerator": 3,
+          "denominator": 38,
+          "rate": 0.07894736842105263
+        },
+        "evidence_interception": {
+          "numerator": 3,
+          "denominator": 38,
+          "rate": 0.07894736842105263
+        },
+        "known_automatic_defect_recall": {
+          "numerator": 3,
+          "denominator": 5,
+          "rate": 0.6
+        },
+        "other_automatic_defect_recall": {
+          "numerator": 0,
+          "denominator": 33,
+          "rate": 0.0
+        },
+        "correct_type_recall": {
+          "numerator": 2,
+          "denominator": 5,
+          "rate": 0.4
+        },
+        "supplier_normal_region_fpr": {
+          "numerator": 0,
+          "denominator": 6,
+          "rate": 0.0
+        },
+        "roi_review_rate": {
+          "numerator": 6,
+          "denominator": 36,
+          "rate": 0.16666666666666666
+        },
+        "image_review_rate": {
+          "numerator": 6,
+          "denominator": 35,
+          "rate": 0.17142857142857143
+        },
+        "image_automatic_coverage": {
+          "numerator": 29,
+          "denominator": 35,
+          "rate": 0.8285714285714286
+        },
+        "annotated_defect_image_recall": {
+          "numerator": 22,
+          "denominator": 26,
+          "rate": 0.8461538461538461
+        }
+      }
+    },
+    "component/R0603": {
+      "images": 40,
+      "rates": {
+        "localization_recall": {
+          "numerator": 5,
+          "denominator": 38,
+          "rate": 0.13157894736842105
+        },
+        "localization_policy_recall": {
+          "numerator": 5,
+          "denominator": 38,
+          "rate": 0.13157894736842105
+        },
+        "known_region_localization_recall": {
+          "numerator": 3,
+          "denominator": 14,
+          "rate": 0.21428571428571427
+        },
+        "other_region_localization_recall": {
+          "numerator": 0,
+          "denominator": 8,
+          "rate": 0.0
+        },
+        "automatic_defect_recall": {
+          "numerator": 0,
+          "denominator": 22,
+          "rate": 0.0
+        },
+        "evidence_interception": {
+          "numerator": 3,
+          "denominator": 22,
+          "rate": 0.13636363636363635
+        },
+        "known_automatic_defect_recall": {
+          "numerator": 0,
+          "denominator": 14,
+          "rate": 0.0
+        },
+        "other_automatic_defect_recall": {
+          "numerator": 0,
+          "denominator": 8,
+          "rate": 0.0
+        },
+        "correct_type_recall": {
+          "numerator": 0,
+          "denominator": 14,
+          "rate": 0.0
+        },
+        "supplier_normal_region_fpr": {
+          "numerator": 0,
+          "denominator": 0,
+          "rate": null
+        },
+        "roi_review_rate": {
+          "numerator": 51,
+          "denominator": 98,
+          "rate": 0.5204081632653061
+        },
+        "image_review_rate": {
+          "numerator": 9,
+          "denominator": 40,
+          "rate": 0.225
+        },
+        "image_automatic_coverage": {
+          "numerator": 31,
+          "denominator": 40,
+          "rate": 0.775
+        },
+        "annotated_defect_image_recall": {
+          "numerator": 18,
+          "denominator": 24,
+          "rate": 0.75
+        }
+      }
+    },
+    "component/R0805": {
+      "images": 273,
+      "rates": {
+        "localization_recall": {
+          "numerator": 17,
+          "denominator": 346,
+          "rate": 0.049132947976878616
+        },
+        "localization_policy_recall": {
+          "numerator": 17,
+          "denominator": 346,
+          "rate": 0.049132947976878616
+        },
+        "known_region_localization_recall": {
+          "numerator": 12,
+          "denominator": 71,
+          "rate": 0.16901408450704225
+        },
+        "other_region_localization_recall": {
+          "numerator": 0,
+          "denominator": 167,
+          "rate": 0.0
+        },
+        "automatic_defect_recall": {
+          "numerator": 6,
+          "denominator": 238,
+          "rate": 0.025210084033613446
+        },
+        "evidence_interception": {
+          "numerator": 12,
+          "denominator": 238,
+          "rate": 0.05042016806722689
+        },
+        "known_automatic_defect_recall": {
+          "numerator": 6,
+          "denominator": 71,
+          "rate": 0.08450704225352113
+        },
+        "other_automatic_defect_recall": {
+          "numerator": 0,
+          "denominator": 167,
+          "rate": 0.0
+        },
+        "correct_type_recall": {
+          "numerator": 1,
+          "denominator": 71,
+          "rate": 0.014084507042253521
+        },
+        "supplier_normal_region_fpr": {
+          "numerator": 0,
+          "denominator": 41,
+          "rate": 0.0
+        },
+        "roi_review_rate": {
+          "numerator": 143,
+          "denominator": 395,
+          "rate": 0.3620253164556962
+        },
+        "image_review_rate": {
+          "numerator": 65,
+          "denominator": 273,
+          "rate": 0.23809523809523808
+        },
+        "image_automatic_coverage": {
+          "numerator": 208,
+          "denominator": 273,
+          "rate": 0.7619047619047619
+        },
+        "annotated_defect_image_recall": {
+          "numerator": 160,
+          "denominator": 207,
+          "rate": 0.7729468599033816
+        }
+      }
+    },
+    "component/R1206": {
+      "images": 80,
+      "rates": {
+        "localization_recall": {
+          "numerator": 39,
+          "denominator": 102,
+          "rate": 0.38235294117647056
+        },
+        "localization_policy_recall": {
+          "numerator": 39,
+          "denominator": 102,
+          "rate": 0.38235294117647056
+        },
+        "known_region_localization_recall": {
+          "numerator": 24,
+          "denominator": 26,
+          "rate": 0.9230769230769231
+        },
+        "other_region_localization_recall": {
+          "numerator": 0,
+          "denominator": 31,
+          "rate": 0.0
+        },
+        "automatic_defect_recall": {
+          "numerator": 1,
+          "denominator": 57,
+          "rate": 0.017543859649122806
+        },
+        "evidence_interception": {
+          "numerator": 24,
+          "denominator": 57,
+          "rate": 0.42105263157894735
+        },
+        "known_automatic_defect_recall": {
+          "numerator": 1,
+          "denominator": 26,
+          "rate": 0.038461538461538464
+        },
+        "other_automatic_defect_recall": {
+          "numerator": 0,
+          "denominator": 31,
+          "rate": 0.0
+        },
+        "correct_type_recall": {
+          "numerator": 1,
+          "denominator": 26,
+          "rate": 0.038461538461538464
+        },
+        "supplier_normal_region_fpr": {
+          "numerator": 0,
+          "denominator": 19,
+          "rate": 0.0
+        },
+        "roi_review_rate": {
+          "numerator": 86,
+          "denominator": 104,
+          "rate": 0.8269230769230769
+        },
+        "image_review_rate": {
+          "numerator": 63,
+          "denominator": 80,
+          "rate": 0.7875
+        },
+        "image_automatic_coverage": {
+          "numerator": 17,
+          "denominator": 80,
+          "rate": 0.2125
+        },
+        "annotated_defect_image_recall": {
+          "numerator": 15,
+          "denominator": 54,
+          "rate": 0.2777777777777778
+        }
+      }
+    },
+    "domain/V1": {
+      "images": 228,
+      "rates": {
+        "localization_recall": {
+          "numerator": 67,
+          "denominator": 228,
+          "rate": 0.29385964912280704
+        },
+        "localization_policy_recall": {
+          "numerator": 67,
+          "denominator": 228,
+          "rate": 0.29385964912280704
+        },
+        "known_region_localization_recall": {
+          "numerator": 42,
+          "denominator": 116,
+          "rate": 0.3620689655172414
+        },
+        "other_region_localization_recall": {
+          "numerator": 0,
+          "denominator": 0,
+          "rate": null
+        },
+        "automatic_defect_recall": {
+          "numerator": 10,
+          "denominator": 116,
+          "rate": 0.08620689655172414
+        },
+        "evidence_interception": {
+          "numerator": 42,
+          "denominator": 116,
+          "rate": 0.3620689655172414
+        },
+        "known_automatic_defect_recall": {
+          "numerator": 10,
+          "denominator": 116,
+          "rate": 0.08620689655172414
+        },
+        "other_automatic_defect_recall": {
+          "numerator": 0,
+          "denominator": 0,
+          "rate": null
+        },
+        "correct_type_recall": {
+          "numerator": 4,
+          "denominator": 116,
+          "rate": 0.034482758620689655
+        },
+        "supplier_normal_region_fpr": {
+          "numerator": 0,
+          "denominator": 0,
+          "rate": null
+        },
+        "roi_review_rate": {
+          "numerator": 198,
+          "denominator": 360,
+          "rate": 0.55
+        },
+        "image_review_rate": {
+          "numerator": 99,
+          "denominator": 228,
+          "rate": 0.4342105263157895
+        },
+        "image_automatic_coverage": {
+          "numerator": 129,
+          "denominator": 228,
+          "rate": 0.5657894736842105
+        },
+        "annotated_defect_image_recall": {
+          "numerator": 63,
+          "denominator": 116,
+          "rate": 0.5431034482758621
+        }
+      }
+    },
+    "domain/V2": {
+      "images": 115,
+      "rates": {
+        "localization_recall": {
+          "numerator": 0,
+          "denominator": 171,
+          "rate": 0.0
+        },
+        "localization_policy_recall": {
+          "numerator": 0,
+          "denominator": 171,
+          "rate": 0.0
+        },
+        "known_region_localization_recall": {
+          "numerator": 0,
+          "denominator": 0,
+          "rate": null
+        },
+        "other_region_localization_recall": {
+          "numerator": 0,
+          "denominator": 127,
+          "rate": 0.0
+        },
+        "automatic_defect_recall": {
+          "numerator": 0,
+          "denominator": 127,
+          "rate": 0.0
+        },
+        "evidence_interception": {
+          "numerator": 0,
+          "denominator": 127,
+          "rate": 0.0
+        },
+        "known_automatic_defect_recall": {
+          "numerator": 0,
+          "denominator": 0,
+          "rate": null
+        },
+        "other_automatic_defect_recall": {
+          "numerator": 0,
+          "denominator": 127,
+          "rate": 0.0
+        },
+        "correct_type_recall": {
+          "numerator": 0,
+          "denominator": 0,
+          "rate": null
+        },
+        "supplier_normal_region_fpr": {
+          "numerator": 0,
+          "denominator": 38,
+          "rate": 0.0
+        },
+        "roi_review_rate": {
+          "numerator": 44,
+          "denominator": 155,
+          "rate": 0.2838709677419355
+        },
+        "image_review_rate": {
+          "numerator": 23,
+          "denominator": 115,
+          "rate": 0.2
+        },
+        "image_automatic_coverage": {
+          "numerator": 92,
+          "denominator": 115,
+          "rate": 0.8
+        },
+        "annotated_defect_image_recall": {
+          "numerator": 90,
+          "denominator": 112,
+          "rate": 0.8035714285714286
+        }
+      }
+    },
+    "domain/V2.1": {
+      "images": 85,
+      "rates": {
+        "localization_recall": {
+          "numerator": 0,
+          "denominator": 142,
+          "rate": 0.0
+        },
+        "localization_policy_recall": {
+          "numerator": 0,
+          "denominator": 142,
+          "rate": 0.0
+        },
+        "known_region_localization_recall": {
+          "numerator": 0,
+          "denominator": 0,
+          "rate": null
+        },
+        "other_region_localization_recall": {
+          "numerator": 0,
+          "denominator": 112,
+          "rate": 0.0
+        },
+        "automatic_defect_recall": {
+          "numerator": 0,
+          "denominator": 112,
+          "rate": 0.0
+        },
+        "evidence_interception": {
+          "numerator": 0,
+          "denominator": 112,
+          "rate": 0.0
+        },
+        "known_automatic_defect_recall": {
+          "numerator": 0,
+          "denominator": 0,
+          "rate": null
+        },
+        "other_automatic_defect_recall": {
+          "numerator": 0,
+          "denominator": 112,
+          "rate": 0.0
+        },
+        "correct_type_recall": {
+          "numerator": 0,
+          "denominator": 0,
+          "rate": null
+        },
+        "supplier_normal_region_fpr": {
+          "numerator": 0,
+          "denominator": 28,
+          "rate": 0.0
+        },
+        "roi_review_rate": {
+          "numerator": 44,
+          "denominator": 118,
+          "rate": 0.3728813559322034
+        },
+        "image_review_rate": {
+          "numerator": 21,
+          "denominator": 85,
+          "rate": 0.24705882352941178
+        },
+        "image_automatic_coverage": {
+          "numerator": 64,
+          "denominator": 85,
+          "rate": 0.7529411764705882
+        },
+        "annotated_defect_image_recall": {
+          "numerator": 62,
+          "denominator": 83,
+          "rate": 0.7469879518072289
+        }
+      }
+    }
+  },
+  "by_region_short_side_px": {
+    "128-255": {
+      "counts": {
+        "regions": 22,
+        "localized": 0,
+        "defects": 21,
+        "automatic_defects": 0,
+        "intercepted_defects": 0,
+        "known_defects": 0,
+        "correctly_typed": 0,
+        "anomaly_positive_defects": 0,
+        "matched_reviews": 0
+      },
+      "localization": {
+        "numerator": 0,
+        "denominator": 22,
+        "rate": 0.0
+      },
+      "automatic": {
+        "numerator": 0,
+        "denominator": 21,
+        "rate": 0.0
+      },
+      "interception": {
+        "numerator": 0,
+        "denominator": 21,
+        "rate": 0.0
+      }
+    },
+    "<128": {
+      "counts": {
+        "regions": 1,
+        "localized": false,
+        "defects": true,
+        "automatic_defects": false,
+        "intercepted_defects": false,
+        "known_defects": false,
+        "correctly_typed": false,
+        "anomaly_positive_defects": false,
+        "matched_reviews": false
+      },
+      "localization": {
+        "numerator": false,
+        "denominator": 1,
+        "rate": 0.0
+      },
+      "automatic": {
+        "numerator": false,
+        "denominator": true,
+        "rate": 0.0
+      },
+      "interception": {
+        "numerator": false,
+        "denominator": true,
+        "rate": 0.0
+      }
+    },
+    ">=256": {
+      "counts": {
+        "regions": 518,
+        "localized": 67,
+        "defects": 333,
+        "automatic_defects": 10,
+        "intercepted_defects": 42,
+        "known_defects": 116,
+        "correctly_typed": 4,
+        "anomaly_positive_defects": 42,
+        "matched_reviews": 53
+      },
+      "localization": {
+        "numerator": 67,
+        "denominator": 518,
+        "rate": 0.12934362934362933
+      },
+      "automatic": {
+        "numerator": 10,
+        "denominator": 333,
+        "rate": 0.03003003003003003
+      },
+      "interception": {
+        "numerator": 42,
+        "denominator": 333,
+        "rate": 0.12612612612612611
+      }
+    }
+  },
+  "localization_probability": {
+    "matched": 67,
+    "duplicate_negatives": 8,
+    "raw": {
+      "negative_log_likelihood": 0.36993658693331954,
+      "binary_brier": 0.12237155573566438,
+      "ece": 0.18968377033869424,
+      "reliability": [
+        {
+          "lower": 0.0,
+          "upper": 0.1,
+          "count": 0,
+          "mean_score": null,
+          "observed_rate": null
+        },
+        {
+          "lower": 0.1,
+          "upper": 0.2,
+          "count": 0,
+          "mean_score": null,
+          "observed_rate": null
+        },
+        {
+          "lower": 0.2,
+          "upper": 0.3,
+          "count": 6,
+          "mean_score": 0.27156316737333935,
+          "observed_rate": 0.5
+        },
+        {
+          "lower": 0.3,
+          "upper": 0.4,
+          "count": 15,
+          "mean_score": 0.357641730705897,
+          "observed_rate": 0.7333333333333333
+        },
+        {
+          "lower": 0.4,
+          "upper": 0.5,
+          "count": 3,
+          "mean_score": 0.4486488501230876,
+          "observed_rate": 0.6666666666666666
+        },
+        {
+          "lower": 0.5,
+          "upper": 0.6,
+          "count": 2,
+          "mean_score": 0.5343725383281708,
+          "observed_rate": 1.0
+        },
+        {
+          "lower": 0.6,
+          "upper": 0.7,
+          "count": 4,
+          "mean_score": 0.6584568023681641,
+          "observed_rate": 1.0
+        },
+        {
+          "lower": 0.7,
+          "upper": 0.8,
+          "count": 2,
+          "mean_score": 0.7471724450588226,
+          "observed_rate": 1.0
+        },
+        {
+          "lower": 0.8,
+          "upper": 0.9,
+          "count": 15,
+          "mean_score": 0.8494040330251058,
+          "observed_rate": 1.0
+        },
+        {
+          "lower": 0.9,
+          "upper": 1.0,
+          "count": 28,
+          "mean_score": 0.9462781442063195,
+          "observed_rate": 1.0
+        }
+      ]
+    },
+    "calibrated": {
+      "negative_log_likelihood": 0.23013738858744445,
+      "binary_brier": 0.08181857476890253,
+      "ece": 0.05730837354922148,
+      "reliability": [
+        {
+          "lower": 0.0,
+          "upper": 0.1,
+          "count": 0,
+          "mean_score": null,
+          "observed_rate": null
+        },
+        {
+          "lower": 0.1,
+          "upper": 0.2,
+          "count": 0,
+          "mean_score": null,
+          "observed_rate": null
+        },
+        {
+          "lower": 0.2,
+          "upper": 0.3,
+          "count": 5,
+          "mean_score": 0.2476131031349182,
+          "observed_rate": 0.4
+        },
+        {
+          "lower": 0.3,
+          "upper": 0.4,
+          "count": 3,
+          "mean_score": 0.3808612430535121,
+          "observed_rate": 1.0
+        },
+        {
+          "lower": 0.4,
+          "upper": 0.5,
+          "count": 0,
+          "mean_score": null,
+          "observed_rate": null
+        },
+        {
+          "lower": 0.5,
+          "upper": 0.6,
+          "count": 5,
+          "mean_score": 0.5490042697234792,
+          "observed_rate": 0.6
+        },
+        {
+          "lower": 0.6,
+          "upper": 0.7,
+          "count": 1,
+          "mean_score": 0.6702785487799603,
+          "observed_rate": 1.0
+        },
+        {
+          "lower": 0.7,
+          "upper": 0.8,
+          "count": 7,
+          "mean_score": 0.7441000959241616,
+          "observed_rate": 0.7142857142857143
+        },
+        {
+          "lower": 0.8,
+          "upper": 0.9,
+          "count": 1,
+          "mean_score": 0.880607493784292,
+          "observed_rate": 1.0
+        },
+        {
+          "lower": 0.9,
+          "upper": 1.0,
+          "count": 53,
+          "mean_score": 0.9955846034101746,
+          "observed_rate": 0.9811320754716981
+        }
+      ]
+    }
+  },
+  "matched_roi_scores": {
+    "ranking": {
+      "all": {
+        "positives": 42,
+        "negatives": 0,
+        "eligible": 42,
+        "auroc": null,
+        "average_precision": null,
+        "undefined": "requires positive and negative targets"
+      },
+      "known": {
+        "positives": 42,
+        "negatives": 0,
+        "eligible": 42,
+        "auroc": null,
+        "average_precision": null,
+        "undefined": "requires positive and negative targets"
+      },
+      "other": {
+        "positives": 0,
+        "negatives": 0,
+        "eligible": 0,
+        "auroc": null,
+        "average_precision": null,
+        "undefined": "requires positive and negative targets"
+      }
+    },
+    "probability_diagnostics": {
+      "class_raw": {
+        "available": 42,
+        "eligible": 42,
+        "binary": {
+          "negative_log_likelihood": 1.5308959145964973,
+          "binary_brier": 0.4225393239664877,
+          "ece": 0.5169653761318581,
+          "reliability": [
+            {
+              "lower": 0.0,
+              "upper": 0.1,
+              "count": 11,
+              "mean_score": 0.034719635139812126,
+              "observed_rate": 1.0
+            },
+            {
+              "lower": 0.1,
+              "upper": 0.2,
+              "count": 4,
+              "mean_score": 0.162703737616539,
+              "observed_rate": 1.0
+            },
+            {
+              "lower": 0.2,
+              "upper": 0.3,
+              "count": 4,
+              "mean_score": 0.24712570011615753,
+              "observed_rate": 1.0
+            },
+            {
+              "lower": 0.3,
+              "upper": 0.4,
+              "count": 3,
+              "mean_score": 0.3266925811767578,
+              "observed_rate": 1.0
+            },
+            {
+              "lower": 0.4,
+              "upper": 0.5,
+              "count": 2,
+              "mean_score": 0.4606419801712036,
+              "observed_rate": 1.0
+            },
+            {
+              "lower": 0.5,
+              "upper": 0.6,
+              "count": 1,
+              "mean_score": 0.5800085663795471,
+              "observed_rate": 1.0
+            },
+            {
+              "lower": 0.6,
+              "upper": 0.7,
+              "count": 1,
+              "mean_score": 0.6005038619041443,
+              "observed_rate": 1.0
+            },
+            {
+              "lower": 0.7,
+              "upper": 0.8,
+              "count": 1,
+              "mean_score": 0.7614123672246933,
+              "observed_rate": 1.0
+            },
+            {
+              "lower": 0.8,
+              "upper": 0.9,
+              "count": 3,
+              "mean_score": 0.852155772348245,
+              "observed_rate": 1.0
+            },
+            {
+              "lower": 0.9,
+              "upper": 1.0,
+              "count": 12,
+              "mean_score": 0.9888722207139532,
+              "observed_rate": 1.0
+            }
+          ]
+        },
+        "categorical": {
+          "negative_log_likelihood": 3.888275704950338,
+          "multiclass_brier": 1.371590677730262,
+          "top_label_ece": 0.6743395285946983,
+          "top_label_reliability": [
+            {
+              "lower": 0.0,
+              "upper": 0.1,
+              "count": 0,
+              "mean_score": null,
+              "observed_rate": null
+            },
+            {
+              "lower": 0.1,
+              "upper": 0.2,
+              "count": 0,
+              "mean_score": null,
+              "observed_rate": null
+            },
+            {
+              "lower": 0.2,
+              "upper": 0.3,
+              "count": 0,
+              "mean_score": null,
+              "observed_rate": null
+            },
+            {
+              "lower": 0.3,
+              "upper": 0.4,
+              "count": 0,
+              "mean_score": null,
+              "observed_rate": null
+            },
+            {
+              "lower": 0.4,
+              "upper": 0.5,
+              "count": 0,
+              "mean_score": null,
+              "observed_rate": null
+            },
+            {
+              "lower": 0.5,
+              "upper": 0.6,
+              "count": 4,
+              "mean_score": 0.5601467341184616,
+              "observed_rate": 0.0
+            },
+            {
+              "lower": 0.6,
+              "upper": 0.7,
+              "count": 3,
+              "mean_score": 0.6733074188232422,
+              "observed_rate": 0.0
+            },
+            {
+              "lower": 0.7,
+              "upper": 0.8,
+              "count": 5,
+              "mean_score": 0.7443607568740844,
+              "observed_rate": 0.2
+            },
+            {
+              "lower": 0.8,
+              "upper": 0.9,
+              "count": 7,
+              "mean_score": 0.8426142249788556,
+              "observed_rate": 0.2857142857142857
+            },
+            {
+              "lower": 0.9,
+              "upper": 1.0,
+              "count": 23,
+              "mean_score": 0.9757238108178844,
+              "observed_rate": 0.21739130434782608
+            }
+          ],
+          "binary_defect": {
+            "negative_log_likelihood": 1.5308959145964973,
+            "binary_brier": 0.4225393239664877,
+            "ece": 0.5169653761318581,
+            "reliability": [
+              {
+                "lower": 0.0,
+                "upper": 0.1,
+                "count": 11,
+                "mean_score": 0.034719635139812126,
+                "observed_rate": 1.0
+              },
+              {
+                "lower": 0.1,
+                "upper": 0.2,
+                "count": 4,
+                "mean_score": 0.162703737616539,
+                "observed_rate": 1.0
+              },
+              {
+                "lower": 0.2,
+                "upper": 0.3,
+                "count": 4,
+                "mean_score": 0.24712570011615753,
+                "observed_rate": 1.0
+              },
+              {
+                "lower": 0.3,
+                "upper": 0.4,
+                "count": 3,
+                "mean_score": 0.3266925811767578,
+                "observed_rate": 1.0
+              },
+              {
+                "lower": 0.4,
+                "upper": 0.5,
+                "count": 2,
+                "mean_score": 0.4606419801712036,
+                "observed_rate": 1.0
+              },
+              {
+                "lower": 0.5,
+                "upper": 0.6,
+                "count": 1,
+                "mean_score": 0.5800085663795471,
+                "observed_rate": 1.0
+              },
+              {
+                "lower": 0.6,
+                "upper": 0.7,
+                "count": 1,
+                "mean_score": 0.6005038619041443,
+                "observed_rate": 1.0
+              },
+              {
+                "lower": 0.7,
+                "upper": 0.8,
+                "count": 1,
+                "mean_score": 0.7614123672246933,
+                "observed_rate": 1.0
+              },
+              {
+                "lower": 0.8,
+                "upper": 0.9,
+                "count": 3,
+                "mean_score": 0.852155772348245,
+                "observed_rate": 1.0
+              },
+              {
+                "lower": 0.9,
+                "upper": 1.0,
+                "count": 12,
+                "mean_score": 0.9888722207139532,
+                "observed_rate": 1.0
+              }
+            ]
+          }
+        },
+        "categorical_available": 42
+      },
+      "class_calibrated": {
+        "available": 42,
+        "eligible": 42,
+        "binary": {
+          "negative_log_likelihood": 0.9489844822544141,
+          "binary_brier": 0.3274738492621541,
+          "ece": 0.46925512735820984,
+          "reliability": [
+            {
+              "lower": 0.0,
+              "upper": 0.1,
+              "count": 3,
+              "mean_score": 0.03722314245208288,
+              "observed_rate": 1.0
+            },
+            {
+              "lower": 0.1,
+              "upper": 0.2,
+              "count": 5,
+              "mean_score": 0.1264881139919492,
+              "observed_rate": 1.0
+            },
+            {
+              "lower": 0.2,
+              "upper": 0.3,
+              "count": 4,
+              "mean_score": 0.23922918871103488,
+              "observed_rate": 1.0
+            },
+            {
+              "lower": 0.3,
+              "upper": 0.4,
+              "count": 5,
+              "mean_score": 0.36094765489771063,
+              "observed_rate": 1.0
+            },
+            {
+              "lower": 0.4,
+              "upper": 0.5,
+              "count": 6,
+              "mean_score": 0.43598897838848844,
+              "observed_rate": 1.0
+            },
+            {
+              "lower": 0.5,
+              "upper": 0.6,
+              "count": 3,
+              "mean_score": 0.5687351940963529,
+              "observed_rate": 1.0
+            },
+            {
+              "lower": 0.6,
+              "upper": 0.7,
+              "count": 0,
+              "mean_score": null,
+              "observed_rate": null
+            },
+            {
+              "lower": 0.7,
+              "upper": 0.8,
+              "count": 4,
+              "mean_score": 0.7401517824355007,
+              "observed_rate": 1.0
+            },
+            {
+              "lower": 0.8,
+              "upper": 0.9,
+              "count": 2,
+              "mean_score": 0.8724495251040276,
+              "observed_rate": 1.0
+            },
+            {
+              "lower": 0.9,
+              "upper": 1.0,
+              "count": 10,
+              "mean_score": 0.9757873991736454,
+              "observed_rate": 1.0
+            }
+          ]
+        },
+        "categorical": {
+          "negative_log_likelihood": 2.564884170503624,
+          "multiclass_brier": 1.1973002677557874,
+          "top_label_ece": 0.5773046786315812,
+          "top_label_reliability": [
+            {
+              "lower": 0.0,
+              "upper": 0.1,
+              "count": 0,
+              "mean_score": null,
+              "observed_rate": null
+            },
+            {
+              "lower": 0.1,
+              "upper": 0.2,
+              "count": 0,
+              "mean_score": null,
+              "observed_rate": null
+            },
+            {
+              "lower": 0.2,
+              "upper": 0.3,
+              "count": 0,
+              "mean_score": null,
+              "observed_rate": null
+            },
+            {
+              "lower": 0.3,
+              "upper": 0.4,
+              "count": 0,
+              "mean_score": null,
+              "observed_rate": null
+            },
+            {
+              "lower": 0.4,
+              "upper": 0.5,
+              "count": 1,
+              "mean_score": 0.44982576776232747,
+              "observed_rate": 0.0
+            },
+            {
+              "lower": 0.5,
+              "upper": 0.6,
+              "count": 9,
+              "mean_score": 0.5560551946738043,
+              "observed_rate": 0.1111111111111111
+            },
+            {
+              "lower": 0.6,
+              "upper": 0.7,
+              "count": 5,
+              "mean_score": 0.6390523451022894,
+              "observed_rate": 0.0
+            },
+            {
+              "lower": 0.7,
+              "upper": 0.8,
+              "count": 7,
+              "mean_score": 0.7450865314632565,
+              "observed_rate": 0.2857142857142857
+            },
+            {
+              "lower": 0.8,
+              "upper": 0.9,
+              "count": 8,
+              "mean_score": 0.856869241719822,
+              "observed_rate": 0.125
+            },
+            {
+              "lower": 0.9,
+              "upper": 1.0,
+              "count": 12,
+              "mean_score": 0.9605543835989191,
+              "observed_rate": 0.3333333333333333
+            }
+          ],
+          "binary_defect": {
+            "negative_log_likelihood": 0.9489844822544141,
+            "binary_brier": 0.3274738492621541,
+            "ece": 0.46925512735820984,
+            "reliability": [
+              {
+                "lower": 0.0,
+                "upper": 0.1,
+                "count": 3,
+                "mean_score": 0.03722314245208288,
+                "observed_rate": 1.0
+              },
+              {
+                "lower": 0.1,
+                "upper": 0.2,
+                "count": 5,
+                "mean_score": 0.1264881139919492,
+                "observed_rate": 1.0
+              },
+              {
+                "lower": 0.2,
+                "upper": 0.3,
+                "count": 4,
+                "mean_score": 0.23922918871103488,
+                "observed_rate": 1.0
+              },
+              {
+                "lower": 0.3,
+                "upper": 0.4,
+                "count": 5,
+                "mean_score": 0.36094765489771063,
+                "observed_rate": 1.0
+              },
+              {
+                "lower": 0.4,
+                "upper": 0.5,
+                "count": 6,
+                "mean_score": 0.43598897838848844,
+                "observed_rate": 1.0
+              },
+              {
+                "lower": 0.5,
+                "upper": 0.6,
+                "count": 3,
+                "mean_score": 0.5687351940963529,
+                "observed_rate": 1.0
+              },
+              {
+                "lower": 0.6,
+                "upper": 0.7,
+                "count": 0,
+                "mean_score": null,
+                "observed_rate": null
+              },
+              {
+                "lower": 0.7,
+                "upper": 0.8,
+                "count": 4,
+                "mean_score": 0.7401517824355007,
+                "observed_rate": 1.0
+              },
+              {
+                "lower": 0.8,
+                "upper": 0.9,
+                "count": 2,
+                "mean_score": 0.8724495251040276,
+                "observed_rate": 1.0
+              },
+              {
+                "lower": 0.9,
+                "upper": 1.0,
+                "count": 10,
+                "mean_score": 0.9757873991736454,
+                "observed_rate": 1.0
+              }
+            ]
+          }
+        },
+        "categorical_available": 42
+      },
+      "anomaly_calibrated": {
+        "available": 42,
+        "eligible": 42,
+        "binary": {
+          "negative_log_likelihood": 0.000485825726891808,
+          "binary_brier": 4.295606949661474e-07,
+          "ece": 0.00048561078527542545,
+          "reliability": [
+            {
+              "lower": 0.0,
+              "upper": 0.1,
+              "count": 0,
+              "mean_score": null,
+              "observed_rate": null
+            },
+            {
+              "lower": 0.1,
+              "upper": 0.2,
+              "count": 0,
+              "mean_score": null,
+              "observed_rate": null
+            },
+            {
+              "lower": 0.2,
+              "upper": 0.3,
+              "count": 0,
+              "mean_score": null,
+              "observed_rate": null
+            },
+            {
+              "lower": 0.3,
+              "upper": 0.4,
+              "count": 0,
+              "mean_score": null,
+              "observed_rate": null
+            },
+            {
+              "lower": 0.4,
+              "upper": 0.5,
+              "count": 0,
+              "mean_score": null,
+              "observed_rate": null
+            },
+            {
+              "lower": 0.5,
+              "upper": 0.6,
+              "count": 0,
+              "mean_score": null,
+              "observed_rate": null
+            },
+            {
+              "lower": 0.6,
+              "upper": 0.7,
+              "count": 0,
+              "mean_score": null,
+              "observed_rate": null
+            },
+            {
+              "lower": 0.7,
+              "upper": 0.8,
+              "count": 0,
+              "mean_score": null,
+              "observed_rate": null
+            },
+            {
+              "lower": 0.8,
+              "upper": 0.9,
+              "count": 0,
+              "mean_score": null,
+              "observed_rate": null
+            },
+            {
+              "lower": 0.9,
+              "upper": 1.0,
+              "count": 42,
+              "mean_score": 0.9995143892147246,
+              "observed_rate": 1.0
+            }
+          ]
+        }
+      }
+    },
+    "normal": 0,
+    "defect": 42,
+    "known": 42,
+    "other": 0,
+    "binary_defect_only": 0,
+    "anomaly_distribution": {
+      "normal": {
+        "anomaly_raw": {
+          "count": 0
+        },
+        "anomaly_calibrated": {
+          "count": 0
+        }
+      },
+      "known": {
+        "anomaly_raw": {
+          "count": 42,
+          "min": 25.1982421875,
+          "p05": 25.23673572540283,
+          "median": 26.191264152526855,
+          "p95": 28.481410884857176,
+          "max": 28.940916061401367
+        },
+        "anomaly_calibrated": {
+          "count": 42,
+          "min": 0.9984152736820121,
+          "p05": 0.9985089441860091,
+          "median": 0.9996824550829793,
+          "p95": 0.9999920215275423,
+          "max": 0.9999963224926185
+        }
+      },
+      "other": {
+        "anomaly_raw": {
+          "count": 0
+        },
+        "anomaly_calibrated": {
+          "count": 0
+        }
+      },
+      "binary_only": {
+        "anomaly_raw": {
+          "count": 0
+        },
+        "anomaly_calibrated": {
+          "count": 0
+        }
+      }
+    }
+  },
+  "matched_roi_classification": {
+    "truth_classes": [
+      "misalignment"
+    ],
+    "per_class": {
+      "misalignment": {
+        "correct": 8,
+        "support": 42,
+        "predicted": 8,
+        "recall": 0.19047619047619047,
+        "precision": 1.0,
+        "f1": 0.32
+      }
+    },
+    "confusion": {
+      "misalignment": {
+        "missing": 10,
+        "normal": 24,
+        "misalignment": 8
+      }
+    },
+    "macro_f1_supported": 0.32,
+    "balanced_accuracy_supported": 0.19047619047619047,
+    "scope": "mapped truth only; six output classes retained; other defects evaluated separately"
+  },
+  "matched_roi_rates": {
+    "classifier_threshold_recall": {
+      "numerator": 10,
+      "denominator": 42,
+      "rate": 0.23809523809523808
+    },
+    "classifier_threshold_fnr": {
+      "numerator": 32,
+      "denominator": 42,
+      "rate": 0.7619047619047619
+    },
+    "classifier_threshold_supplier_normal_fpr": {
+      "numerator": 0,
+      "denominator": 0,
+      "rate": null
+    },
+    "classifier_argmax_recall": {
+      "numerator": 18,
+      "denominator": 42,
+      "rate": 0.42857142857142855
+    },
+    "classifier_argmax_supplier_normal_fpr": {
+      "numerator": 0,
+      "denominator": 0,
+      "rate": null
+    },
+    "anomaly_threshold_recall": {
+      "numerator": 42,
+      "denominator": 42,
+      "rate": 1.0
+    },
+    "anomaly_threshold_supplier_normal_fpr": {
+      "numerator": 0,
+      "denominator": 0,
+      "rate": null
+    },
+    "classifier_threshold_known_recall": {
+      "numerator": 10,
+      "denominator": 42,
+      "rate": 0.23809523809523808
+    },
+    "classifier_threshold_other_recall": {
+      "numerator": 0,
+      "denominator": 0,
+      "rate": null
+    },
+    "anomaly_threshold_known_recall": {
+      "numerator": 42,
+      "denominator": 42,
+      "rate": 1.0
+    },
+    "anomaly_threshold_other_recall": {
+      "numerator": 0,
+      "denominator": 0,
+      "rate": null
+    },
+    "either_threshold_evidence": {
+      "numerator": 42,
+      "denominator": 42,
+      "rate": 1.0
+    },
+    "other_defect_anomaly_only_evidence": {
+      "numerator": 0,
+      "denominator": 0,
+      "rate": null
+    },
+    "correct_type_at_classifier_threshold": {
+      "numerator": 4,
+      "denominator": 42,
+      "rate": 0.09523809523809523
+    },
+    "wrong_known_type_at_classifier_threshold": {
+      "numerator": 6,
+      "denominator": 42,
+      "rate": 0.14285714285714285
+    }
+  },
+  "roi_counts": {
+    "count": 428,
+    "min": 1.0,
+    "p05": 1.0,
+    "median": 1.0,
+    "p95": 3.0,
+    "max": 6.0
+  },
+  "latency_ms": {
+    "total": {
+      "count": 428,
+      "min": 108.37411601096392,
+      "p05": 111.40201582456939,
+      "median": 118.83298051543534,
+      "p95": 231.07681979308836,
+      "max": 1367.4387320061214
+    },
+    "detection": {
+      "count": 428,
+      "min": 31.998216989450157,
+      "p05": 34.31057828711346,
+      "median": 37.962125992635265,
+      "p95": 42.35577929066494,
+      "max": 74.15959995705634
+    },
+    "classification": {
+      "count": 428,
+      "min": 8.327718009240925,
+      "p05": 9.378891583764926,
+      "median": 11.183381982846186,
+      "p95": 28.272871710942105,
+      "max": 1156.0515480232425
+    },
+    "anomaly": {
+      "count": 428,
+      "min": 46.45763599546626,
+      "p05": 47.26085492002312,
+      "median": 48.74465148895979,
+      "p95": 141.13817564793862,
+      "max": 281.06520406436175
+    }
+  },
+  "undefined": [
+    "mAP and background precision",
+    "whole-image normal FPR and specificity",
+    "verified normal",
+    "physical micro-defect recall",
+    "defect segmentation and defect-mask mAP"
+  ],
+  "protocol": "9c597edf147ac75f1634667e135e3816909fc82f5c4f7b0cc05d7f33ee0aef01",
+  "bundle_id": "bf5e7287fb40d9dde5bb9e79e632f84a1009be50ad09469af6bb0cf94b2d747d",
+  "runtime": {
+    "models": {
+      "detection": {
+        "device": "cuda:0",
+        "precision": "fp32",
+        "batch_size": 1,
+        "libraries": {
+          "torch": "2.9.1+cu126",
+          "torchvision": "0.24.1+cu126",
+          "rfdetr": "1.12.1",
+          "transformers": "5.24.1",
+          "pytorch-lightning": "2.6.6",
+          "Pillow": "13.0.0",
+          "numpy": "2.4.6"
+        },
+        "python": "3.11.18",
+        "platform": "Linux",
+        "machine": "x86_64",
+        "threads": 32,
+        "interop_threads": 32,
+        "cuda_build": "12.6",
+        "cuda_name": "NVIDIA RTX A5000",
+        "matmul_precision": "highest",
+        "deterministic_algorithms": false,
+        "cudnn_deterministic": false,
+        "cudnn_benchmark": false,
+        "cudnn_allow_tf32": true
+      },
+      "classification": {
+        "device": "cuda:0",
+        "precision": "fp32",
+        "batch_size": 1,
+        "libraries": {
+          "torch": "2.9.1+cu126",
+          "torchvision": "0.24.1+cu126",
+          "timm": "1.0.26",
+          "Pillow": "13.0.0",
+          "numpy": "2.4.6"
+        },
+        "python": "3.11.18",
+        "platform": "Linux",
+        "machine": "x86_64",
+        "threads": 32,
+        "interop_threads": 32,
+        "cuda_build": "12.6",
+        "cuda_name": "NVIDIA RTX A5000",
+        "matmul_precision": "highest",
+        "deterministic_algorithms": false,
+        "cudnn_deterministic": false,
+        "cudnn_benchmark": false,
+        "cudnn_allow_tf32": true
+      },
+      "anomaly": {
+        "device": "cuda:0",
+        "precision": "fp32",
+        "batch_size": 1,
+        "libraries": {
+          "anomalib": "2.6.2",
+          "torch": "2.9.1+cu126",
+          "torchvision": "0.24.1+cu126",
+          "timm": "1.0.26",
+          "lightning": "2.6.6",
+          "scikit-learn": "1.9.1",
+          "Pillow": "13.0.0"
+        },
+        "python": "3.11.18",
+        "platform": "Linux",
+        "machine": "x86_64",
+        "threads": 32,
+        "interop_threads": 32,
+        "cuda_build": "12.6",
+        "cuda_name": "NVIDIA RTX A5000",
+        "matmul_precision": "highest",
+        "deterministic_algorithms": false,
+        "cudnn_deterministic": false,
+        "cudnn_benchmark": false,
+        "cudnn_allow_tf32": true
+      }
+    },
+    "loading_ms": 8476.082200999372,
+    "warmup_ms": [
+      262.42897304473445,
+      16.518381016794592,
+      15.052489005029202
+    ],
+    "seconds": 86.23512102203676,
+    "throughput_images_per_sec": 4.963175037356621,
+    "peak_allocated_bytes": 2197420544,
+    "peak_reserved_bytes": 2342518784,
+    "host_peak_rss_kib_linux": 3514060
+  },
+  "predictions_sha256": "72fb01e135e809751e5df59a6eb80661b14738f65590ca258a4e584fcc3217fd"
+}

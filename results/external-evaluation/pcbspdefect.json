@@ -1,0 +1,2010 @@
+{
+  "population": 3519,
+  "similarity_clusters": 334,
+  "source_label_counts": {
+    "bridge": 765,
+    "excess": 609,
+    "good": 792,
+    "insuff": 267,
+    "no": 288,
+    "dirty": 276,
+    "lift": 279,
+    "shift": 243
+  },
+  "domain": {
+    "b_dip/light1": {
+      "classifier_threshold_recall": {
+        "numerator": 188,
+        "denominator": 392,
+        "rate": 0.47959183673469385
+      },
+      "classifier_threshold_fnr": {
+        "numerator": 204,
+        "denominator": 392,
+        "rate": 0.5204081632653061
+      },
+      "classifier_threshold_supplier_normal_fpr": {
+        "numerator": 28,
+        "denominator": 90,
+        "rate": 0.3111111111111111
+      },
+      "classifier_argmax_recall": {
+        "numerator": 318,
+        "denominator": 392,
+        "rate": 0.8112244897959183
+      },
+      "classifier_argmax_supplier_normal_fpr": {
+        "numerator": 58,
+        "denominator": 90,
+        "rate": 0.6444444444444445
+      },
+      "anomaly_threshold_recall": {
+        "numerator": 392,
+        "denominator": 392,
+        "rate": 1.0
+      },
+      "anomaly_threshold_supplier_normal_fpr": {
+        "numerator": 90,
+        "denominator": 90,
+        "rate": 1.0
+      },
+      "classifier_threshold_known_recall": {
+        "numerator": 0,
+        "denominator": 0,
+        "rate": null
+      },
+      "classifier_threshold_other_recall": {
+        "numerator": 0,
+        "denominator": 0,
+        "rate": null
+      },
+      "anomaly_threshold_known_recall": {
+        "numerator": 0,
+        "denominator": 0,
+        "rate": null
+      },
+      "anomaly_threshold_other_recall": {
+        "numerator": 0,
+        "denominator": 0,
+        "rate": null
+      },
+      "either_threshold_evidence": {
+        "numerator": 392,
+        "denominator": 392,
+        "rate": 1.0
+      },
+      "other_defect_anomaly_only_evidence": {
+        "numerator": 0,
+        "denominator": 0,
+        "rate": null
+      },
+      "correct_type_at_classifier_threshold": {
+        "numerator": 0,
+        "denominator": 0,
+        "rate": null
+      },
+      "wrong_known_type_at_classifier_threshold": {
+        "numerator": 0,
+        "denominator": 0,
+        "rate": null
+      }
+    },
+    "b_dip/light2": {
+      "classifier_threshold_recall": {
+        "numerator": 309,
+        "denominator": 392,
+        "rate": 0.7882653061224489
+      },
+      "classifier_threshold_fnr": {
+        "numerator": 83,
+        "denominator": 392,
+        "rate": 0.21173469387755103
+      },
+      "classifier_threshold_supplier_normal_fpr": {
+        "numerator": 77,
+        "denominator": 90,
+        "rate": 0.8555555555555555
+      },
+      "classifier_argmax_recall": {
+        "numerator": 374,
+        "denominator": 392,
+        "rate": 0.9540816326530612
+      },
+      "classifier_argmax_supplier_normal_fpr": {
+        "numerator": 87,
+        "denominator": 90,
+        "rate": 0.9666666666666667
+      },
+      "anomaly_threshold_recall": {
+        "numerator": 392,
+        "denominator": 392,
+        "rate": 1.0
+      },
+      "anomaly_threshold_supplier_normal_fpr": {
+        "numerator": 90,
+        "denominator": 90,
+        "rate": 1.0
+      },
+      "classifier_threshold_known_recall": {
+        "numerator": 0,
+        "denominator": 0,
+        "rate": null
+      },
+      "classifier_threshold_other_recall": {
+        "numerator": 0,
+        "denominator": 0,
+        "rate": null
+      },
+      "anomaly_threshold_known_recall": {
+        "numerator": 0,
+        "denominator": 0,
+        "rate": null
+      },
+      "anomaly_threshold_other_recall": {
+        "numerator": 0,
+        "denominator": 0,
+        "rate": null
+      },
+      "either_threshold_evidence": {
+        "numerator": 392,
+        "denominator": 392,
+        "rate": 1.0
+      },
+      "other_defect_anomaly_only_evidence": {
+        "numerator": 0,
+        "denominator": 0,
+        "rate": null
+      },
+      "correct_type_at_classifier_threshold": {
+        "numerator": 0,
+        "denominator": 0,
+        "rate": null
+      },
+      "wrong_known_type_at_classifier_threshold": {
+        "numerator": 0,
+        "denominator": 0,
+        "rate": null
+      }
+    },
+    "b_dip/light3": {
+      "classifier_threshold_recall": {
+        "numerator": 334,
+        "denominator": 392,
+        "rate": 0.8520408163265306
+      },
+      "classifier_threshold_fnr": {
+        "numerator": 58,
+        "denominator": 392,
+        "rate": 0.14795918367346939
+      },
+      "classifier_threshold_supplier_normal_fpr": {
+        "numerator": 84,
+        "denominator": 90,
+        "rate": 0.9333333333333333
+      },
+      "classifier_argmax_recall": {
+        "numerator": 384,
+        "denominator": 392,
+        "rate": 0.9795918367346939
+      },
+      "classifier_argmax_supplier_normal_fpr": {
+        "numerator": 89,
+        "denominator": 90,
+        "rate": 0.9888888888888889
+      },
+      "anomaly_threshold_recall": {
+        "numerator": 392,
+        "denominator": 392,
+        "rate": 1.0
+      },
+      "anomaly_threshold_supplier_normal_fpr": {
+        "numerator": 90,
+        "denominator": 90,
+        "rate": 1.0
+      },
+      "classifier_threshold_known_recall": {
+        "numerator": 0,
+        "denominator": 0,
+        "rate": null
+      },
+      "classifier_threshold_other_recall": {
+        "numerator": 0,
+        "denominator": 0,
+        "rate": null
+      },
+      "anomaly_threshold_known_recall": {
+        "numerator": 0,
+        "denominator": 0,
+        "rate": null
+      },
+      "anomaly_threshold_other_recall": {
+        "numerator": 0,
+        "denominator": 0,
+        "rate": null
+      },
+      "either_threshold_evidence": {
+        "numerator": 392,
+        "denominator": 392,
+        "rate": 1.0
+      },
+      "other_defect_anomaly_only_evidence": {
+        "numerator": 0,
+        "denominator": 0,
+        "rate": null
+      },
+      "correct_type_at_classifier_threshold": {
+        "numerator": 0,
+        "denominator": 0,
+        "rate": null
+      },
+      "wrong_known_type_at_classifier_threshold": {
+        "numerator": 0,
+        "denominator": 0,
+        "rate": null
+      }
+    },
+    "f_dip/light1": {
+      "classifier_threshold_recall": {
+        "numerator": 11,
+        "denominator": 166,
+        "rate": 0.06626506024096386
+      },
+      "classifier_threshold_fnr": {
+        "numerator": 155,
+        "denominator": 166,
+        "rate": 0.9337349397590361
+      },
+      "classifier_threshold_supplier_normal_fpr": {
+        "numerator": 9,
+        "denominator": 82,
+        "rate": 0.10975609756097561
+      },
+      "classifier_argmax_recall": {
+        "numerator": 60,
+        "denominator": 166,
+        "rate": 0.3614457831325301
+      },
+      "classifier_argmax_supplier_normal_fpr": {
+        "numerator": 60,
+        "denominator": 82,
+        "rate": 0.7317073170731707
+      },
+      "anomaly_threshold_recall": {
+        "numerator": 166,
+        "denominator": 166,
+        "rate": 1.0
+      },
+      "anomaly_threshold_supplier_normal_fpr": {
+        "numerator": 82,
+        "denominator": 82,
+        "rate": 1.0
+      },
+      "classifier_threshold_known_recall": {
+        "numerator": 0,
+        "denominator": 0,
+        "rate": null
+      },
+      "classifier_threshold_other_recall": {
+        "numerator": 0,
+        "denominator": 0,
+        "rate": null
+      },
+      "anomaly_threshold_known_recall": {
+        "numerator": 0,
+        "denominator": 0,
+        "rate": null
+      },
+      "anomaly_threshold_other_recall": {
+        "numerator": 0,
+        "denominator": 0,
+        "rate": null
+      },
+      "either_threshold_evidence": {
+        "numerator": 166,
+        "denominator": 166,
+        "rate": 1.0
+      },
+      "other_defect_anomaly_only_evidence": {
+        "numerator": 0,
+        "denominator": 0,
+        "rate": null
+      },
+      "correct_type_at_classifier_threshold": {
+        "numerator": 0,
+        "denominator": 0,
+        "rate": null
+      },
+      "wrong_known_type_at_classifier_threshold": {
+        "numerator": 0,
+        "denominator": 0,
+        "rate": null
+      }
+    },
+    "f_dip/light2": {
+      "classifier_threshold_recall": {
+        "numerator": 24,
+        "denominator": 166,
+        "rate": 0.14457831325301204
+      },
+      "classifier_threshold_fnr": {
+        "numerator": 142,
+        "denominator": 166,
+        "rate": 0.8554216867469879
+      },
+      "classifier_threshold_supplier_normal_fpr": {
+        "numerator": 29,
+        "denominator": 82,
+        "rate": 0.35365853658536583
+      },
+      "classifier_argmax_recall": {
+        "numerator": 84,
+        "denominator": 166,
+        "rate": 0.5060240963855421
+      },
+      "classifier_argmax_supplier_normal_fpr": {
+        "numerator": 74,
+        "denominator": 82,
+        "rate": 0.9024390243902439
+      },
+      "anomaly_threshold_recall": {
+        "numerator": 166,
+        "denominator": 166,
+        "rate": 1.0
+      },
+      "anomaly_threshold_supplier_normal_fpr": {
+        "numerator": 82,
+        "denominator": 82,
+        "rate": 1.0
+      },
+      "classifier_threshold_known_recall": {
+        "numerator": 0,
+        "denominator": 0,
+        "rate": null
+      },
+      "classifier_threshold_other_recall": {
+        "numerator": 0,
+        "denominator": 0,
+        "rate": null
+      },
+      "anomaly_threshold_known_recall": {
+        "numerator": 0,
+        "denominator": 0,
+        "rate": null
+      },
+      "anomaly_threshold_other_recall": {
+        "numerator": 0,
+        "denominator": 0,
+        "rate": null
+      },
+      "either_threshold_evidence": {
+        "numerator": 166,
+        "denominator": 166,
+        "rate": 1.0
+      },
+      "other_defect_anomaly_only_evidence": {
+        "numerator": 0,
+        "denominator": 0,
+        "rate": null
+      },
+      "correct_type_at_classifier_threshold": {
+        "numerator": 0,
+        "denominator": 0,
+        "rate": null
+      },
+      "wrong_known_type_at_classifier_threshold": {
+        "numerator": 0,
+        "denominator": 0,
+        "rate": null
+      }
+    },
+    "f_dip/light3": {
+      "classifier_threshold_recall": {
+        "numerator": 42,
+        "denominator": 166,
+        "rate": 0.25301204819277107
+      },
+      "classifier_threshold_fnr": {
+        "numerator": 124,
+        "denominator": 166,
+        "rate": 0.7469879518072289
+      },
+      "classifier_threshold_supplier_normal_fpr": {
+        "numerator": 37,
+        "denominator": 82,
+        "rate": 0.45121951219512196
+      },
+      "classifier_argmax_recall": {
+        "numerator": 115,
+        "denominator": 166,
+        "rate": 0.6927710843373494
+      },
+      "classifier_argmax_supplier_normal_fpr": {
+        "numerator": 79,
+        "denominator": 82,
+        "rate": 0.9634146341463414
+      },
+      "anomaly_threshold_recall": {
+        "numerator": 166,
+        "denominator": 166,
+        "rate": 1.0
+      },
+      "anomaly_threshold_supplier_normal_fpr": {
+        "numerator": 82,
+        "denominator": 82,
+        "rate": 1.0
+      },
+      "classifier_threshold_known_recall": {
+        "numerator": 0,
+        "denominator": 0,
+        "rate": null
+      },
+      "classifier_threshold_other_recall": {
+        "numerator": 0,
+        "denominator": 0,
+        "rate": null
+      },
+      "anomaly_threshold_known_recall": {
+        "numerator": 0,
+        "denominator": 0,
+        "rate": null
+      },
+      "anomaly_threshold_other_recall": {
+        "numerator": 0,
+        "denominator": 0,
+        "rate": null
+      },
+      "either_threshold_evidence": {
+        "numerator": 166,
+        "denominator": 166,
+        "rate": 1.0
+      },
+      "other_defect_anomaly_only_evidence": {
+        "numerator": 0,
+        "denominator": 0,
+        "rate": null
+      },
+      "correct_type_at_classifier_threshold": {
+        "numerator": 0,
+        "denominator": 0,
+        "rate": null
+      },
+      "wrong_known_type_at_classifier_threshold": {
+        "numerator": 0,
+        "denominator": 0,
+        "rate": null
+      }
+    },
+    "f_ffc/light1": {
+      "classifier_threshold_recall": {
+        "numerator": 13,
+        "denominator": 351,
+        "rate": 0.037037037037037035
+      },
+      "classifier_threshold_fnr": {
+        "numerator": 338,
+        "denominator": 351,
+        "rate": 0.9629629629629629
+      },
+      "classifier_threshold_supplier_normal_fpr": {
+        "numerator": 0,
+        "denominator": 92,
+        "rate": 0.0
+      },
+      "classifier_argmax_recall": {
+        "numerator": 99,
+        "denominator": 351,
+        "rate": 0.28205128205128205
+      },
+      "classifier_argmax_supplier_normal_fpr": {
+        "numerator": 18,
+        "denominator": 92,
+        "rate": 0.1956521739130435
+      },
+      "anomaly_threshold_recall": {
+        "numerator": 351,
+        "denominator": 351,
+        "rate": 1.0
+      },
+      "anomaly_threshold_supplier_normal_fpr": {
+        "numerator": 92,
+        "denominator": 92,
+        "rate": 1.0
+      },
+      "classifier_threshold_known_recall": {
+        "numerator": 0,
+        "denominator": 0,
+        "rate": null
+      },
+      "classifier_threshold_other_recall": {
+        "numerator": 0,
+        "denominator": 0,
+        "rate": null
+      },
+      "anomaly_threshold_known_recall": {
+        "numerator": 0,
+        "denominator": 0,
+        "rate": null
+      },
+      "anomaly_threshold_other_recall": {
+        "numerator": 0,
+        "denominator": 0,
+        "rate": null
+      },
+      "either_threshold_evidence": {
+        "numerator": 351,
+        "denominator": 351,
+        "rate": 1.0
+      },
+      "other_defect_anomaly_only_evidence": {
+        "numerator": 0,
+        "denominator": 0,
+        "rate": null
+      },
+      "correct_type_at_classifier_threshold": {
+        "numerator": 0,
+        "denominator": 0,
+        "rate": null
+      },
+      "wrong_known_type_at_classifier_threshold": {
+        "numerator": 0,
+        "denominator": 0,
+        "rate": null
+      }
+    },
+    "f_ffc/light2": {
+      "classifier_threshold_recall": {
+        "numerator": 39,
+        "denominator": 351,
+        "rate": 0.1111111111111111
+      },
+      "classifier_threshold_fnr": {
+        "numerator": 312,
+        "denominator": 351,
+        "rate": 0.8888888888888888
+      },
+      "classifier_threshold_supplier_normal_fpr": {
+        "numerator": 0,
+        "denominator": 92,
+        "rate": 0.0
+      },
+      "classifier_argmax_recall": {
+        "numerator": 177,
+        "denominator": 351,
+        "rate": 0.5042735042735043
+      },
+      "classifier_argmax_supplier_normal_fpr": {
+        "numerator": 42,
+        "denominator": 92,
+        "rate": 0.45652173913043476
+      },
+      "anomaly_threshold_recall": {
+        "numerator": 351,
+        "denominator": 351,
+        "rate": 1.0
+      },
+      "anomaly_threshold_supplier_normal_fpr": {
+        "numerator": 92,
+        "denominator": 92,
+        "rate": 1.0
+      },
+      "classifier_threshold_known_recall": {
+        "numerator": 0,
+        "denominator": 0,
+        "rate": null
+      },
+      "classifier_threshold_other_recall": {
+        "numerator": 0,
+        "denominator": 0,
+        "rate": null
+      },
+      "anomaly_threshold_known_recall": {
+        "numerator": 0,
+        "denominator": 0,
+        "rate": null
+      },
+      "anomaly_threshold_other_recall": {
+        "numerator": 0,
+        "denominator": 0,
+        "rate": null
+      },
+      "either_threshold_evidence": {
+        "numerator": 351,
+        "denominator": 351,
+        "rate": 1.0
+      },
+      "other_defect_anomaly_only_evidence": {
+        "numerator": 0,
+        "denominator": 0,
+        "rate": null
+      },
+      "correct_type_at_classifier_threshold": {
+        "numerator": 0,
+        "denominator": 0,
+        "rate": null
+      },
+      "wrong_known_type_at_classifier_threshold": {
+        "numerator": 0,
+        "denominator": 0,
+        "rate": null
+      }
+    },
+    "f_ffc/light3": {
+      "classifier_threshold_recall": {
+        "numerator": 98,
+        "denominator": 351,
+        "rate": 0.2792022792022792
+      },
+      "classifier_threshold_fnr": {
+        "numerator": 253,
+        "denominator": 351,
+        "rate": 0.7207977207977208
+      },
+      "classifier_threshold_supplier_normal_fpr": {
+        "numerator": 3,
+        "denominator": 92,
+        "rate": 0.03260869565217391
+      },
+      "classifier_argmax_recall": {
+        "numerator": 267,
+        "denominator": 351,
+        "rate": 0.7606837606837606
+      },
+      "classifier_argmax_supplier_normal_fpr": {
+        "numerator": 74,
+        "denominator": 92,
+        "rate": 0.8043478260869565
+      },
+      "anomaly_threshold_recall": {
+        "numerator": 351,
+        "denominator": 351,
+        "rate": 1.0
+      },
+      "anomaly_threshold_supplier_normal_fpr": {
+        "numerator": 92,
+        "denominator": 92,
+        "rate": 1.0
+      },
+      "classifier_threshold_known_recall": {
+        "numerator": 0,
+        "denominator": 0,
+        "rate": null
+      },
+      "classifier_threshold_other_recall": {
+        "numerator": 0,
+        "denominator": 0,
+        "rate": null
+      },
+      "anomaly_threshold_known_recall": {
+        "numerator": 0,
+        "denominator": 0,
+        "rate": null
+      },
+      "anomaly_threshold_other_recall": {
+        "numerator": 0,
+        "denominator": 0,
+        "rate": null
+      },
+      "either_threshold_evidence": {
+        "numerator": 351,
+        "denominator": 351,
+        "rate": 1.0
+      },
+      "other_defect_anomaly_only_evidence": {
+        "numerator": 0,
+        "denominator": 0,
+        "rate": null
+      },
+      "correct_type_at_classifier_threshold": {
+        "numerator": 0,
+        "denominator": 0,
+        "rate": null
+      },
+      "wrong_known_type_at_classifier_threshold": {
+        "numerator": 0,
+        "denominator": 0,
+        "rate": null
+      }
+    }
+  },
+  "rates": {
+    "classifier_threshold_recall": {
+      "numerator": 1058,
+      "denominator": 2727,
+      "rate": 0.38797213054638796
+    },
+    "classifier_threshold_fnr": {
+      "numerator": 1669,
+      "denominator": 2727,
+      "rate": 0.612027869453612
+    },
+    "classifier_threshold_supplier_normal_fpr": {
+      "numerator": 267,
+      "denominator": 792,
+      "rate": 0.3371212121212121
+    },
+    "classifier_argmax_recall": {
+      "numerator": 1878,
+      "denominator": 2727,
+      "rate": 0.6886688668866887
+    },
+    "classifier_argmax_supplier_normal_fpr": {
+      "numerator": 581,
+      "denominator": 792,
+      "rate": 0.7335858585858586
+    },
+    "anomaly_threshold_recall": {
+      "numerator": 2727,
+      "denominator": 2727,
+      "rate": 1.0
+    },
+    "anomaly_threshold_supplier_normal_fpr": {
+      "numerator": 792,
+      "denominator": 792,
+      "rate": 1.0
+    },
+    "classifier_threshold_known_recall": {
+      "numerator": 0,
+      "denominator": 0,
+      "rate": null
+    },
+    "classifier_threshold_other_recall": {
+      "numerator": 0,
+      "denominator": 0,
+      "rate": null
+    },
+    "anomaly_threshold_known_recall": {
+      "numerator": 0,
+      "denominator": 0,
+      "rate": null
+    },
+    "anomaly_threshold_other_recall": {
+      "numerator": 0,
+      "denominator": 0,
+      "rate": null
+    },
+    "either_threshold_evidence": {
+      "numerator": 2727,
+      "denominator": 2727,
+      "rate": 1.0
+    },
+    "other_defect_anomaly_only_evidence": {
+      "numerator": 0,
+      "denominator": 0,
+      "rate": null
+    },
+    "correct_type_at_classifier_threshold": {
+      "numerator": 0,
+      "denominator": 0,
+      "rate": null
+    },
+    "wrong_known_type_at_classifier_threshold": {
+      "numerator": 0,
+      "denominator": 0,
+      "rate": null
+    }
+  },
+  "type": null,
+  "scores": {
+    "ranking": {
+      "all": {
+        "positives": 2727,
+        "negatives": 792,
+        "eligible": 3519,
+        "auroc": 0.4627365514329211,
+        "average_precision": 0.7670191519943186
+      },
+      "known": {
+        "positives": 0,
+        "negatives": 792,
+        "eligible": 792,
+        "auroc": null,
+        "average_precision": null,
+        "undefined": "requires positive and negative targets"
+      },
+      "other": {
+        "positives": 0,
+        "negatives": 792,
+        "eligible": 792,
+        "auroc": null,
+        "average_precision": null,
+        "undefined": "requires positive and negative targets"
+      }
+    },
+    "probability_diagnostics": {
+      "class_raw": {
+        "available": 3519,
+        "eligible": 3519,
+        "binary": {
+          "negative_log_likelihood": 1.2352583596860722,
+          "binary_brier": 0.3167846617067435,
+          "ece": 0.29845039427575987,
+          "reliability": [
+            {
+              "lower": 0.0,
+              "upper": 0.1,
+              "count": 436,
+              "mean_score": 0.03499172368180861,
+              "observed_rate": 0.8600917431192661
+            },
+            {
+              "lower": 0.1,
+              "upper": 0.2,
+              "count": 174,
+              "mean_score": 0.1484280639681323,
+              "observed_rate": 0.7701149425287356
+            },
+            {
+              "lower": 0.2,
+              "upper": 0.3,
+              "count": 125,
+              "mean_score": 0.248895592212677,
+              "observed_rate": 0.72
+            },
+            {
+              "lower": 0.3,
+              "upper": 0.4,
+              "count": 124,
+              "mean_score": 0.34856701762445513,
+              "observed_rate": 0.75
+            },
+            {
+              "lower": 0.4,
+              "upper": 0.5,
+              "count": 129,
+              "mean_score": 0.45437248270641,
+              "observed_rate": 0.7751937984496124
+            },
+            {
+              "lower": 0.5,
+              "upper": 0.6,
+              "count": 125,
+              "mean_score": 0.5487474052906036,
+              "observed_rate": 0.76
+            },
+            {
+              "lower": 0.6,
+              "upper": 0.7,
+              "count": 149,
+              "mean_score": 0.6516778871117023,
+              "observed_rate": 0.738255033557047
+            },
+            {
+              "lower": 0.7,
+              "upper": 0.8,
+              "count": 204,
+              "mean_score": 0.7572988338184123,
+              "observed_rate": 0.7352941176470589
+            },
+            {
+              "lower": 0.8,
+              "upper": 0.9,
+              "count": 313,
+              "mean_score": 0.8536804145374618,
+              "observed_rate": 0.6996805111821086
+            },
+            {
+              "lower": 0.9,
+              "upper": 1.0,
+              "count": 1740,
+              "mean_score": 0.9777474830948585,
+              "observed_rate": 0.782183908045977
+            }
+          ]
+        },
+        "categorical": {
+          "negative_log_likelihood": 2.6481811233030967,
+          "multiclass_brier": 1.168699154032939,
+          "top_label_ece": 0.5345003932262912,
+          "top_label_reliability": [
+            {
+              "lower": 0.0,
+              "upper": 0.1,
+              "count": 0,
+              "mean_score": null,
+              "observed_rate": null
+            },
+            {
+              "lower": 0.1,
+              "upper": 0.2,
+              "count": 0,
+              "mean_score": null,
+              "observed_rate": null
+            },
+            {
+              "lower": 0.2,
+              "upper": 0.3,
+              "count": 0,
+              "mean_score": null,
+              "observed_rate": null
+            },
+            {
+              "lower": 0.3,
+              "upper": 0.4,
+              "count": 16,
+              "mean_score": 0.3590475879609585,
+              "observed_rate": 0.1875
+            },
+            {
+              "lower": 0.4,
+              "upper": 0.5,
+              "count": 38,
+              "mean_score": 0.46402515235700104,
+              "observed_rate": 0.3157894736842105
+            },
+            {
+              "lower": 0.5,
+              "upper": 0.6,
+              "count": 86,
+              "mean_score": 0.543344248865926,
+              "observed_rate": 0.3372093023255814
+            },
+            {
+              "lower": 0.6,
+              "upper": 0.7,
+              "count": 87,
+              "mean_score": 0.6506934453701151,
+              "observed_rate": 0.3563218390804598
+            },
+            {
+              "lower": 0.7,
+              "upper": 0.8,
+              "count": 112,
+              "mean_score": 0.7523736889873233,
+              "observed_rate": 0.3125
+            },
+            {
+              "lower": 0.8,
+              "upper": 0.9,
+              "count": 133,
+              "mean_score": 0.8523224121645877,
+              "observed_rate": 0.3007518796992481
+            },
+            {
+              "lower": 0.9,
+              "upper": 1.0,
+              "count": 320,
+              "mean_score": 0.9686997659504414,
+              "observed_rate": 0.190625
+            }
+          ],
+          "binary_defect": {
+            "negative_log_likelihood": 2.6481811233030967,
+            "binary_brier": 0.6292027906497157,
+            "ece": 0.7242888876439012,
+            "reliability": [
+              {
+                "lower": 0.0,
+                "upper": 0.1,
+                "count": 61,
+                "mean_score": 0.04167089501365286,
+                "observed_rate": 0.0
+              },
+              {
+                "lower": 0.1,
+                "upper": 0.2,
+                "count": 40,
+                "mean_score": 0.15523120164871215,
+                "observed_rate": 0.0
+              },
+              {
+                "lower": 0.2,
+                "upper": 0.3,
+                "count": 35,
+                "mean_score": 0.24935153552464076,
+                "observed_rate": 0.0
+              },
+              {
+                "lower": 0.3,
+                "upper": 0.4,
+                "count": 31,
+                "mean_score": 0.3490292083832525,
+                "observed_rate": 0.0
+              },
+              {
+                "lower": 0.4,
+                "upper": 0.5,
+                "count": 29,
+                "mean_score": 0.45925654008470734,
+                "observed_rate": 0.0
+              },
+              {
+                "lower": 0.5,
+                "upper": 0.6,
+                "count": 30,
+                "mean_score": 0.5442218065261841,
+                "observed_rate": 0.0
+              },
+              {
+                "lower": 0.6,
+                "upper": 0.7,
+                "count": 39,
+                "mean_score": 0.6505484336461776,
+                "observed_rate": 0.0
+              },
+              {
+                "lower": 0.7,
+                "upper": 0.8,
+                "count": 54,
+                "mean_score": 0.7556035066092456,
+                "observed_rate": 0.0
+              },
+              {
+                "lower": 0.8,
+                "upper": 0.9,
+                "count": 94,
+                "mean_score": 0.8524848720494737,
+                "observed_rate": 0.0
+              },
+              {
+                "lower": 0.9,
+                "upper": 1.0,
+                "count": 379,
+                "mean_score": 0.9746326307360221,
+                "observed_rate": 0.0
+              }
+            ]
+          }
+        },
+        "categorical_available": 792
+      },
+      "class_calibrated": {
+        "available": 3519,
+        "eligible": 3519,
+        "binary": {
+          "negative_log_likelihood": 0.8367604419123498,
+          "binary_brier": 0.2687180333813964,
+          "ece": 0.23632027562876404,
+          "reliability": [
+            {
+              "lower": 0.0,
+              "upper": 0.1,
+              "count": 153,
+              "mean_score": 0.06196160324489894,
+              "observed_rate": 0.8954248366013072
+            },
+            {
+              "lower": 0.1,
+              "upper": 0.2,
+              "count": 167,
+              "mean_score": 0.15068121627384443,
+              "observed_rate": 0.8502994011976048
+            },
+            {
+              "lower": 0.2,
+              "upper": 0.3,
+              "count": 179,
+              "mean_score": 0.2514560105803053,
+              "observed_rate": 0.7932960893854749
+            },
+            {
+              "lower": 0.3,
+              "upper": 0.4,
+              "count": 163,
+              "mean_score": 0.3493397420270445,
+              "observed_rate": 0.7668711656441718
+            },
+            {
+              "lower": 0.4,
+              "upper": 0.5,
+              "count": 175,
+              "mean_score": 0.4474172692128608,
+              "observed_rate": 0.72
+            },
+            {
+              "lower": 0.5,
+              "upper": 0.6,
+              "count": 219,
+              "mean_score": 0.552443882465079,
+              "observed_rate": 0.7488584474885844
+            },
+            {
+              "lower": 0.6,
+              "upper": 0.7,
+              "count": 256,
+              "mean_score": 0.6522286665451222,
+              "observed_rate": 0.78125
+            },
+            {
+              "lower": 0.7,
+              "upper": 0.8,
+              "count": 338,
+              "mean_score": 0.7510876811205149,
+              "observed_rate": 0.6893491124260355
+            },
+            {
+              "lower": 0.8,
+              "upper": 0.9,
+              "count": 544,
+              "mean_score": 0.8542082028360656,
+              "observed_rate": 0.7352941176470589
+            },
+            {
+              "lower": 0.9,
+              "upper": 1.0,
+              "count": 1325,
+              "mean_score": 0.9591734450129853,
+              "observed_rate": 0.7984905660377358
+            }
+          ]
+        },
+        "categorical": {
+          "negative_log_likelihood": 1.886269771939862,
+          "multiclass_brier": 1.0103640175106192,
+          "top_label_ece": 0.41489721933636114,
+          "top_label_reliability": [
+            {
+              "lower": 0.0,
+              "upper": 0.1,
+              "count": 0,
+              "mean_score": null,
+              "observed_rate": null
+            },
+            {
+              "lower": 0.1,
+              "upper": 0.2,
+              "count": 0,
+              "mean_score": null,
+              "observed_rate": null
+            },
+            {
+              "lower": 0.2,
+              "upper": 0.3,
+              "count": 7,
+              "mean_score": 0.28001372136417035,
+              "observed_rate": 0.2857142857142857
+            },
+            {
+              "lower": 0.3,
+              "upper": 0.4,
+              "count": 37,
+              "mean_score": 0.3601951512333202,
+              "observed_rate": 0.21621621621621623
+            },
+            {
+              "lower": 0.4,
+              "upper": 0.5,
+              "count": 103,
+              "mean_score": 0.4555676232461542,
+              "observed_rate": 0.34951456310679613
+            },
+            {
+              "lower": 0.5,
+              "upper": 0.6,
+              "count": 144,
+              "mean_score": 0.5490033119739262,
+              "observed_rate": 0.3402777777777778
+            },
+            {
+              "lower": 0.6,
+              "upper": 0.7,
+              "count": 134,
+              "mean_score": 0.6500017887444902,
+              "observed_rate": 0.2835820895522388
+            },
+            {
+              "lower": 0.7,
+              "upper": 0.8,
+              "count": 126,
+              "mean_score": 0.7466940069243034,
+              "observed_rate": 0.29365079365079366
+            },
+            {
+              "lower": 0.8,
+              "upper": 0.9,
+              "count": 108,
+              "mean_score": 0.8518657984930116,
+              "observed_rate": 0.23148148148148148
+            },
+            {
+              "lower": 0.9,
+              "upper": 1.0,
+              "count": 133,
+              "mean_score": 0.9403484229191423,
+              "observed_rate": 0.12030075187969924
+            }
+          ],
+          "binary_defect": {
+            "negative_log_likelihood": 1.886269771939862,
+            "binary_brier": 0.5908960732866282,
+            "ece": 0.7245127129399079,
+            "reliability": [
+              {
+                "lower": 0.0,
+                "upper": 0.1,
+                "count": 16,
+                "mean_score": 0.05526676151545992,
+                "observed_rate": 0.0
+              },
+              {
+                "lower": 0.1,
+                "upper": 0.2,
+                "count": 25,
+                "mean_score": 0.1552828513370656,
+                "observed_rate": 0.0
+              },
+              {
+                "lower": 0.2,
+                "upper": 0.3,
+                "count": 37,
+                "mean_score": 0.25611391836575054,
+                "observed_rate": 0.0
+              },
+              {
+                "lower": 0.3,
+                "upper": 0.4,
+                "count": 38,
+                "mean_score": 0.3508597428782832,
+                "observed_rate": 0.0
+              },
+              {
+                "lower": 0.4,
+                "upper": 0.5,
+                "count": 49,
+                "mean_score": 0.4444633558380883,
+                "observed_rate": 0.0
+              },
+              {
+                "lower": 0.5,
+                "upper": 0.6,
+                "count": 55,
+                "mean_score": 0.5491479947583964,
+                "observed_rate": 0.0
+              },
+              {
+                "lower": 0.6,
+                "upper": 0.7,
+                "count": 56,
+                "mean_score": 0.6502232157838707,
+                "observed_rate": 0.0
+              },
+              {
+                "lower": 0.7,
+                "upper": 0.8,
+                "count": 105,
+                "mean_score": 0.7515599346523965,
+                "observed_rate": 0.0
+              },
+              {
+                "lower": 0.8,
+                "upper": 0.9,
+                "count": 144,
+                "mean_score": 0.8530201318966036,
+                "observed_rate": 0.0
+              },
+              {
+                "lower": 0.9,
+                "upper": 1.0,
+                "count": 267,
+                "mean_score": 0.9591603281218658,
+                "observed_rate": 0.0
+              }
+            ]
+          }
+        },
+        "categorical_available": 792
+      },
+      "anomaly_calibrated": {
+        "available": 3519,
+        "eligible": 3519,
+        "binary": {
+          "negative_log_likelihood": 2.138834185772942,
+          "binary_brier": 0.22497753252497357,
+          "ece": 0.2248185693453375,
+          "reliability": [
+            {
+              "lower": 0.0,
+              "upper": 0.1,
+              "count": 0,
+              "mean_score": null,
+              "observed_rate": null
+            },
+            {
+              "lower": 0.1,
+              "upper": 0.2,
+              "count": 0,
+              "mean_score": null,
+              "observed_rate": null
+            },
+            {
+              "lower": 0.2,
+              "upper": 0.3,
+              "count": 0,
+              "mean_score": null,
+              "observed_rate": null
+            },
+            {
+              "lower": 0.3,
+              "upper": 0.4,
+              "count": 0,
+              "mean_score": null,
+              "observed_rate": null
+            },
+            {
+              "lower": 0.4,
+              "upper": 0.5,
+              "count": 0,
+              "mean_score": null,
+              "observed_rate": null
+            },
+            {
+              "lower": 0.5,
+              "upper": 0.6,
+              "count": 0,
+              "mean_score": null,
+              "observed_rate": null
+            },
+            {
+              "lower": 0.6,
+              "upper": 0.7,
+              "count": 0,
+              "mean_score": null,
+              "observed_rate": null
+            },
+            {
+              "lower": 0.7,
+              "upper": 0.8,
+              "count": 0,
+              "mean_score": null,
+              "observed_rate": null
+            },
+            {
+              "lower": 0.8,
+              "upper": 0.9,
+              "count": 0,
+              "mean_score": null,
+              "observed_rate": null
+            },
+            {
+              "lower": 0.9,
+              "upper": 1.0,
+              "count": 3519,
+              "mean_score": 0.9997546307264117,
+              "observed_rate": 0.7749360613810742
+            }
+          ]
+        }
+      }
+    },
+    "normal": 792,
+    "defect": 2727,
+    "known": 0,
+    "other": 0,
+    "binary_defect_only": 2727,
+    "anomaly_distribution": {
+      "normal": {
+        "anomaly_raw": {
+          "count": 792,
+          "min": 24.651042938232422,
+          "p05": 25.661727046966554,
+          "median": 26.984704971313477,
+          "p95": 28.843288230895997,
+          "max": 31.114858627319336
+        },
+        "anomaly_calibrated": {
+          "count": 792,
+          "min": 0.9961608358449154,
+          "p05": 0.9992518402710798,
+          "median": 0.9999123350465916,
+          "p95": 0.9999956918366013,
+          "max": 0.9999998916180552
+        }
+      },
+      "known": {
+        "anomaly_raw": {
+          "count": 0
+        },
+        "anomaly_calibrated": {
+          "count": 0
+        }
+      },
+      "other": {
+        "anomaly_raw": {
+          "count": 0
+        },
+        "anomaly_calibrated": {
+          "count": 0
+        }
+      },
+      "binary_only": {
+        "anomaly_raw": {
+          "count": 2727,
+          "min": 24.352752685546875,
+          "p05": 25.459500312805176,
+          "median": 26.854467391967773,
+          "p95": 28.87869415283203,
+          "max": 34.34630584716797
+        },
+        "anomaly_calibrated": {
+          "count": 2727,
+          "min": 0.993788207193166,
+          "p05": 0.9989618752377966,
+          "median": 0.9998917308197214,
+          "p95": 0.9999959321672087,
+          "max": 0.9999999994248168
+        }
+      }
+    }
+  },
+  "intervals": {
+    "classifier_threshold_recall": {
+      "interval": [
+        0.3446936238427062,
+        0.43406211485877105
+      ],
+      "defined_replicates": 500
+    },
+    "classifier_threshold_fnr": {
+      "interval": [
+        0.5659378851412289,
+        0.6553063761572938
+      ],
+      "defined_replicates": 500
+    },
+    "classifier_threshold_supplier_normal_fpr": {
+      "interval": [
+        0.2508888888888889,
+        0.42492297535211254
+      ],
+      "defined_replicates": 500
+    },
+    "classifier_argmax_recall": {
+      "interval": [
+        0.6515354822588706,
+        0.7281848553344222
+      ],
+      "defined_replicates": 500
+    },
+    "classifier_argmax_supplier_normal_fpr": {
+      "interval": [
+        0.6655086304133702,
+        0.8027787010109403
+      ],
+      "defined_replicates": 500
+    },
+    "anomaly_threshold_recall": {
+      "interval": [
+        1.0,
+        1.0
+      ],
+      "defined_replicates": 500
+    },
+    "anomaly_threshold_supplier_normal_fpr": {
+      "interval": [
+        1.0,
+        1.0
+      ],
+      "defined_replicates": 500
+    },
+    "classifier_threshold_known_recall": {
+      "interval": null,
+      "defined_replicates": 0
+    },
+    "classifier_threshold_other_recall": {
+      "interval": null,
+      "defined_replicates": 0
+    },
+    "anomaly_threshold_known_recall": {
+      "interval": null,
+      "defined_replicates": 0
+    },
+    "anomaly_threshold_other_recall": {
+      "interval": null,
+      "defined_replicates": 0
+    },
+    "either_threshold_evidence": {
+      "interval": [
+        1.0,
+        1.0
+      ],
+      "defined_replicates": 500
+    },
+    "other_defect_anomaly_only_evidence": {
+      "interval": null,
+      "defined_replicates": 0
+    },
+    "correct_type_at_classifier_threshold": {
+      "interval": null,
+      "defined_replicates": 0
+    },
+    "wrong_known_type_at_classifier_threshold": {
+      "interval": null,
+      "defined_replicates": 0
+    },
+    "anomaly_auroc": {
+      "interval": [
+        0.41623141923267065,
+        0.5081496643593965
+      ],
+      "defined_replicates": 500
+    },
+    "anomaly_average_precision": {
+      "interval": [
+        0.7105773771626268,
+        0.8239585424858406
+      ],
+      "defined_replicates": 500
+    }
+  },
+  "crop_short_side_px": {
+    "0-32": {
+      "crops": 0,
+      "rates": {
+        "classifier_threshold_recall": {
+          "numerator": 0,
+          "denominator": 0,
+          "rate": null
+        },
+        "classifier_threshold_fnr": {
+          "numerator": 0,
+          "denominator": 0,
+          "rate": null
+        },
+        "classifier_threshold_supplier_normal_fpr": {
+          "numerator": 0,
+          "denominator": 0,
+          "rate": null
+        },
+        "classifier_argmax_recall": {
+          "numerator": 0,
+          "denominator": 0,
+          "rate": null
+        },
+        "classifier_argmax_supplier_normal_fpr": {
+          "numerator": 0,
+          "denominator": 0,
+          "rate": null
+        },
+        "anomaly_threshold_recall": {
+          "numerator": 0,
+          "denominator": 0,
+          "rate": null
+        },
+        "anomaly_threshold_supplier_normal_fpr": {
+          "numerator": 0,
+          "denominator": 0,
+          "rate": null
+        },
+        "classifier_threshold_known_recall": {
+          "numerator": 0,
+          "denominator": 0,
+          "rate": null
+        },
+        "classifier_threshold_other_recall": {
+          "numerator": 0,
+          "denominator": 0,
+          "rate": null
+        },
+        "anomaly_threshold_known_recall": {
+          "numerator": 0,
+          "denominator": 0,
+          "rate": null
+        },
+        "anomaly_threshold_other_recall": {
+          "numerator": 0,
+          "denominator": 0,
+          "rate": null
+        },
+        "either_threshold_evidence": {
+          "numerator": 0,
+          "denominator": 0,
+          "rate": null
+        },
+        "other_defect_anomaly_only_evidence": {
+          "numerator": 0,
+          "denominator": 0,
+          "rate": null
+        },
+        "correct_type_at_classifier_threshold": {
+          "numerator": 0,
+          "denominator": 0,
+          "rate": null
+        },
+        "wrong_known_type_at_classifier_threshold": {
+          "numerator": 0,
+          "denominator": 0,
+          "rate": null
+        }
+      }
+    },
+    "32-64": {
+      "crops": 0,
+      "rates": {
+        "classifier_threshold_recall": {
+          "numerator": 0,
+          "denominator": 0,
+          "rate": null
+        },
+        "classifier_threshold_fnr": {
+          "numerator": 0,
+          "denominator": 0,
+          "rate": null
+        },
+        "classifier_threshold_supplier_normal_fpr": {
+          "numerator": 0,
+          "denominator": 0,
+          "rate": null
+        },
+        "classifier_argmax_recall": {
+          "numerator": 0,
+          "denominator": 0,
+          "rate": null
+        },
+        "classifier_argmax_supplier_normal_fpr": {
+          "numerator": 0,
+          "denominator": 0,
+          "rate": null
+        },
+        "anomaly_threshold_recall": {
+          "numerator": 0,
+          "denominator": 0,
+          "rate": null
+        },
+        "anomaly_threshold_supplier_normal_fpr": {
+          "numerator": 0,
+          "denominator": 0,
+          "rate": null
+        },
+        "classifier_threshold_known_recall": {
+          "numerator": 0,
+          "denominator": 0,
+          "rate": null
+        },
+        "classifier_threshold_other_recall": {
+          "numerator": 0,
+          "denominator": 0,
+          "rate": null
+        },
+        "anomaly_threshold_known_recall": {
+          "numerator": 0,
+          "denominator": 0,
+          "rate": null
+        },
+        "anomaly_threshold_other_recall": {
+          "numerator": 0,
+          "denominator": 0,
+          "rate": null
+        },
+        "either_threshold_evidence": {
+          "numerator": 0,
+          "denominator": 0,
+          "rate": null
+        },
+        "other_defect_anomaly_only_evidence": {
+          "numerator": 0,
+          "denominator": 0,
+          "rate": null
+        },
+        "correct_type_at_classifier_threshold": {
+          "numerator": 0,
+          "denominator": 0,
+          "rate": null
+        },
+        "wrong_known_type_at_classifier_threshold": {
+          "numerator": 0,
+          "denominator": 0,
+          "rate": null
+        }
+      }
+    },
+    "64-128": {
+      "crops": 0,
+      "rates": {
+        "classifier_threshold_recall": {
+          "numerator": 0,
+          "denominator": 0,
+          "rate": null
+        },
+        "classifier_threshold_fnr": {
+          "numerator": 0,
+          "denominator": 0,
+          "rate": null
+        },
+        "classifier_threshold_supplier_normal_fpr": {
+          "numerator": 0,
+          "denominator": 0,
+          "rate": null
+        },
+        "classifier_argmax_recall": {
+          "numerator": 0,
+          "denominator": 0,
+          "rate": null
+        },
+        "classifier_argmax_supplier_normal_fpr": {
+          "numerator": 0,
+          "denominator": 0,
+          "rate": null
+        },
+        "anomaly_threshold_recall": {
+          "numerator": 0,
+          "denominator": 0,
+          "rate": null
+        },
+        "anomaly_threshold_supplier_normal_fpr": {
+          "numerator": 0,
+          "denominator": 0,
+          "rate": null
+        },
+        "classifier_threshold_known_recall": {
+          "numerator": 0,
+          "denominator": 0,
+          "rate": null
+        },
+        "classifier_threshold_other_recall": {
+          "numerator": 0,
+          "denominator": 0,
+          "rate": null
+        },
+        "anomaly_threshold_known_recall": {
+          "numerator": 0,
+          "denominator": 0,
+          "rate": null
+        },
+        "anomaly_threshold_other_recall": {
+          "numerator": 0,
+          "denominator": 0,
+          "rate": null
+        },
+        "either_threshold_evidence": {
+          "numerator": 0,
+          "denominator": 0,
+          "rate": null
+        },
+        "other_defect_anomaly_only_evidence": {
+          "numerator": 0,
+          "denominator": 0,
+          "rate": null
+        },
+        "correct_type_at_classifier_threshold": {
+          "numerator": 0,
+          "denominator": 0,
+          "rate": null
+        },
+        "wrong_known_type_at_classifier_threshold": {
+          "numerator": 0,
+          "denominator": 0,
+          "rate": null
+        }
+      }
+    },
+    "128-up": {
+      "crops": 3519,
+      "rates": {
+        "classifier_threshold_recall": {
+          "numerator": 1058,
+          "denominator": 2727,
+          "rate": 0.38797213054638796
+        },
+        "classifier_threshold_fnr": {
+          "numerator": 1669,
+          "denominator": 2727,
+          "rate": 0.612027869453612
+        },
+        "classifier_threshold_supplier_normal_fpr": {
+          "numerator": 267,
+          "denominator": 792,
+          "rate": 0.3371212121212121
+        },
+        "classifier_argmax_recall": {
+          "numerator": 1878,
+          "denominator": 2727,
+          "rate": 0.6886688668866887
+        },
+        "classifier_argmax_supplier_normal_fpr": {
+          "numerator": 581,
+          "denominator": 792,
+          "rate": 0.7335858585858586
+        },
+        "anomaly_threshold_recall": {
+          "numerator": 2727,
+          "denominator": 2727,
+          "rate": 1.0
+        },
+        "anomaly_threshold_supplier_normal_fpr": {
+          "numerator": 792,
+          "denominator": 792,
+          "rate": 1.0
+        },
+        "classifier_threshold_known_recall": {
+          "numerator": 0,
+          "denominator": 0,
+          "rate": null
+        },
+        "classifier_threshold_other_recall": {
+          "numerator": 0,
+          "denominator": 0,
+          "rate": null
+        },
+        "anomaly_threshold_known_recall": {
+          "numerator": 0,
+          "denominator": 0,
+          "rate": null
+        },
+        "anomaly_threshold_other_recall": {
+          "numerator": 0,
+          "denominator": 0,
+          "rate": null
+        },
+        "either_threshold_evidence": {
+          "numerator": 2727,
+          "denominator": 2727,
+          "rate": 1.0
+        },
+        "other_defect_anomaly_only_evidence": {
+          "numerator": 0,
+          "denominator": 0,
+          "rate": null
+        },
+        "correct_type_at_classifier_threshold": {
+          "numerator": 0,
+          "denominator": 0,
+          "rate": null
+        },
+        "wrong_known_type_at_classifier_threshold": {
+          "numerator": 0,
+          "denominator": 0,
+          "rate": null
+        }
+      }
+    }
+  },
+  "crop_dimensions_px": {
+    "width": {
+      "count": 3519,
+      "min": 140.0,
+      "p05": 140.0,
+      "median": 280.0,
+      "p95": 280.0,
+      "max": 280.0
+    },
+    "height": {
+      "count": 3519,
+      "min": 280.0,
+      "p05": 280.0,
+      "median": 280.0,
+      "p95": 370.0,
+      "max": 370.0
+    }
+  },
+  "latency_ms": {
+    "total": {
+      "count": 3519,
+      "min": 49.22736797016114,
+      "p05": 53.46669172286056,
+      "median": 56.77334999199957,
+      "p95": 60.732521407771856,
+      "max": 181.8565689609386
+    },
+    "classification": {
+      "count": 3519,
+      "min": 4.635077028069645,
+      "p05": 5.361447687027976,
+      "median": 6.961492996197194,
+      "p95": 8.710125397192314,
+      "max": 29.20651895692572
+    },
+    "anomaly": {
+      "count": 3519,
+      "min": 44.02874002698809,
+      "p05": 46.92766723455861,
+      "median": 48.76745701767504,
+      "p95": 50.62812118558212,
+      "max": 175.68600096274167
+    }
+  },
+  "failures": {
+    "classification": 0,
+    "anomaly": 0
+  },
+  "unsupported": [
+    "inspection-region localization",
+    "end-to-end and whole-image decisions",
+    "verified normal",
+    "physical defect sizes",
+    "production product and capture-session strata"
+  ],
+  "protocol": "375b04254c407db53f108b498b57e4c0c65b737928fd8e29007002269b6e515c",
+  "bundle_id": "bf5e7287fb40d9dde5bb9e79e632f84a1009be50ad09469af6bb0cf94b2d747d",
+  "source": {
+    "id": "pcbspdefect",
+    "tier": "C",
+    "version": "v1.0",
+    "sha256": "1e135795835f04deccb0bc5fc1dd071c7fc944963e2cd5b76c6deff399c0de98",
+    "supplier_md5": "e03643fdd3e467911b6994892f7412d6",
+    "url": "https://zenodo.org/records/23307359/files/PCBSPDefect.zip?download=1",
+    "published": "2023-09-21",
+    "bytes": 93256438,
+    "use": "CC BY 4.0; attribute Tsang et al.",
+    "split": "supplier val_test/*/test; JPG only; all three illumination variants",
+    "mapping": {
+      "good": "normal",
+      "bridge": "binary_defect",
+      "dirty": "binary_defect",
+      "excess": "binary_defect",
+      "insuff": "binary_defect",
+      "lift": "binary_defect",
+      "no": "binary_defect",
+      "shift": "binary_defect"
+    },
+    "normal": "supplier_labeled_crop_normal",
+    "mask_contract": "paired PNGs mark solder regions and are excluded from the model input and metrics",
+    "modified_utc": "2026-12-01T18:24:42.781381+00:00",
+    "unpacked_bytes": 93625359,
+    "archive_files": 20010
+  },
+  "runtime": {
+    "loading_ms": 4629.951815993991,
+    "warmup_ms": [
+      {
+        "classification": 1479.6115270000882,
+        "anomaly": 225.2920750179328
+      },
+      {
+        "classification": 5.312700988724828,
+        "anomaly": 66.3318780134432
+      },
+      {
+        "classification": 4.322154971305281,
+        "anomaly": 46.1823110235855
+      }
+    ],
+    "sequential_wall_seconds": 207.5010164679843,
+    "sequential_crops_per_sec": 16.95895306875739,
+    "gpu_name": "NVIDIA RTX A5000",
+    "peak_allocated_bytes": 2064022528,
+    "peak_reserved_bytes": 2105540608,
+    "models": {
+      "classification": {
+        "device": "cuda:0",
+        "precision": "fp32",
+        "batch_size": 1,
+        "libraries": {
+          "torch": "2.9.1+cu126",
+          "torchvision": "0.24.1+cu126",
+          "timm": "1.0.26",
+          "Pillow": "13.0.0",
+          "numpy": "2.4.6"
+        },
+        "python": "3.11.18",
+        "platform": "Linux",
+        "machine": "x86_64",
+        "threads": 32,
+        "interop_threads": 32,
+        "cuda_build": "12.6",
+        "cuda_name": "NVIDIA RTX A5000",
+        "matmul_precision": "highest",
+        "deterministic_algorithms": false,
+        "cudnn_deterministic": false,
+        "cudnn_benchmark": false,
+        "cudnn_allow_tf32": true
+      },
+      "anomaly": {
+        "device": "cuda:0",
+        "precision": "fp32",
+        "batch_size": 1,
+        "libraries": {
+          "anomalib": "2.6.2",
+          "torch": "2.9.1+cu126",
+          "torchvision": "0.24.1+cu126",
+          "timm": "1.0.26",
+          "lightning": "2.6.6",
+          "scikit-learn": "1.9.1",
+          "Pillow": "13.0.0"
+        },
+        "python": "3.11.18",
+        "platform": "Linux",
+        "machine": "x86_64",
+        "threads": 32,
+        "interop_threads": 32,
+        "cuda_build": "12.6",
+        "cuda_name": "NVIDIA RTX A5000",
+        "matmul_precision": "highest",
+        "deterministic_algorithms": false,
+        "cudnn_deterministic": false,
+        "cudnn_benchmark": false,
+        "cudnn_allow_tf32": true
+      }
+    },
+    "host_peak_rss_kib_linux": 3252336
+  },
+  "predictions_sha256": "2787fcc489f15a27f77e789ebe3e4336a7be2b30a1d56e5102c405de29bc9639"
+}

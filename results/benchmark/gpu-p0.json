@@ -1,0 +1,70 @@
+{
+  "kind": "composition_final",
+  "selection_fingerprint": "13a7bc565ea136e9cc9b31d46b1f11272d7410f11dd0feb95888c712c54a2da8",
+  "status": "completed",
+  "candidate": [
+    "rf-large",
+    "convnext",
+    "patchcore"
+  ],
+  "bundle_id": "bf5e7287fb40d9dde5bb9e79e632f84a1009be50ad09469af6bb0cf94b2d747d",
+  "operating_points_fingerprint": "f95f2c79997e11637d3d13e9c0f025f3aa59a921324be0785780e0994f034c78",
+  "runtime": {
+    "adapter_wall_seconds": 4.864915582991671,
+    "sampled_peak_process_rss_bytes": 5033443328,
+    "sample_interval_seconds": 0.1,
+    "peak_torch_device_allocated_bytes": 2198338048,
+    "peak_torch_device_reserved_bytes": 2977955840,
+    "sampled_peak_mps_allocated_bytes": null,
+    "device": "cuda:0",
+    "precision": "fp32",
+    "batch_size": 1,
+    "samples": 32,
+    "rois": 77,
+    "roi_per_image": 2.40625,
+    "failed_or_partial_images": 0,
+    "synchronized": true,
+    "model_load_seconds": null,
+    "warmup_seconds": 0.4761469679651782,
+    "total": {
+      "mean_ms": 137.0992157881119,
+      "p50_ms": 116.98138000792824,
+      "p95_ms": 267.96694187505636
+    },
+    "images_per_second": 7.293987746403372,
+    "stages": {
+      "detection": {
+        "mean_ms": 14.581241999621852,
+        "p50_ms": 14.549745013937354,
+        "p95_ms": 15.173374657751992
+      },
+      "classification": {
+        "mean_ms": 11.00667693935975,
+        "p50_ms": 9.248511545592919,
+        "p95_ms": 23.161167473881505
+      },
+      "anomaly": {
+        "mean_ms": 107.89746203408868,
+        "p50_ms": 89.8738905088976,
+        "p95_ms": 225.59993833128829
+      },
+      "other_including_decode_roi_calibration_fusion_aggregation": {
+        "mean_ms": 3.6138348150416277,
+        "p50_ms": 3.453020559391007,
+        "p95_ms": 4.8712722782511255
+      }
+    },
+    "sampled_peak_device_memory_bytes": 3249668096,
+    "model_artifact_bytes": 1883461720,
+    "verified_bundle_load_seconds": 51.6706663609948
+  },
+  "calibrations": {
+    "rf-large": "24fee4593427c4721ec41d1a7cbad0cc53a0a64a7a5645c501d1e21a595a8206",
+    "convnext": "16e79ce32f6eb65d2a63d7d57e887d96794d6de973d6a5b37bd7f20389cf5316",
+    "patchcore": "884aaf30f9e46caae32f35f562da27f626248e447df056f2d77a407ca3f18f69"
+  },
+  "research_only": true,
+  "deployment_eligible": false,
+  "created_at": "2026-12-01T17:02:31.439753+00:00",
+  "artifact_fingerprint": "b5d7f3130c7cf31240a4bab3c63ba7558b2ca248307e7fc866bd3b1842e06589"
+}
